@@ -10,7 +10,8 @@
 // be). The wording below is the template body to submit in WhatsApp
 // Manager, word for word — see WHATSAPP_SETUP.md. Keep it transactional:
 // any promotional wording gets a template classed (and billed) as
-// MARKETING instead of UTILITY.
+// MARKETING instead of UTILITY. Meta also rejects a body that starts or
+// ends with a {{variable}} (hence the closing "Sim Baking House").
 
 export type WhatsAppMode = 'mock' | 'cloud_api'
 export type TemplateKey = 'otp' | 'order_received' | 'payment_verified' | 'order_ready' | 'order_cancelled'
@@ -40,26 +41,26 @@ export const TEMPLATES: Record<TemplateKey, TemplateDef> = {
     category: 'UTILITY',
     params: ['customer name', 'order code', 'items', 'total (RM)', 'pickup slot', 'order link'],
     body:
-      'Hi {{1}}, we have received your order {{2}}.\n\nItems: {{3}}\nTotal: RM {{4}}\nPickup: {{5}}\n\nPay with the DuitNow QR and upload your receipt on your order page: {{6}}',
+      'Hi {{1}}, we have received your order {{2}}.\n\nItems: {{3}}\nTotal: RM {{4}}\nPickup: {{5}}\n\nPay with the DuitNow QR and upload your receipt on your order page: {{6}}\n\nSim Baking House',
   },
   payment_verified: {
     name: 'sbh_payment_verified',
     category: 'UTILITY',
     params: ['customer name', 'order code', 'pickup slot', 'order link'],
-    body: 'Hi {{1}}, your payment for order {{2}} is verified. We are preparing your order for pickup on {{3}}.\n\nOrder status: {{4}}',
+    body: 'Hi {{1}}, your payment for order {{2}} is verified. We are preparing your order for pickup on {{3}}.\n\nOrder status: {{4}}\n\nSim Baking House',
   },
   order_ready: {
     name: 'sbh_order_ready',
     category: 'UTILITY',
     params: ['customer name', 'order code', 'pickup slot', 'shop location link', 'pickup QR link'],
     body:
-      'Hi {{1}}, your order {{2}} is ready for pickup.\n\nPickup: {{3}}\nShop location: {{4}}\n\nShow your pickup QR code at the counter: {{5}}',
+      'Hi {{1}}, your order {{2}} is ready for pickup.\n\nPickup: {{3}}\nShop location: {{4}}\n\nShow your pickup QR code at the counter: {{5}}\n\nSim Baking House',
   },
   order_cancelled: {
     name: 'sbh_order_cancelled',
     category: 'UTILITY',
     params: ['customer name', 'order code', 'reason', 'reorder link'],
-    body: 'Hi {{1}}, your order {{2}} has been cancelled.\nReason: {{3}}\n\nYou can order the same items again here: {{4}}',
+    body: 'Hi {{1}}, your order {{2}} has been cancelled.\nReason: {{3}}\n\nYou can order the same items again here: {{4}}\n\nSim Baking House',
   },
 }
 

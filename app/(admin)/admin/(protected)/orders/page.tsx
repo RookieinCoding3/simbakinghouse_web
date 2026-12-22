@@ -33,26 +33,31 @@ import { readPickupSettings, afternoonOn, klNow, formatClock } from '@/lib/picku
 
 const PAGE_SIZE = 50
 
-const TABS: { key: OrderGroup; label: string }[] = [
+// The five work pills, plus All (newest first) so orders with an old or
+// unknown status stay reachable.
+type TabKey = OrderGroup | 'all'
+const TABS: { key: TabKey; label: string }[] = [
   { key: 'pending', label: 'Pending' },
   { key: 'preparing', label: 'Paid / Preparing' },
   { key: 'ready', label: 'Ready' },
   { key: 'completed', label: 'Completed' },
   { key: 'cancelled', label: 'Cancelled' },
+  { key: 'all', label: 'All' },
 ]
 const TAB_KEY = 'sbh-admin-orders-tab-v2'
 
 // Covered by the status+createdAt indexes in firestore.indexes.json.
 // Work queues (pending, preparing, ready) oldest first; history newest first.
-function constraintsFor(tab: OrderGroup): QueryConstraint[] {
+function constraintsFor(tab: TabKey): QueryConstraint[] {
+  if (tab === 'all') return [orderBy('createdAt', 'desc')]
   const statuses = GROUP_STATUSES[tab]
   const dir = tab === 'completed' || tab === 'cancelled' ? 'desc' : 'asc'
   return [statuses.length > 1 ? where('status', 'in', statuses) : where('status', '==', statuses[0]), orderBy('createdAt', dir)]
 }
 
-function readInitialTab(): OrderGroup {
+function readInitialTab(): TabKey {
   try {
-    const t = sessionStorage.getItem(TAB_KEY) as OrderGroup | null
+    const t = sessionStorage.getItem(TAB_KEY) as TabKey | null
     if (t && TABS.some((x) => x.key === t)) return t
   } catch {}
   return 'pending'
@@ -60,7 +65,7 @@ function readInitialTab(): OrderGroup {
 
 export default function LiveOrdersPage() {
   const { user } = useAdminSession()
-  const [tab, setTab] = useState<OrderGroup>('pending')
+  const [tab, setTab] = useState<TabKey>('pending')
   const [livePage, setLivePage] = useState<{ orders: AdminOrder[]; last: QueryDocumentSnapshot | null; full: boolean }>({ orders: [], last: null, full: false })
   const [more, setMore] = useState<{ orders: AdminOrder[]; last: QueryDocumentSnapshot | null; full: boolean } | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -84,7 +89,7 @@ export default function LiveOrdersPage() {
 
   useEffect(() => setTab(readInitialTab()), [])
 
-  const selectTab = (t: OrderGroup) => {
+  const selectTab = (t: TabKey) => {
     setTab(t)
     setResults(null)
     try {
@@ -291,7 +296,7 @@ export default function LiveOrdersPage() {
           <ul className="space-y-2" data-testid="order-list">
             {shown.map((order) => (
               <li key={order.docId}>
-                <OrderCard order={order} active={current?.docId === order.docId} showStatus={!!results} wide={wide} onPick={() => setSelected(order.docId)} />
+                <OrderCard order={order} active={current?.docId === order.docId} showStatus={!!results || tab === 'all'} wide={wide} onPick={() => setSelected(order.docId)} />
               </li>
             ))}
           </ul>

@@ -59,8 +59,13 @@ function ProductCard({ product, onOpen, priority = false }: ProductCardProps) {
                   {formatSen(price.priceSen)}
                 </p>
               ))}
-            <StockBadge status={sellable ? status : 'out'} chilled={product.chilled} />
+            <StockBadge status={sellable ? status : 'out'} />
           </div>
+          {product.chilled && (
+            <p className="text-[10px] uppercase tracking-wider font-semibold text-[#1F4A63]" data-testid="chilled-tag">
+              ❄ Chilled
+            </p>
+          )}
         </div>
       </button>
       <AddToCart product={product} onChooseSize={onOpen} />
@@ -68,10 +73,9 @@ function ProductCard({ product, onOpen, priority = false }: ProductCardProps) {
   )
 }
 
-function StockBadge({ status, chilled }: { status: ReturnType<typeof productAvailability>['status']; chilled?: boolean }) {
+function StockBadge({ status }: { status: ReturnType<typeof productAvailability>['status'] }) {
   if (status === 'out') return <span className="text-[10px] uppercase tracking-wider font-semibold text-[#B42318]">Out</span>
   if (status === 'low') return <span className="text-[10px] uppercase tracking-wider font-semibold text-clay">Low stock</span>
-  if (chilled) return <span className="text-[10px] uppercase tracking-wider font-semibold text-[#1F4A63]" data-testid="chilled-tag">❄ Chilled</span>
   if (status === 'in_stock') return <span className="text-[10px] uppercase tracking-wider text-[#1F7A4D]">In stock</span>
   return null
 }

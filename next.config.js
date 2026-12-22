@@ -18,18 +18,18 @@ const cspDirectives = [
   // GoogleAuthProvider popup flow. va.vercel-scripts.com: @vercel/analytics.
   "script-src 'self' 'unsafe-inline' https://apis.google.com https://va.vercel-scripts.com",
   "style-src 'self' 'unsafe-inline'",
-  // firebasestorage.googleapis.com: the DuitNow QR on the order-status page
-  // is a signed Storage URL loaded via a plain <img>, not next/image.
-  "img-src 'self' data: https://firebasestorage.googleapis.com",
+  // firebasestorage.googleapis.com: product photos and the admin's QR
+  // preview. blob:/data:: the admin's receipt view and generated pickup QRs.
+  "img-src 'self' data: blob: https://firebasestorage.googleapis.com",
   "font-src 'self'",
   // identitytoolkit/securetoken: Firebase Auth's own REST calls (email,
   // Google, token refresh). www.googleapis.com: Google Identity's gapi
   // config/loader requests that accompany the popup flow.
-  "connect-src 'self' https://firestore.googleapis.com https://firebaseinstallations.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com",
+  "connect-src 'self' https://firestore.googleapis.com https://firebaseinstallations.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebasestorage.googleapis.com",
   // sim-baking-house.firebaseapp.com: Firebase Auth's own hidden iframe,
   // used to persist sign-in state across the popup flow.
   "frame-src https://www.google.com https://sim-baking-house.firebaseapp.com",
-  "media-src 'self'",
+  "media-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -46,6 +46,10 @@ const securityHeaders = [
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
   { key: 'Content-Security-Policy-Report-Only', value: cspDirectives },
 ]
+
+// The admin's Scan Order QR uses the device camera: allowed on /admin
+// pages only (same-origin), still off everywhere customers go.
+const adminPermissions = { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), payment=()' }
 
 const nextConfig = {
   // Test builds (scripts/test-env.sh) bake in emulator-pointing NEXT_PUBLIC_*
@@ -102,11 +106,11 @@ const nextConfig = {
       // covers non-HTML responses under /admin (manifest, icons).
       {
         source: '/admin/:path*',
-        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, adminPermissions],
       },
       {
         source: '/admin',
-        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, adminPermissions],
       },
       {
         source: '/:all*(svg|jpg|jpeg|png|gif|webp|avif|ico|mp4|webm|woff|woff2|ttf|otf)',

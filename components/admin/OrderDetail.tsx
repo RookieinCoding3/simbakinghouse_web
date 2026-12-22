@@ -26,6 +26,12 @@ interface ShortItem {
   available: string
 }
 
+const STOCK_NOTE: Record<NonNullable<AdminOrder['stockState']>, string> = {
+  reserved: 'Stock is held for this order.',
+  deducted: 'Stock was taken off when collected.',
+  released: 'Held stock was released.',
+}
+
 const INV_NOTE: Record<NonNullable<AdminOrder['invState']>, string> = {
   reserved: 'Stock is held for this order (shared with the iPad).',
   collected: 'Stock was taken off the soonest-expiring batches when collected.',
@@ -258,7 +264,16 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
         </div>
       </div>
 
-      {order.invState && <p className="text-xs text-muted">{INV_NOTE[order.invState]}</p>}
+      {order.invState && (
+        <p className="text-xs text-muted" data-testid="inv-state">
+          {INV_NOTE[order.invState]}
+        </p>
+      )}
+      {order.stockState && (
+        <p className="text-xs text-muted" data-testid="stock-state">
+          {STOCK_NOTE[order.stockState]}
+        </p>
+      )}
 
       {(error || notice) && (
         <div role={error ? 'alert' : 'status'} className={cn('text-sm px-3 py-2 border', error ? 'text-[#B42318] border-[#B42318]/30 bg-[#FEF3F2]' : 'text-[#1F5E3B] border-[#1F7A4D]/30 bg-[#EEF7F1]')}>
