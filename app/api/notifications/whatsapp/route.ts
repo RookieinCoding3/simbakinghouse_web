@@ -5,7 +5,7 @@ import { ORDER_ID_PATTERN } from '@/lib/server/orderAccess'
 
 export const runtime = 'nodejs'
 
-const MESSAGES: OrderMessage[] = ['order_received', 'payment_verified', 'order_ready', 'order_cancelled']
+const MESSAGES: OrderMessage[] = ['order_confirmed', 'payment_verified', 'order_ready', 'order_cancelled']
 
 /**
  * Admin only: (re)send one of an order's WhatsApp messages, e.g. after a

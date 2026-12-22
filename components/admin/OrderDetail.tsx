@@ -39,6 +39,7 @@ const INV_NOTE: Record<NonNullable<AdminOrder['invState']>, string> = {
 }
 
 const MESSAGE_LABEL: Record<string, string> = {
+  order_confirmed: 'Order confirmed',
   order_received: 'Order received',
   payment_verified: 'Payment verified',
   order_ready: 'Ready for pickup',
@@ -184,7 +185,7 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
   const pending = order.status === 'new' || order.status === 'confirmed' || order.status === 'awaiting_payment'
   const legacyAccept = order.status === 'new' && order.priceToConfirm && order.confirmedTotal === null
   const total = order.confirmedTotal ?? order.estimatedTotal
-  const lastMessage = order.status === 'cancelled' ? 'order_cancelled' : order.status === 'ready' ? 'order_ready' : order.status === 'paid' ? 'payment_verified' : pending ? 'order_received' : null
+  const lastMessage = order.status === 'cancelled' ? 'order_cancelled' : order.status === 'ready' ? 'order_ready' : order.status === 'paid' ? 'payment_verified' : pending ? 'order_confirmed' : null
 
   return (
     <div className="space-y-6 max-w-2xl" data-testid="order-detail">

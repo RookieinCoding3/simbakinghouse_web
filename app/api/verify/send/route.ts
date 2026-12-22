@@ -5,12 +5,12 @@ import { normalizeMyPhone } from '@/lib/phone'
 import { hitRateLimit } from '@/lib/server/rateLimit'
 import { getClientIp, hashIp } from '@/lib/clientIp'
 import { hashCode, phoneDocId } from '@/lib/server/phoneVerification'
-import { sendTemplate, mockShowsCode } from '@/lib/whatsapp'
+import { sendTemplate, mockShowsCode, OTP_TTL_MINUTES } from '@/lib/whatsapp'
 import { formatRetryAfter } from '@/lib/orderRateLimit'
 
 export const runtime = 'nodejs'
 
-const CODE_TTL_MS = 10 * 60_000
+const CODE_TTL_MS = OTP_TTL_MINUTES * 60_000
 const RESEND_AFTER_MS = 60_000
 const MAX_SENDS_PER_HOUR = 5
 
@@ -52,6 +52,10 @@ export async function POST(request: NextRequest) {
     const sent = await sendTemplate(phone, 'otp', [code])
     if (!sent.ok) {
       await ref.delete().catch(() => {})
+      if (sent.error === 'not configured') {
+        // Live site without a working WhatsApp setup: fail closed.
+        return NextResponse.json({ error: "We can't send verification codes right now, so orders can't be placed. Please try again later or message us on WhatsApp." }, { status: 503 })
+      }
       return NextResponse.json({ error: "We couldn't send a code to this number on WhatsApp. Check the number and try again." }, { status: 502 })
     }
     return NextResponse.json({

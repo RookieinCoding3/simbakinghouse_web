@@ -132,9 +132,9 @@ await check('order: QR and exact total shown; receipt upload marks receipt_uploa
   await shot('06-order-receipt')
 })
 
-await check('order received on WhatsApp (mock) and recorded on the order', async () => {
-  const ok = await until(async () => ((await d.collection('orders').doc(orderId).get()).data().notifications ?? []).some((n) => n.key === 'order_received' && n.ok))
-  assert(ok, 'order_received not recorded')
+await check('order confirmed on WhatsApp (mock) and recorded on the order', async () => {
+  const ok = await until(async () => ((await d.collection('orders').doc(orderId).get()).data().notifications ?? []).some((n) => n.key === 'order_confirmed' && n.ok))
+  assert(ok, 'order_confirmed not recorded')
 })
 
 await check('server refuses a slot outside the rules and an unverified number', async () => {
@@ -176,7 +176,9 @@ await check('a cancelled order: reason + one-tap reorder (out-of-stock flagged)'
     items: [{ productId: 'co-butter', name: 'Butter block', qty: 2, unitPriceSnapshot: 12.9 }, { productId: 'co-gone', name: 'Discontinued sprinkles', qty: 1, unitPriceSnapshot: 3 }],
     estimatedTotal: 28.8, confirmedTotal: null, createdAt: now, updatedAt: now, statusHistory: [],
   })
-  await page.goto(`${BASE_URL}/order/${id}?t=${t}&reorder=true`)
+  // The cancel message's button URL: /reorder?orderId={{1}}, {{1}} = "<code>.<token>".
+  await page.goto(`${BASE_URL}/reorder?orderId=${id}.${t}`)
+  await page.waitForURL(`**/order/${id}?t=${t}&reorder=true`)
   assert((await page.getByTestId('cancel-reason').innerText()).includes('late'), 'reason')
   await shot('08-cancelled')
   await page.getByTestId('reorder').click()

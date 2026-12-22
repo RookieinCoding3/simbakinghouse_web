@@ -1,7 +1,7 @@
 // WhatsApp templates (lib/whatsapp.ts) and the order messages built from
 // them (lib/server/orderNotifications.ts): shapes Meta accepts.
-import { TEMPLATES, cleanParam, renderTemplate, type TemplateKey } from '../../lib/whatsapp'
-import { orderMessageParams } from '../../lib/server/orderNotifications'
+import { TEMPLATES, OTP_TTL_MINUTES, cleanParam, renderTemplate, phoneVerificationRequired, mockShowsCode, sendTemplate, type TemplateKey } from '../../lib/whatsapp'
+import { orderMessageParams, reorderButtonParam } from '../../lib/server/orderNotifications'
 import { test, eq, ok, done } from './harness'
 
 test('every template: {{1}}..{{n}} in order, matching its parameter list; not at the start or end', () => {
@@ -14,6 +14,10 @@ test('every template: {{1}}..{{n}} in order, matching its parameter list; not at
     }
   }
   eq(TEMPLATES.otp.category, 'AUTHENTICATION')
+  eq(OTP_TTL_MINUTES, 5)
+  eq(Object.values(TEMPLATES).map((t) => t.name), ['otp_verification', 'order_confirmed', 'payment_verified', 'order_ready', 'order_cancelled'])
+  // Meta: a URL button's one variable goes at the very end of the URL.
+  eq(TEMPLATES.order_cancelled.button?.urlBase, 'https://www.simbakinghouse.com.my/reorder?orderId=')
 })
 
 test('parameters: no new lines, tabs or long runs of spaces; never empty', () => {
@@ -30,17 +34,37 @@ const order = {
   pickupSlot: { date: '2026-12-23', start: '07:00', end: '07:30' }, cancelReason: 'Out of butter',
 }
 
-test('order messages: links carry the order token; cancel links reorder; ready links the pickup QR', () => {
+test('order messages: links carry the order token; the cancel button reorders; ready links the pickup QR', () => {
   const base = 'https://www.simbakinghouse.com.my'
-  const received = orderMessageParams('order_received', order, base)
+  const received = orderMessageParams('order_confirmed', order, base)
   eq(received[2], '2 x Bread flour (1 kg), 1 x Butter')
   eq(received[3], '25.90')
   eq(received[4], 'Wed, 23 Dec 2026 · 7:00 – 7:30 AM')
   eq(received[5], `${base}/order/SBH-0042?t=tok123`)
   eq(orderMessageParams('order_ready', order, base)[4], `${base}/order/SBH-0042?t=tok123#pickup-qr`)
-  eq(orderMessageParams('order_cancelled', order, base)[3], `${base}/order/SBH-0042?t=tok123&reorder=true`)
+  eq(orderMessageParams('order_cancelled', order, base).length, 3)
+  eq(reorderButtonParam(order), 'SBH-0042.tok123')
+  eq(reorderButtonParam({ orderId: 'SBH-0001' }), 'SBH-0001')
   const text = renderTemplate('order_cancelled' as TemplateKey, orderMessageParams('order_cancelled', order, base))
   ok(text.includes('Reason: Out of butter'), text)
+})
+
+test('live site fails closed: code always required, mock never "sends" or shows a code', async () => {
+  const saved = { ...process.env }
+  try {
+    Object.assign(process.env, { VERCEL_ENV: 'production', PHONE_VERIFICATION: 'off', WHATSAPP_MODE: '', WHATSAPP_MOCK_SHOW_CODE: 'true' })
+    eq(phoneVerificationRequired(), true)
+    eq(mockShowsCode(), false)
+    const r = await sendTemplate('60123456789', 'otp', ['123456'])
+    eq([r.ok, r.error], [false, 'not configured'])
+    Object.assign(process.env, { WHATSAPP_MODE: 'cloud_api', WHATSAPP_ACCESS_TOKEN: '', WHATSAPP_PHONE_NUMBER_ID: '' })
+    eq((await sendTemplate('60123456789', 'otp', ['123456'])).ok, false)
+    Object.assign(process.env, { VERCEL_ENV: 'preview', WHATSAPP_MODE: 'mock', PHONE_VERIFICATION: '' })
+    eq(phoneVerificationRequired(), false)
+    eq((await sendTemplate('60123456789', 'otp', ['123456'])).ok, true)
+  } finally {
+    process.env = saved
+  }
 })
 
 done()

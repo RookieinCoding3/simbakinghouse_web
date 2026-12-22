@@ -197,10 +197,10 @@ export async function POST(request: NextRequest) {
     }
     const { orderId, total, accessToken } = placed
 
-    // "Order received" on WhatsApp, after the response (never delays or
+    // "Order confirmed" on WhatsApp, after the response (never delays or
     // fails the order itself).
     const baseUrl = publicBaseUrl(request.nextUrl.origin)
-    after(() => notifyOrder(orderId, 'order_received', baseUrl))
+    after(() => notifyOrder(orderId, 'order_confirmed', baseUrl))
 
     return NextResponse.json({ orderId, total, accessToken }, { status: 201 })
   } catch (error) {

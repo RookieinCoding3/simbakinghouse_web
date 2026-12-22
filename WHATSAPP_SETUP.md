@@ -7,8 +7,11 @@ Code: `lib/whatsapp.ts` (templates + sending), `lib/server/orderNotifications.ts
 (order messages), `app/api/verify/*` (codes).
 
 Until this is set up the site runs in **mock mode**: messages are only
-printed to the server log, and checkout does not ask for a code (see
-`PHONE_VERIFICATION` below). Nothing breaks while you work through these steps.
+printed to the server log. That is fine on previews and locally, but **on
+the live site (Vercel Production) checkout fails closed**: a verification
+code is always required there, and mock mode can't send one, so customers
+see "We can't send verification codes right now" and no order is placed.
+**Finish steps 1–5 before deploying this branch to production.**
 
 ---
 
@@ -44,14 +47,14 @@ for current rates.
 wording must match exactly (the code sends them by name). Each `{{n}}` is a
 variable; Meta asks for a sample value for each.
 
-### `sbh_verify_code` — category **Authentication**
+### `otp_verification` — category **Authentication**
 - Code delivery: **Copy code**. Button text: *Copy code*.
 - Tick **Add security recommendation**.
-- Tick **Add expiry time for the code**: **10 minutes** (the site's codes expire after 10).
-- Body (fixed by Meta): `{{1}} is your verification code. For your security, do not share this code.`
+- Tick **Add expiry time for the code**: **5 minutes** (the site's codes expire after 5 — `OTP_TTL_MINUTES` in `lib/whatsapp.ts`).
+- Body (fixed by Meta): `{{1}} is your verification code. For your security, do not share this code.` Footer: `This code expires in 5 minutes.`
 - Sample: `{{1}}` = `123456`
 
-### `sbh_order_received` — category **Utility**
+### `order_confirmed` — category **Utility**
 ```
 Hi {{1}}, we have received your order {{2}}.
 
@@ -65,7 +68,7 @@ Sim Baking House
 ```
 Samples: `Mei Ling` · `SBH-0042` · `2 x Bread flour (1 kg), 1 x Butter` · `25.90` · `Wed, 23 Dec 2026 · 7:00 – 7:30 AM` · `https://www.simbakinghouse.com.my/order/SBH-0042?t=abc`
 
-### `sbh_payment_verified` — category **Utility**
+### `payment_verified` — category **Utility**
 ```
 Hi {{1}}, your payment for order {{2}} is verified. We are preparing your order for pickup on {{3}}.
 
@@ -75,7 +78,7 @@ Sim Baking House
 ```
 Samples: `Mei Ling` · `SBH-0042` · `Wed, 23 Dec 2026 · 7:00 – 7:30 AM` · `https://www.simbakinghouse.com.my/order/SBH-0042?t=abc`
 
-### `sbh_order_ready` — category **Utility**
+### `order_ready` — category **Utility**
 ```
 Hi {{1}}, your order {{2}} is ready for pickup.
 
@@ -88,16 +91,23 @@ Sim Baking House
 ```
 Samples: `Mei Ling` · `SBH-0042` · `Wed, 23 Dec 2026 · 7:00 – 7:30 AM` · `https://www.google.com/maps/place/SIM+BAKING+HOUSE` · `https://www.simbakinghouse.com.my/order/SBH-0042?t=abc#pickup-qr`
 
-### `sbh_order_cancelled` — category **Utility**
+### `order_cancelled` — category **Utility**
 ```
 Hi {{1}}, your order {{2}} has been cancelled.
 Reason: {{3}}
 
-You can order the same items again here: {{4}}
+Tap the button below to order the same items again.
 
 Sim Baking House
 ```
-Samples: `Mei Ling` · `SBH-0042` · `Butter is out of stock today` · `https://www.simbakinghouse.com.my/order/SBH-0042?t=abc&reorder=true`
+Samples: `Mei Ling` · `SBH-0042` · `Butter is out of stock today`
+
+**Button** → *Visit website* → **Dynamic** URL. Text: `Reorder these items`.
+URL: `https://www.simbakinghouse.com.my/reorder?orderId={{1}}` (Meta allows
+the one variable only at the end of the URL). Sample: `SBH-0042.abcDEF123`.
+The site sends `<order code>.<order link token>`; `/reorder` opens that
+order with "Reorder these items" ready (the token is what lets the customer
+see their order; a bare code shows nothing).
 
 Keep the wording as is: Meta rejects templates that start or end with a
 variable, and re-categorises anything that sounds promotional as
@@ -155,7 +165,7 @@ Store it only in Vercel (`WHATSAPP_ACCESS_TOKEN`), never in the code.
 | `WHATSAPP_ACCESS_TOKEN` | System user token (secret) |
 | `WHATSAPP_API_VERSION` | e.g. `v23.0` |
 | `WHATSAPP_TEMPLATE_LANG` | `en` (the templates' language) |
-| `PHONE_VERIFICATION` | Unset = ask for a code exactly when `cloud_api` is on. `required` / `off` to force. |
+| `PHONE_VERIFICATION` | Previews / local only. Unset = ask for a code exactly when `cloud_api` is on; `required` / `off` to force. **Ignored on Production, where a code is always required.** |
 | `PUBLIC_SITE_URL` | Optional; links in messages. Production uses the real domain automatically. |
 
 ## 7. When a message fails

@@ -41,6 +41,13 @@ function itemsSummary(items: unknown): string {
     .join(', ')
 }
 
+/** {{1}} of the reorder button: "SBH-0042.<token>" (or just the code for
+ *  orders placed before tokens existed). Only URL-safe characters. */
+export function reorderButtonParam(o: Record<string, unknown>): string {
+  const id = String(o.orderId ?? '')
+  return typeof o.accessToken === 'string' && o.accessToken ? `${id}.${o.accessToken}` : id
+}
+
 /** The template parameters for an order message, in template order. */
 export function orderMessageParams(key: OrderMessage, o: Record<string, unknown>, baseUrl: string): string[] {
   const id = String(o.orderId ?? '')
@@ -50,14 +57,15 @@ export function orderMessageParams(key: OrderMessage, o: Record<string, unknown>
   const total = Number(o.confirmedTotal ?? o.estimatedTotal ?? 0).toFixed(2)
   const link = orderLink(baseUrl, id, o.accessToken)
   switch (key) {
-    case 'order_received':
+    case 'order_confirmed':
       return [name, id, itemsSummary(o.items), total, pickup, link]
     case 'payment_verified':
       return [name, id, pickup, link]
     case 'order_ready':
       return [name, id, pickup, SHOP_MAPS_URL, `${link}#pickup-qr`]
     case 'order_cancelled':
-      return [name, id, String(o.cancelReason ?? '').trim() || 'Not given', orderLink(baseUrl, id, o.accessToken, 'reorder=true')]
+      // The reorder link is the template's URL button (see reorderButtonParam).
+      return [name, id, String(o.cancelReason ?? '').trim() || 'Not given']
   }
 }
 
@@ -75,7 +83,7 @@ export async function notifyOrder(orderId: string, key: OrderMessage, baseUrl: s
     const history = Array.isArray(o.notifications) ? (o.notifications as NotificationRecord[]) : []
     if (!opts.force && history.some((n) => n.key === key && n.ok)) return null
     const phone = String(o.customerPhone ?? '')
-    const result = await sendTemplate(phone, key, orderMessageParams(key, o, baseUrl))
+    const result = await sendTemplate(phone, key, orderMessageParams(key, o, baseUrl), key === 'order_cancelled' ? reorderButtonParam(o) : undefined)
     const record: NotificationRecord = {
       key,
       at: new Date().toISOString(),
