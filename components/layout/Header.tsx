@@ -63,7 +63,7 @@ export default function Header() {
   }, [mobileMenuOpen])
 
   return (
-    <header className="sticky top-0 z-50 w-full h-16 border-b border-line bg-paper/90 backdrop-blur-sm">
+    <header className="sticky top-[var(--test-banner-h,0px)] z-50 w-full h-16 border-b border-line bg-paper/90 backdrop-blur-sm">
       <nav className="h-full max-w-[1400px] mx-auto px-6 lg:px-12 grid grid-cols-[1fr_auto_1fr] items-center text-xs tracking-wider">
         {/* Nav Left */}
         <div className="hidden lg:flex items-center gap-7">
@@ -133,7 +133,7 @@ export default function Header() {
               mobileMenuOpen ? 'opacity-100 visible' : 'opacity-0 invisible pointer-events-none'
             )}
             style={{
-              paddingTop: `calc(${HEADER_HEIGHT_PX}px + env(safe-area-inset-top))`,
+              paddingTop: `calc(${HEADER_HEIGHT_PX}px + var(--test-banner-h, 0px) + env(safe-area-inset-top))`,
               paddingBottom: 'env(safe-area-inset-bottom)',
             }}
           >

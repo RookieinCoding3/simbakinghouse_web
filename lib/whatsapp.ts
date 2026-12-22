@@ -84,6 +84,23 @@ export function isLiveSite(): boolean {
 }
 
 /**
+ * TEMPORARY pre-launch testing switch: ALLOW_PROD_MOCK=true (exactly) on
+ * Vercel Production lets mock WhatsApp work there — messages are only
+ * logged and the code check follows PHONE_VERIFICATION like on a preview —
+ * and puts a "TEST MODE" banner on the shop and the admin. Unset or any
+ * other value: the live site fails closed. Delete it from Vercel once the
+ * Meta Cloud API is connected.
+ */
+export function prodMockAllowed(): boolean {
+  return isLiveSite() && process.env.ALLOW_PROD_MOCK === 'true'
+}
+
+/** Show the TEST MODE banner (the override is on, on the live site). */
+export function testModeBannerOn(): boolean {
+  return prodMockAllowed()
+}
+
+/**
  * Whether checkout insists on a verified WhatsApp number. On the live site:
  * always, whatever PHONE_VERIFICATION says — and since mock sending fails
  * there (see sendTemplate), a missing or wrong WhatsApp setup blocks
@@ -91,17 +108,19 @@ export function isLiveSite(): boolean {
  * local): PHONE_VERIFICATION=required|off, else required with cloud_api.
  */
 export function phoneVerificationRequired(): boolean {
-  if (isLiveSite()) return true
+  if (isLiveSite() && !prodMockAllowed()) return true
   const v = process.env.PHONE_VERIFICATION
   if (v === 'required') return true
   if (v === 'off') return false
   return whatsappMode() === 'cloud_api'
 }
 
-/** Mock mode only, never on the live site: hand the OTP back to the page
- *  so testing works without a phone. */
+/** Mock mode only: hand the OTP back to the page so testing works without
+ *  a phone. Never on the live site, except in ALLOW_PROD_MOCK test mode. */
 export function mockShowsCode(): boolean {
-  return !isLiveSite() && whatsappMode() === 'mock' && (process.env.NODE_ENV !== 'production' || process.env.WHATSAPP_MOCK_SHOW_CODE === 'true')
+  if (whatsappMode() !== 'mock') return false
+  if (prodMockAllowed()) return true // test mode on the live site: no WhatsApp, so show the code
+  return !isLiveSite() && (process.env.NODE_ENV !== 'production' || process.env.WHATSAPP_MOCK_SHOW_CODE === 'true')
 }
 
 /** Template parameters may not contain new lines, tabs or 4+ spaces in a
@@ -136,7 +155,7 @@ export async function sendTemplate(to: string, key: TemplateKey, rawParams: stri
   if (!/^60\d{8,10}$/.test(to)) return { ok: false, mode, error: 'invalid recipient' }
 
   if (mode === 'mock') {
-    if (isLiveSite()) {
+    if (isLiveSite() && !prodMockAllowed()) {
       // Fail closed: the live site never pretends a message was sent.
       console.error('[whatsapp] WHATSAPP_MODE is not cloud_api on the live site: nothing can be sent (checkout codes included)')
       return { ok: false, mode, error: 'not configured' }

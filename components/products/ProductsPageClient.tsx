@@ -82,7 +82,7 @@ export default function ProductsPageClient({ initialProducts: products }: { init
 
   return (
     <main className="min-h-screen bg-paper">
-      <div className="sticky top-16 z-30 bg-paper/95 backdrop-blur-sm border-b border-line" data-testid="shop-toolbar">
+      <div className="sticky top-[calc(4rem_+_var(--test-banner-h,0px))] z-30 bg-paper/95 backdrop-blur-sm border-b border-line" data-testid="shop-toolbar">
         <div className="max-w-7xl mx-auto px-4 md:px-6 pt-3 pb-2 space-y-2">
           <div className="relative">
             <label htmlFor="product-search" className="sr-only">

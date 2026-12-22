@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Plus_Jakarta_Sans } from 'next/font/google'
 import { AdminSessionProvider } from '@/lib/admin/AdminSession'
+import TestModeBanner, { testModeStyle } from '@/components/TestModeBanner'
 import '../globals.css'
 
 // The admin's own root layout: none of the customer site's Header, Footer,
@@ -30,9 +31,10 @@ export const viewport: Viewport = {
 
 export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={sans.variable}>
+    <html lang="en" className={sans.variable} style={testModeStyle()}>
       {/* Headings use the same sans as body text in admin — one font file, app-like. */}
       <body className="antialiased bg-paper text-ink" style={{ ['--font-heading' as string]: 'var(--font-body)' }}>
+        <TestModeBanner />
         <AdminSessionProvider>{children}</AdminSessionProvider>
       </body>
     </html>

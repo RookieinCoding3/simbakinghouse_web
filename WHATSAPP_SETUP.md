@@ -11,7 +11,15 @@ printed to the server log. That is fine on previews and locally, but **on
 the live site (Vercel Production) checkout fails closed**: a verification
 code is always required there, and mock mode can't send one, so customers
 see "We can't send verification codes right now" and no order is placed.
-**Finish steps 1–5 before deploying this branch to production.**
+**Finish steps 1–5 before taking real orders.**
+
+To test the whole flow on the live domain before then (no real customers
+yet), set **`ALLOW_PROD_MOCK=true`** in Vercel Production and redeploy:
+mock mode then works there (messages only logged, the checkout code shown
+on the page — add `PHONE_VERIFICATION=required` to click through the code
+step, otherwise it is skipped) and a yellow **"TEST MODE — WhatsApp
+notifications disabled"** banner shows on the shop and the admin.
+**Delete `ALLOW_PROD_MOCK` and redeploy as soon as the Cloud API works.**
 
 ---
 
@@ -167,6 +175,7 @@ Store it only in Vercel (`WHATSAPP_ACCESS_TOKEN`), never in the code.
 | `WHATSAPP_TEMPLATE_LANG` | `en` (the templates' language) |
 | `PHONE_VERIFICATION` | Previews / local only. Unset = ask for a code exactly when `cloud_api` is on; `required` / `off` to force. **Ignored on Production, where a code is always required.** |
 | `PUBLIC_SITE_URL` | Optional; links in messages. Production uses the real domain automatically. |
+| `ALLOW_PROD_MOCK` | **Temporary.** `true` = test mode on Production (mock WhatsApp + banner). Delete once the Cloud API is live. |
 
 ## 7. When a message fails
 
