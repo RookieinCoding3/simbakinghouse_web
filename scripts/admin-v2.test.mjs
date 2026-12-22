@@ -141,12 +141,13 @@ async function newPage(viewport, opts = {}) {
 const ipad = await newPage({ width: 1180, height: 820 }, { hasTouch: true })
 await loginAdmin(ipad, sim.email)
 
-await check('iPad: left sidebar (Home, Orders, Stock & Batches, Products, Sale Events, Settings) with live badges; store status pill', async () => {
+await check('iPad: left sidebar (Live Orders, Products, Store Settings; More: Overview, Stock & Batches, Sale Events) with live badges; store status pill', async () => {
   await placeOrders([[{ productId: flour, qty: 1 }]]) // a new order to act on
   await ipad.goto(`${BASE_URL}/admin`)
   const bar = ipad.getByTestId('admin-sidebar')
   await bar.waitFor()
-  for (const n of ['Home', 'Orders', 'Stock & Batches', 'Products', 'Sale Events', 'Settings', 'View Live Shop']) {
+  if (!(await bar.getByTestId('more-menu').count())) await bar.getByTestId('nav-more').click()
+  for (const n of ['Live Orders', 'Products', 'Store Settings', 'Overview', 'Stock & Batches', 'Sale Events', 'View Live Shop']) {
     await bar.getByRole('link', { name: new RegExp(`^${n.replace('&', '\\&')}`) }).first().waitFor()
   }
   await bar.getByRole('button', { name: 'Sign Out' }).waitFor()
@@ -159,22 +160,22 @@ await check('iPad: left sidebar (Home, Orders, Stock & Batches, Products, Sale E
   assert(links.every((h) => h >= 48), `touch targets ${links.join(',')}`)
 })
 
-await check('iPad dashboard: 4 stat cards, live queue with the new order, expiring batches, low stock; Confirm & WhatsApp holds stock', async () => {
+await check('iPad overview: 4 stat cards, live queue with the new order, expiring batches, low stock; Check payment → Verify payment holds stock', async () => {
+  await ipad.goto(`${BASE_URL}/admin/overview`)
   for (const id of ['stat-action', 'stat-revenue', 'stat-expiring', 'stat-low', 'fulfilment-queue', 'expiring-list', 'low-list']) await ipad.getByTestId(id).waitFor()
-  const card = ipad.getByTestId('queue-order').filter({ hasText: 'AP flour 1kg' }).filter({ has: ipad.getByTestId('queue-confirm') }).first()
+  const card = ipad.getByTestId('queue-order').filter({ hasText: 'AP flour 1kg' }).filter({ has: ipad.getByTestId('queue-check-payment') }).first()
   await card.waitFor()
   await ipad.screenshot({ path: `${SHOTS}/dashboard-1180.png`, fullPage: true })
   const orderId = (await card.locator('a').first().innerText()).trim()
-  const popup = ipad.context().waitForEvent('page').catch(() => null)
-  await card.getByTestId('queue-confirm').click()
-  await popup
+  await card.getByTestId('queue-check-payment').click()
+  await ipad.getByTestId('verify-payment').click()
   let o
   for (let i = 0; i < 40; i++) {
     o = await getDoc('orders', orderId)
-    if (o.status === 'confirmed') break
+    if (o.status === 'paid') break
     await sleep(250)
   }
-  assert(o.status === 'confirmed' && o.inv?.state === 'reserved' && o.confirmedTotalSen === o.estimatedTotalSen, JSON.stringify({ s: o.status, inv: o.inv }))
+  assert(o.status === 'paid' && o.inv?.state === 'reserved' && o.confirmedTotalSen === o.estimatedTotalSen, JSON.stringify({ s: o.status, inv: o.inv }))
 })
 
 await check('iPad stock manager: quick filter Expiring, batch pills, + Receive batch through the dialog', async () => {
@@ -243,6 +244,7 @@ await check('phone: menu button opens the same sections; no sideways scroll', as
   await phone.goto(`${BASE_URL}/admin`)
   await phone.getByRole('button', { name: 'Open admin menu' }).click()
   const menu = phone.getByRole('dialog', { name: 'Admin menu' })
+  if (!(await menu.getByTestId('more-menu').count())) await menu.getByTestId('nav-more').click()
   await menu.getByText('Stock & Batches').click()
   await phone.waitForURL(/\/admin\/stock$/)
   const r = await phone.evaluate(() => ({ sw: document.documentElement.scrollWidth, w: document.documentElement.clientWidth }))

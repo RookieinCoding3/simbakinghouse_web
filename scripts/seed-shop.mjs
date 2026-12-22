@@ -19,7 +19,7 @@ const managed = {
     onHandMilli: 2000,
   },
   'shop-fondant': {
-    product: { name: 'Fondant custom colour', category: 'Decorations', baseUnit: 'kg', lowStockThresholdMilli: 1000, sellUnits: [unit('kg1', '1 kg', 1000, null)], hasWholesale: false, stockStatus: 'out' },
+    product: { name: 'Fondant custom colour', category: 'Decorations', baseUnit: 'kg', lowStockThresholdMilli: 1000, sellUnits: [unit('kg1', '1 kg', 1000, 2500)], hasWholesale: false, price: 25, stockStatus: 'out' },
     onHandMilli: 0,
   },
 }
@@ -41,7 +41,7 @@ await d.collection('products').doc('shop-draft').set({ name: 'Draft secret item'
 // hidden), one chilled product, and shop settings with the language line on.
 const store = {
   'shop-rice': { nameZh: '米粉', code: 'F00011', collections: ['first-time'] },
-  'shop-cocoa': { nameZh: '可可粉', code: 'B00003', collections: ['first-time', 'bundles'] },
+  'shop-cocoa': { nameZh: '可可粉', code: 'B00003', collections: ['first-time', 'bundles'], isBestSeller: true },
   'shop-butter': { nameZh: '牛油 250克', code: 'D00009', collections: ['bundles'], chilled: true },
 }
 for (const [id, f] of Object.entries(store)) await d.collection('products').doc(id).set(f, { merge: true })

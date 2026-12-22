@@ -183,6 +183,13 @@ await check('phone: bottom tabs (Orders, Products, Settings, More) and a Scan bu
   await phone.screenshot({ path: `${OUT}/09-phone-order.png`, fullPage: true })
 })
 
+await check('camera allowed on /admin pages only (Scan Order QR)', async () => {
+  const admin = (await fetch(`${BASE_URL}/admin/orders`, { redirect: 'manual' })).headers.get('permissions-policy') ?? ''
+  const shop = (await fetch(`${BASE_URL}/`)).headers.get('permissions-policy') ?? ''
+  assert(admin.includes('camera=(self)'), `admin: ${admin}`)
+  assert(shop.includes('camera=()'), `shop: ${shop}`)
+})
+
 await check('no page errors', async () => assert(errors.length === 0, errors.join(' | ')))
 
 await browser.close()

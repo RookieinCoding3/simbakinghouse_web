@@ -19,7 +19,7 @@ const legacy = {
   tin: { name: 'Cake tin 8in', price: 18, category: 'Tools', inStock: true },
   whisk: { name: 'Balloon whisk', price: 12.9, category: 'Tools', inStock: true },
   cocoa: { name: 'Cocoa powder 500g', price: 9.9, category: 'Baking', inStock: true },
-  sprinkles: { name: 'Rainbow sprinkles', category: 'Baking', inStock: true },
+  sprinkles: { name: 'Rainbow sprinkles', category: 'Baking', price: 4.5, inStock: true },
 }
 for (const [id, d] of Object.entries(legacy)) await db().collection('products').doc(id).set(d)
 const rice = await createProduct(api, {
@@ -36,7 +36,7 @@ const butter = await createProduct(api, {
 })
 const fondant = await createProduct(api, {
   name: 'Fondant (custom colour)', category: 'Decorations', baseUnit: 'kg', lowStockThresholdMilli: 1000, trackExpiry: false, barcodes: [],
-  sellUnits: [{ id: 'kg1', label: '1 kg', factorMilli: 1000, priceSen: null, channel: 'both' }],
+  sellUnits: [{ id: 'kg1', label: '1 kg', factorMilli: 1000, priceSen: 2500, channel: 'both' }],
 })
 await switchOn(api, rice, 10000)
 await switchOn(api, butter, 0)
@@ -198,8 +198,9 @@ await check('a draft with no price and quantity 0 is flagged red and cannot be c
 console.log('\n--- Every screen at 390 px and 1440 px ---')
 
 const SCREENS = [
-  ['dashboard', '/admin', 'Today'],
-  ['orders', '/admin/orders', 'Orders'],
+  ['dashboard', '/admin/overview', 'Today'],
+  ['orders', '/admin/orders', 'Live orders'],
+  ['settings', '/admin/settings', 'Store settings'],
   ['stock', '/admin/stock', 'Stock & batches'],
   ['promos', '/admin/promos', 'Sale events'],
   ['order-held', `/admin/orders/${held.json.orderId}`, held.json.orderId],

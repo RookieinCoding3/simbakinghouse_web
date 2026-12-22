@@ -17,3 +17,14 @@ Nothing below is shown as a fact on the shop until Sim confirms it.
 | 11 | About page says the shop stocks "the same starter culture" Sim uses | About page | Not in the demo list; check it is (or will be) sold. |
 | 12 | Best sellers use three fixed product ids in code | Home → Best sellers | The section now hides itself if those products are gone. |
 | 13 | Earliest collection is tomorrow (checkout rule) — How to order now says "from the next day" | How to order, checkout | Confirm same-day collection is really not offered. |
+
+## Checkout & payment overhaul (December 2026)
+
+| # | Item | Where | Status now |
+|---|---|---|---|
+| 14 | **Returns wording** is now exactly "No Returns / No Refunds: All goods sold are non-returnable and non-refundable." (footer, product drawer, checkout, Terms). The older 24-hour damaged/wrong-item promise was removed; Terms keep one line that nothing limits your rights under Malaysian consumer law. | Terms, footer | Ask a lawyer whether that line is enough for the Consumer Protection Act. |
+| 15 | **Pickup slots**: morning 6:30 AM – 1:00 PM every day, afternoon 3:00 – 5:30 PM only on dates you switch on, 30-minute slots, 60-minute same-day notice, 14 days ahead. | Admin → Store Settings | Defaults; change them there. |
+| 16 | **DuitNow QR**: customers can't pay online until one is uploaded. | Admin → Store Settings | Upload the merchant QR. |
+| 17 | **WhatsApp** messages and the checkout code need the Meta setup in WHATSAPP_SETUP.md. Until then messages are only logged and checkout doesn't ask for a code. | Vercel env vars | To do. |
+| 18 | Two products had an extra size with no price (Active Dry Yeast 65 gm, Baking Powder Double Action 85 gm): those sizes are no longer offered online. | Product editor | Add a price to offer them again. |
+| 19 | Best sellers on the home page: your ★ products first, then the most-ordered products of the last 90 days. Only Butter Cake Premix is starred today, so it is topped up with in-stock products that have photos and titled "Popular picks" until there are 4. | Admin → Products ★ | Star 4–8 products. |

@@ -11,13 +11,12 @@ await seedOrders(db())
 await db().collection('products').doc('flour').set({ name: 'Bread flour 1kg', price: 6.5, category: 'Flour', inStock: true })
 await db().collection('products').doc('tin').set({ name: 'Cake tin 8in', price: 18, category: 'Tools', inStock: true })
 
+// Live Orders pills: Pending = new / confirmed / awaiting payment.
 const EXPECT = {
-  Active: ['SBH-0101', 'SBH-0102', 'SBH-0103', 'SBH-0104'],
-  New: ['SBH-0101'],
-  Confirmed: ['SBH-0102'],
-  Paid: ['SBH-0103'],
+  Pending: ['SBH-0101', 'SBH-0102'],
+  'Paid / Preparing': ['SBH-0103'],
   Ready: ['SBH-0104'],
-  Collected: ['SBH-0105', 'OLD-03', 'OLD-09'],
+  Completed: ['SBH-0105', 'OLD-03', 'OLD-09'],
   Cancelled: ['SBH-0106', 'OLD-01', 'OLD-02', 'OLD-04', 'OLD-08', 'OLD-10'],
   All: ['SBH-0101', 'SBH-0102', 'SBH-0103', 'SBH-0104', 'SBH-0105', 'SBH-0106',
     'OLD-01', 'OLD-02', 'OLD-03', 'OLD-04', 'OLD-05', 'OLD-06', 'OLD-07', 'OLD-08', 'OLD-09', 'OLD-10'],
@@ -71,15 +70,15 @@ await check('non-admin: sees "not an admin" with their UID, and is signed out', 
   await page.waitForURL(/\/admin\/login/, { timeout: 15000 })
 })
 
-await check('admin (legacy doc, no role): signs in straight to /admin (the dashboard)', async () => {
+await check('admin (legacy doc, no role): signs in straight to Live Orders', async () => {
   await login(owner.email)
-  await page.waitForURL(`${BASE_URL}/admin`, { timeout: 15000 })
-  await page.getByTestId('fulfilment-queue').waitFor({ timeout: 15000 })
+  await page.waitForURL(`${BASE_URL}/admin/orders`, { timeout: 15000 })
+  await page.getByTestId('order-list').waitFor({ timeout: 15000 })
 })
 
-await check('already signed in: /admin/login goes straight back to /admin', async () => {
+await check('already signed in: /admin/login goes straight back to Live Orders', async () => {
   await page.goto(`${BASE_URL}/admin/login`)
-  await page.waitForURL(`${BASE_URL}/admin`, { timeout: 15000 })
+  await page.waitForURL(`${BASE_URL}/admin/orders`, { timeout: 15000 })
 })
 
 console.log('\n--- Orders: every filter tab, with old-format orders seeded ---')
@@ -138,14 +137,15 @@ await check('a page that throws shows the error boundary; the rest of admin keep
 
 console.log('\n--- Layout, noindex, manifest ---')
 
-await check('admin pages: no customer header/footer/cart; phone bottom tabs Home/Orders/Stock/Products/Settings + menu', async () => {
+await check('admin pages: no customer header/footer/cart; phone bottom tabs Orders/Products/Settings + More', async () => {
   await page.goto(`${BASE_URL}/admin/orders`)
   await waitForOrdersSettled()
   assert(!(await page.getByText('Sim · Baking · House').count()), 'customer header present')
   assert(!(await page.locator('footer#find-us').count()), 'customer footer present')
   assert(!(await page.locator('[aria-label^="Cart,"]').count()), 'cart present')
   const tabs = await page.getByRole('navigation', { name: 'Admin sections' }).getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label')?.split(',')[0]))
-  assert(JSON.stringify(tabs) === JSON.stringify(['Home', 'Orders', 'Stock', 'Products', 'Settings']), `tabs: ${tabs}`)
+  assert(JSON.stringify(tabs) === JSON.stringify(['Orders', 'Products', 'Settings']), `tabs: ${tabs}`)
+  await page.getByTestId('tab-more').waitFor()
   await page.getByRole('button', { name: 'Open admin menu' }).click()
   assert(await page.getByRole('dialog', { name: 'Admin menu' }).getByRole('link', { name: /View Live Shop/ }).count(), 'no View Live Shop link')
   await page.keyboard.press('Escape')
@@ -202,8 +202,9 @@ await check('returning to Products in the same session reads 0 product docs', as
   assert(after === before, `reads went ${before} → ${after}`)
 })
 
-await check('sign out returns to the login page', async () => {
-  await page.getByRole('button', { name: 'Sign out' }).click()
+await check('sign out (from the menu) returns to the login page', async () => {
+  await page.getByRole('button', { name: 'Open admin menu' }).click()
+  await page.getByRole('dialog', { name: 'Admin menu' }).getByRole('button', { name: 'Sign Out' }).click()
   await page.waitForURL(/\/admin\/login/, { timeout: 15000 })
 })
 

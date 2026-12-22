@@ -48,7 +48,7 @@ export async function placeOrders(list) {
         headers: { 'Content-Type': 'application/json', 'x-forwarded-for': `192.0.2.${seq}` },
         body: JSON.stringify({
           customerName: 'Test', customerPhone: `60${String(130000000 + seq)}`, fulfilment: 'pickup',
-          collectDate: new Date(Date.now() + 86400_000).toISOString().slice(0, 10), collectTime: '08:00', notes: '',
+          collectDate: new Date(Date.now() + 8 * 3600_000 + 86400_000).toISOString().slice(0, 10), collectTime: '08:00', notes: '',
           items: items.map((it) => ({ name: 'x', ...it })), company: '',
           formIssuedAt: tokens[i].issuedAt, formToken: tokens[i].token,
         }),
@@ -63,7 +63,8 @@ export async function loginAdmin(page, email, password = 'test-password-123') {
   await page.fill('#email', email)
   await page.fill('#password', password)
   await page.click('button[type=submit]')
-  await page.waitForURL((u) => !u.pathname.startsWith('/admin/login'), { timeout: 20000 })
+  // Settled on a real page (not the login page, not the /admin redirect).
+  await page.waitForURL((u) => !u.pathname.startsWith('/admin/login') && u.pathname !== '/admin', { timeout: 20000 })
 }
 
 /** Polls Firestore until `test(doc)` holds (UI actions are async). */
