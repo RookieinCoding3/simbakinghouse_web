@@ -1,4 +1,5 @@
-import type { OrderStatus } from '@/types/order'
+import type { OrderStatus, PaymentStatus } from '@/types/order'
+import { pickupText } from '@/lib/pickup'
 
 // Firestore data is untyped at runtime. Orders written by earlier versions
 // of this app, the iOS admin, or by hand in the Console don't all have the
@@ -37,7 +38,16 @@ export interface AdminOrder {
   promo: { subtotalSen: number; totalDiscountSen: number; discounts: { name: string; discountSen: number }[] } | null
   collectDate: string | null
   collectTime: string | null
+  /** "Wed, 23 Dec 2026 · 6:30 – 7:00 AM" (slot), or the older date/time. */
+  pickupLabel: string
   notes: string
+  /** Missing on orders from before in-site payment: read from status. */
+  paymentStatus: PaymentStatus
+  receiptPath: string | null
+  receiptUploadedAt: Date | null
+  /** For the customer's order link (null on older orders). */
+  accessToken: string | null
+  notifications: { key: string; at: string; ok: boolean; error?: string }[]
   items: AdminOrderItem[]
   itemCount: number
   estimatedTotal: number | null
@@ -151,7 +161,22 @@ export function normalizeOrder(docId: string, raw: unknown): AdminOrder {
         : null,
     collectDate: str(d.collectDate) || null,
     collectTime: str(d.collectTime) || null,
+    pickupLabel: pickupLabelOf(d),
     notes: str(d.notes),
+    paymentStatus:
+      d.paymentStatus === 'verified' || d.paymentStatus === 'receipt_uploaded' || d.paymentStatus === 'unpaid'
+        ? d.paymentStatus
+        : status === 'paid' || status === 'ready' || status === 'collected'
+          ? 'verified'
+          : 'unpaid',
+    receiptPath: str(d.receiptPath) || null,
+    receiptUploadedAt: toDate(d.receiptUploadedAt),
+    accessToken: str(d.accessToken) || null,
+    notifications: Array.isArray(d.notifications)
+      ? d.notifications
+          .filter((n): n is Record<string, unknown> => !!n && typeof n === 'object')
+          .map((n) => ({ key: str(n.key), at: str(n.at), ok: n.ok === true, ...(typeof n.error === 'string' && { error: n.error }) }))
+      : [],
     items,
     itemCount: items.reduce((n, i) => n + i.qty, 0),
     estimatedTotal,
@@ -167,6 +192,27 @@ export function normalizeOrder(docId: string, raw: unknown): AdminOrder {
       : [],
     problems,
   }
+}
+
+function pickupLabelOf(d: Record<string, unknown>): string {
+  const slot = (d.pickupSlot && typeof d.pickupSlot === 'object' ? d.pickupSlot : {}) as Record<string, unknown>
+  const date = str(slot.date) || str(d.collectDate) || null
+  const start = str(slot.start) || str(d.collectTime) || null
+  return date ? pickupText(date, start, str(slot.end) || null) : ''
+}
+
+/** The Live Orders pills. Pending = waiting on payment (or its check). */
+export type OrderGroup = 'pending' | 'preparing' | 'ready' | 'completed' | 'cancelled'
+export const GROUP_STATUSES: Record<OrderGroup, OrderStatus[]> = {
+  pending: ['new', 'confirmed', 'awaiting_payment'],
+  preparing: ['paid'],
+  ready: ['ready'],
+  completed: ['collected'],
+  cancelled: ['cancelled'],
+}
+export function groupOf(status: OrderStatus | null): OrderGroup | null {
+  if (!status) return null
+  return (Object.keys(GROUP_STATUSES) as OrderGroup[]).find((g) => GROUP_STATUSES[g].includes(status)) ?? null
 }
 
 export function formatRM(value: number | null): string {

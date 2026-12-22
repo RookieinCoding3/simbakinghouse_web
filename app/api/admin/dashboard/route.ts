@@ -52,9 +52,11 @@ export async function GET(request: NextRequest) {
     for (const d of touchedToday.docs) {
       const o = d.data()
       if (o.status === 'cancelled') continue
-      const confirmedToday = (Array.isArray(o.statusHistory) ? o.statusHistory : []).some(
-        (h: { status?: string; at?: string }) => h?.status === 'confirmed' && typeof h.at === 'string' && klDay(h.at) === today,
-      )
+      // The day the total was fixed: Accept (older orders) or, with in-site
+      // payment, Verify payment (new → paid, no Accept step).
+      const history: { status?: string; at?: string }[] = Array.isArray(o.statusHistory) ? o.statusHistory : []
+      const fixedAt = history.find((h) => h?.status === 'confirmed') ?? history.find((h) => h?.status === 'paid')
+      const confirmedToday = typeof fixedAt?.at === 'string' && klDay(fixedAt.at) === today
       const total = typeof o.confirmedTotalSen === 'number' ? o.confirmedTotalSen : typeof o.confirmedTotal === 'number' ? Math.round(o.confirmedTotal * 100) : null
       if (confirmedToday && total !== null) {
         revenueSen += total

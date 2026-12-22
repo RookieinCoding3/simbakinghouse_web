@@ -24,7 +24,7 @@ export interface ShopSettings {
 
 // Neutral defaults: they say nothing about the shop's own fridges or
 // procedures (docs/OWNER-TO-CONFIRM.md); Sim edits them in Settings.
-export const DEFAULT_CHILLED_NOTICE_EN = 'Chilled item: it needs to stay cold. Please collect it soon after Sim confirms your order, and bring a cool bag if you are travelling far.'
+export const DEFAULT_CHILLED_NOTICE_EN = 'Chilled item: it needs to stay cold. Please collect it soon after we tell you it is ready, and bring a cool bag if you are travelling far.'
 
 export const DEFAULT_SETTINGS: ShopSettings = {
   shopOpensAt: DEFAULT_SHOP_OPENS_AT,

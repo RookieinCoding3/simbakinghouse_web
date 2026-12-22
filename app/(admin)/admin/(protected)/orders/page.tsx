@@ -3,13 +3,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import OrderDetail from '@/components/admin/OrderDetail'
+import { PaymentChip, StatusChip } from '@/components/admin/OrderChips'
 import {
+  arrayRemove,
+  arrayUnion,
   collection,
+  doc,
+  getDoc,
   getDocs,
   limit,
   onSnapshot,
   orderBy,
   query,
+  setDoc,
   startAfter,
   where,
   type QueryConstraint,
@@ -21,70 +27,53 @@ import { useAdminSession } from '@/lib/admin/AdminSession'
 import { recordReads } from '@/lib/admin/readMetrics'
 import { testFault } from '@/lib/admin/testHooks'
 import { loadCachedOrders, saveCachedOrders } from '@/lib/admin/ordersCache'
-import {
-  normalizeOrder,
-  formatRM,
-  formatCollectDate,
-  formatCollectTime,
-  type AdminOrder,
-} from '@/lib/admin/normalizeOrder'
-import type { OrderStatus } from '@/types/order'
+import { normalizeOrder, formatRM, GROUP_STATUSES, type AdminOrder, type OrderGroup } from '@/lib/admin/normalizeOrder'
+import { normalizeMyPhone, formatMyPhone } from '@/lib/phone'
+import { readPickupSettings, afternoonOn, klNow, formatClock } from '@/lib/pickup'
 
 const PAGE_SIZE = 50
-const ACTIVE_STATUSES: OrderStatus[] = ['new', 'confirmed', 'awaiting_payment', 'paid', 'ready']
 
-type TabKey = 'active' | OrderStatus | 'all'
-
-const TABS: { key: TabKey; label: string }[] = [
-  { key: 'active', label: 'Active' },
-  { key: 'new', label: 'New' },
-  { key: 'confirmed', label: 'Confirmed' },
-  { key: 'awaiting_payment', label: 'Awaiting payment' },
-  { key: 'paid', label: 'Paid' },
+const TABS: { key: OrderGroup; label: string }[] = [
+  { key: 'pending', label: 'Pending' },
+  { key: 'preparing', label: 'Paid / Preparing' },
   { key: 'ready', label: 'Ready' },
-  { key: 'collected', label: 'Collected' },
+  { key: 'completed', label: 'Completed' },
   { key: 'cancelled', label: 'Cancelled' },
-  { key: 'all', label: 'All' },
 ]
+const TAB_KEY = 'sbh-admin-orders-tab-v2'
 
-const TAB_KEY = 'sbh-admin-orders-tab'
-
-// Every one of these is covered by an index in firestore.indexes.json:
-// status+createdAt (asc and desc) serves both `==` and `in`; "all" is a
-// single-field orderBy (automatic index).
-function constraintsFor(tab: TabKey): QueryConstraint[] {
-  if (tab === 'all') return [orderBy('createdAt', 'desc')]
-  // Active and New are work queues: oldest first, the order they came in.
-  if (tab === 'active') return [where('status', 'in', ACTIVE_STATUSES), orderBy('createdAt', 'asc')]
-  return [where('status', '==', tab), orderBy('createdAt', tab === 'new' ? 'asc' : 'desc')]
+// Covered by the status+createdAt indexes in firestore.indexes.json.
+// Work queues (pending, preparing, ready) oldest first; history newest first.
+function constraintsFor(tab: OrderGroup): QueryConstraint[] {
+  const statuses = GROUP_STATUSES[tab]
+  const dir = tab === 'completed' || tab === 'cancelled' ? 'desc' : 'asc'
+  return [statuses.length > 1 ? where('status', 'in', statuses) : where('status', '==', statuses[0]), orderBy('createdAt', dir)]
 }
 
-function readInitialTab(): TabKey {
+function readInitialTab(): OrderGroup {
   try {
-    const t = sessionStorage.getItem(TAB_KEY) as TabKey | null
+    const t = sessionStorage.getItem(TAB_KEY) as OrderGroup | null
     if (t && TABS.some((x) => x.key === t)) return t
   } catch {}
-  return 'active'
+  return 'pending'
 }
 
-export default function AdminOrdersPage() {
+export default function LiveOrdersPage() {
   const { user } = useAdminSession()
-  const [tab, setTab] = useState<TabKey>('active')
-  const [livePage, setLivePage] = useState<{ orders: AdminOrder[]; last: QueryDocumentSnapshot | null; full: boolean }>({
-    orders: [],
-    last: null,
-    full: false,
-  })
+  const [tab, setTab] = useState<OrderGroup>('pending')
+  const [livePage, setLivePage] = useState<{ orders: AdminOrder[]; last: QueryDocumentSnapshot | null; full: boolean }>({ orders: [], last: null, full: false })
   const [more, setMore] = useState<{ orders: AdminOrder[]; last: QueryDocumentSnapshot | null; full: boolean } | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  // True while showing the last-seen list from this device, before the live query answers.
   const [fromCache, setFromCache] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [moreError, setMoreError] = useState(false)
   const [attempt, setAttempt] = useState(0)
-  // Split view (iPad landscape / desktop): the order opens on the right.
   const [selected, setSelected] = useState<string | null>(null)
   const [wide, setWide] = useState(false)
+  const [search, setSearch] = useState('')
+  const [results, setResults] = useState<{ q: string; orders: AdminOrder[]; scope: string } | null>(null)
+  const [searching, setSearching] = useState(false)
+
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)')
     const update = () => setWide(mq.matches)
@@ -95,15 +84,14 @@ export default function AdminOrdersPage() {
 
   useEffect(() => setTab(readInitialTab()), [])
 
-  const selectTab = (t: TabKey) => {
+  const selectTab = (t: OrderGroup) => {
     setTab(t)
+    setResults(null)
     try {
       sessionStorage.setItem(TAB_KEY, t)
     } catch {}
   }
 
-  // Paint the last-seen list for this tab straight away (before auth and
-  // Firestore are even ready); the live query below replaces it.
   useEffect(() => {
     const cached = loadCachedOrders(tab)
     setMore(null)
@@ -119,28 +107,21 @@ export default function AdminOrdersPage() {
     }
   }, [tab])
 
+  // Live: new orders and uploaded receipts appear without a refresh.
   useEffect(() => {
     if (!user) return
-
     if (testFault('orders-query')) {
       setFromCache(false)
       setStatus('error')
       return
     }
-
-    // Live updates for the first page only — new orders appear without a
-    // refresh; older pages are fetched once, on demand.
     const q = query(collection(db, 'orders'), ...constraintsFor(tab), limit(PAGE_SIZE))
     return onSnapshot(
       q,
       (snap) => {
         recordReads(snap.docChanges().length)
         const fresh = snap.docs.map((d) => normalizeOrder(d.id, d.data()))
-        setLivePage({
-          orders: fresh,
-          last: snap.docs[snap.docs.length - 1] ?? null,
-          full: snap.size === PAGE_SIZE,
-        })
+        setLivePage({ orders: fresh, last: snap.docs[snap.docs.length - 1] ?? null, full: snap.size === PAGE_SIZE })
         setFromCache(false)
         setStatus('ready')
         saveCachedOrders(tab, fresh)
@@ -148,7 +129,7 @@ export default function AdminOrdersPage() {
       () => {
         setFromCache(false)
         setStatus('error')
-      }
+      },
     )
   }, [tab, user, attempt])
 
@@ -177,170 +158,268 @@ export default function AdminOrdersPage() {
     return [...livePage.orders, ...(more?.orders ?? [])].filter((o) => (seen.has(o.docId) ? false : (seen.add(o.docId), true)))
   }, [livePage.orders, more])
 
-  const hasMore = !fromCache && (more ? more.full : livePage.full)
-  const showStatusChip = tab === 'active' || tab === 'all'
+  /**
+   * Search: last 4 phone digits → every order with them, in every status
+   * (so two customers sharing the last 4 are listed side by side, with name
+   * and code); an order code → that order; a full number → that customer;
+   * anything else → names in the list on screen.
+   */
+  const runSearch = async (raw: string) => {
+    const q = raw.trim()
+    if (!q) return setResults(null)
+    setSearching(true)
+    try {
+      const code = q.toUpperCase().match(/^(?:SBH-?)?(\d{1,6})$/)
+      if (/^\d{4}$/.test(q)) {
+        const snap = await getDocs(query(collection(db, 'orders'), where('phoneLast4', '==', q), limit(50)))
+        recordReads(snap.size)
+        const list = snap.docs.map((d) => normalizeOrder(d.id, d.data())).sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0))
+        const byCode = await getDoc(doc(db, 'orders', `SBH-${q}`))
+        if (byCode.exists() && !list.some((o) => o.docId === byCode.id)) list.unshift(normalizeOrder(byCode.id, byCode.data()))
+        setResults({ q, orders: list, scope: `phone ending ${q} (or order SBH-${q})` })
+      } else if (normalizeMyPhone(q)) {
+        const snap = await getDocs(query(collection(db, 'orders'), where('customerPhone', '==', normalizeMyPhone(q)), limit(50)))
+        recordReads(snap.size)
+        setResults({ q, orders: snap.docs.map((d) => normalizeOrder(d.id, d.data())), scope: formatMyPhone(normalizeMyPhone(q)!) })
+      } else if (code) {
+        const id = `SBH-${code[1].padStart(4, '0')}`
+        const snap = await getDoc(doc(db, 'orders', id))
+        setResults({ q, orders: snap.exists() ? [normalizeOrder(snap.id, snap.data())] : [], scope: id })
+      } else {
+        const needle = q.toLowerCase()
+        setResults({ q, orders: orders.filter((o) => o.customerName.toLowerCase().includes(needle)), scope: `names in ${TABS.find((t) => t.key === tab)!.label}` })
+      }
+    } catch {
+      setResults({ q, orders: [], scope: 'search failed — check your connection' })
+    } finally {
+      setSearching(false)
+    }
+  }
 
+  const shown = results ? results.orders : orders
+  const hasMore = !results && !fromCache && (more ? more.full : livePage.full)
   if (testFault('render-orders')) throw new Error('test fault: orders render')
-
-  const current = wide ? (orders.find((o) => o.docId === selected) ?? orders[0] ?? null) : null
+  const current = wide ? (shown.find((o) => o.docId === selected) ?? shown[0] ?? null) : null
 
   return (
-    <div className={cn(wide && 'grid grid-cols-[minmax(320px,2fr)_3fr] gap-8 items-start')}>
-    <div className={cn(wide && 'min-w-0 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto pr-1')}>
-      <h1 className="font-heading text-ink text-2xl md:text-3xl mb-4">Orders</h1>
+    <div className={cn(wide && 'grid grid-cols-[minmax(340px,2fr)_3fr] gap-8 items-start')}>
+      <div className={cn(wide && 'min-w-0 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto pr-1')}>
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <h1 className="font-heading text-ink text-2xl md:text-3xl whitespace-nowrap">Live orders</h1>
+          <AfternoonToday />
+        </div>
 
-      <div className="-mx-4 px-4 mb-5 overflow-x-auto" role="tablist" aria-label="Order status">
-        <div className="flex gap-2 w-max">
-          {TABS.map((t) => (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            runSearch(search)
+          }}
+          className="flex gap-2 mb-3"
+          role="search"
+        >
+          <input
+            type="search"
+            inputMode="search"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              if (!e.target.value) setResults(null)
+            }}
+            placeholder="Last 4 digits, order code or name"
+            aria-label="Search orders"
+            className="flex-1 bg-white border border-line px-3 min-h-[44px] text-base"
+            data-testid="order-search"
+          />
+          <button type="submit" className="bg-ink text-paper px-4 text-xs font-semibold uppercase tracking-widest" disabled={searching}>
+            {searching ? '…' : 'Find'}
+          </button>
+        </form>
+
+        {!results && (
+          <div className="-mx-4 px-4 mb-4 overflow-x-auto no-scrollbar" role="tablist" aria-label="Order status">
+            <div className="flex gap-2 w-max">
+              {TABS.map((t) => (
+                <button
+                  key={t.key}
+                  role="tab"
+                  aria-selected={tab === t.key}
+                  onClick={() => selectTab(t.key)}
+                  className={cn('px-4 min-h-[40px] text-sm font-medium rounded-full whitespace-nowrap transition-colors', tab === t.key ? 'bg-ink text-paper' : 'bg-sand text-ink/70 hover:text-ink')}
+                  data-testid={`pill-${t.key}`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {results && (
+          <div className="flex items-center justify-between mb-3 text-sm">
+            <p className="text-muted" data-testid="search-scope">
+              {results.orders.length} result{results.orders.length === 1 ? '' : 's'} · {results.scope}
+            </p>
             <button
-              key={t.key}
-              role="tab"
-              aria-selected={tab === t.key}
-              onClick={() => selectTab(t.key)}
-              className={cn(
-                'px-3.5 py-2 text-xs font-medium rounded-full whitespace-nowrap transition-colors',
-                tab === t.key ? 'bg-ink text-paper' : 'bg-sand text-ink/70 hover:text-ink'
-              )}
+              onClick={() => {
+                setResults(null)
+                setSearch('')
+              }}
+              className="underline text-ink"
             >
-              {t.label}
+              Clear
             </button>
-          ))}
-        </div>
+          </div>
+        )}
+
+        {fromCache && !results && (
+          <p className="text-[11px] text-muted mb-2" aria-live="polite">
+            Updating…
+          </p>
+        )}
+        {status === 'loading' && !results && <OrderListSkeleton />}
+        {status === 'error' && !results && (
+          <div role="alert" className="py-12 text-center space-y-4">
+            <p className="text-sm text-ink">Could not load orders.</p>
+            <button onClick={() => setAttempt((a) => a + 1)} className="bg-ink text-paper text-xs uppercase tracking-widest px-5 py-3">
+              Retry
+            </button>
+          </div>
+        )}
+        {(status === 'ready' || results) && shown.length === 0 && <p className="text-sm text-muted py-8">{results ? 'No matching orders.' : 'No orders here.'}</p>}
+
+        {(status === 'ready' || results) && shown.length > 0 && (
+          <ul className="space-y-2" data-testid="order-list">
+            {shown.map((order) => (
+              <li key={order.docId}>
+                <OrderCard order={order} active={current?.docId === order.docId} showStatus={!!results} wide={wide} onPick={() => setSelected(order.docId)} />
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {status === 'ready' && hasMore && (
+          <div className="py-6 text-center">
+            {moreError && <p className="text-xs text-clay mb-2">Could not load more. Try again.</p>}
+            <button onClick={loadMore} disabled={loadingMore} className="border border-ink text-ink text-xs uppercase tracking-widest px-6 py-3 disabled:opacity-50">
+              {loadingMore ? 'Loading…' : 'Load more'}
+            </button>
+          </div>
+        )}
       </div>
-
-      {fromCache && (
-        <p className="text-[11px] text-muted mb-2" aria-live="polite">
-          Updating…
-        </p>
+      {wide && (
+        <section aria-label="Selected order" className="min-w-0 border-l border-line pl-8" data-testid="order-split-detail">
+          {current ? <OrderDetail key={current.docId} docId={current.docId} embedded /> : <p className="text-sm text-muted py-8">Choose an order.</p>}
+        </section>
       )}
-
-      {status === 'loading' && <OrderListSkeleton />}
-
-      {status === 'error' && (
-        <div role="alert" className="py-12 text-center space-y-4">
-          <p className="text-sm text-ink">Could not load orders.</p>
-          <button
-            onClick={() => setAttempt((a) => a + 1)}
-            className="bg-ink text-paper text-xs uppercase tracking-widest px-5 py-3"
-          >
-            Retry
-          </button>
-        </div>
-      )}
-
-      {status === 'ready' && orders.length === 0 && <p className="text-sm text-muted py-8">No orders here.</p>}
-
-      {status === 'ready' && orders.length > 0 && (
-        <ul className="divide-y divide-line border-y border-line" data-testid="order-list">
-          {orders.map((order) => (
-            <li key={order.docId}>
-              <Link
-                href={`/admin/orders/${encodeURIComponent(order.docId)}`}
-                prefetch={false}
-                data-order-id={order.orderId}
-                onClick={(e) => {
-                  if (!wide) return
-                  e.preventDefault()
-                  setSelected(order.docId)
-                }}
-                aria-current={current?.docId === order.docId ? 'true' : undefined}
-                className={cn(
-                  'flex items-center justify-between gap-3 py-3.5 px-2 -mx-2 hover:bg-sand transition-colors',
-                  current?.docId === order.docId && 'bg-sand'
-                )}
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-ink flex items-center gap-2 flex-wrap">
-                    {order.orderId}
-                    {showStatusChip && <StatusChip order={order} />}
-                    {order.problems.length > 0 && (
-                      <span className="text-[10px] uppercase tracking-wide text-muted border border-line px-1.5 rounded" title={order.problems.join(', ')}>
-                        old data
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-xs text-muted mt-0.5 truncate">
-                    {order.customerName} · {order.itemCount} item{order.itemCount === 1 ? '' : 's'}
-                  </p>
-                  {(order.collectDate || order.collectTime) && (
-                    <p className="text-xs text-muted">
-                      {formatCollectDate(order.collectDate)} {formatCollectTime(order.collectTime)}
-                    </p>
-                  )}
-                </div>
-                <div className="text-right whitespace-nowrap">
-                  <p className="text-sm text-ink font-medium">
-                    {formatRM(order.confirmedTotal ?? order.estimatedTotal)}
-                  </p>
-                  {order.priceToConfirm && order.confirmedTotal === null && (
-                    <p data-testid="price-to-confirm" className="text-[10px] uppercase tracking-wide text-clay">
-                      + price to confirm
-                    </p>
-                  )}
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {status === 'ready' && hasMore && (
-        <div className="py-6 text-center">
-          {moreError && <p className="text-xs text-clay mb-2">Could not load more. Try again.</p>}
-          <button
-            onClick={loadMore}
-            disabled={loadingMore}
-            className="border border-ink text-ink text-xs uppercase tracking-widest px-6 py-3 disabled:opacity-50"
-          >
-            {loadingMore ? 'Loading…' : 'Load more'}
-          </button>
-        </div>
-      )}
-    </div>
-    {wide && (
-      <section aria-label="Selected order" className="min-w-0 border-l border-line pl-8" data-testid="order-split-detail">
-        {current ? <OrderDetail key={current.docId} docId={current.docId} embedded /> : <p className="text-sm text-muted py-8">Choose an order.</p>}
-      </section>
-    )}
     </div>
   )
 }
 
-const STATUS_STYLE: Record<OrderStatus, string> = {
-  new: 'bg-clay text-paper',
-  confirmed: 'bg-amber-100 text-amber-900',
-  awaiting_payment: 'bg-amber-100 text-amber-900',
-  paid: 'bg-emerald-100 text-emerald-900',
-  ready: 'bg-sky-100 text-sky-900',
-  collected: 'bg-sand text-muted',
-  cancelled: 'bg-sand text-muted line-through',
+/** Code, name, full phone, pickup slot, item count, total, payment. */
+function OrderCard({ order, active, showStatus, wide, onPick }: { order: AdminOrder; active: boolean; showStatus: boolean; wide: boolean; onPick: () => void }) {
+  return (
+    <Link
+      href={`/admin/orders/${encodeURIComponent(order.docId)}`}
+      prefetch={false}
+      data-order-id={order.orderId}
+      onClick={(e) => {
+        if (!wide) return
+        e.preventDefault()
+        onPick()
+      }}
+      aria-current={active ? 'true' : undefined}
+      className={cn('block border bg-white p-3.5 transition-colors', active ? 'border-ink ring-1 ring-ink' : 'border-line hover:border-ink/40')}
+      data-testid="order-card"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 flex-wrap">
+            <span className="text-lg font-semibold text-ink tabular-nums" data-testid="card-code">
+              {order.orderId}
+            </span>
+            {showStatus && <StatusChip order={order} />}
+            {(order.status === 'new' || order.status === 'confirmed' || order.status === 'awaiting_payment') && <PaymentChip order={order} />}
+          </p>
+          <p className="text-sm text-ink font-medium truncate" data-testid="card-name">
+            {order.customerName}
+          </p>
+          <p className="text-sm text-ink/80 tabular-nums" data-testid="card-phone">
+            {order.customerPhone ? formatMyPhone(order.customerPhone) : '—'}
+          </p>
+        </div>
+        <div className="text-right whitespace-nowrap">
+          <p className="text-base font-semibold text-ink">{formatRM(order.confirmedTotal ?? order.estimatedTotal)}</p>
+          <p className="text-xs text-muted" data-testid="card-items">
+            {order.itemCount} item{order.itemCount === 1 ? '' : 's'}
+          </p>
+        </div>
+      </div>
+      {order.pickupLabel && (
+        <p className="mt-2 text-xs font-medium text-ink bg-sand/70 px-2 py-1 inline-block" data-testid="card-pickup">
+          🕒 {order.pickupLabel}
+          {order.fulfilment === 'courier_pickup' && ' · courier'}
+        </p>
+      )}
+    </Link>
+  )
 }
 
-function StatusChip({ order }: { order: AdminOrder }) {
-  const label = order.status ?? (order.rawStatus || 'no status')
+/** Turns today's afternoon pickup session on or off (times from Store Settings). */
+function AfternoonToday() {
+  const [on, setOn] = useState<boolean | null>(null)
+  const [hours, setHours] = useState('3:00 – 5:30 PM')
+  const [busy, setBusy] = useState(false)
+  const today = klNow(Date.now()).date
+  useEffect(
+    () =>
+      onSnapshot(
+        doc(db, 'settings', 'shop'),
+        (snap) => {
+          const d = snap.data() ?? {}
+          const p = readPickupSettings(d.pickup, { opensAt: String(d.shopOpensAt ?? '6:30 AM'), closesAt: String(d.shopClosesAt ?? '1:00 PM') })
+          setOn(afternoonOn(p, today))
+          setHours(`${formatClock(p.afternoon.start)} – ${formatClock(p.afternoon.end)}`)
+        },
+        () => setOn(null),
+      ),
+    [today],
+  )
+  const toggle = async () => {
+    if (on === null) return
+    setBusy(true)
+    try {
+      await setDoc(doc(db, 'settings', 'shop'), { pickup: { afternoonDates: on ? arrayRemove(today) : arrayUnion(today) } }, { merge: true })
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
-    <span
-      className={cn(
-        'text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded',
-        order.status ? STATUS_STYLE[order.status] : 'border border-clay text-clay'
-      )}
+    <button
+      type="button"
+      role="switch"
+      aria-checked={!!on}
+      onClick={toggle}
+      disabled={busy || on === null}
+      className="flex items-center gap-2 text-xs font-medium text-ink min-h-[44px] disabled:opacity-50"
+      data-testid="afternoon-today"
     >
-      {label}
-    </span>
+      <span className={cn('relative w-10 h-6 rounded-full transition-colors', on ? 'bg-[#1F7A4D]' : 'bg-line')}>
+        <span className={cn('absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all', on ? 'left-[18px]' : 'left-0.5')} />
+      </span>
+      <span className="text-left leading-tight">
+        Afternoon pickup
+        <br />
+        <span className="text-muted">today · {hours}</span>
+      </span>
+    </button>
   )
 }
 
 function OrderListSkeleton() {
   return (
-    <ul className="divide-y divide-line border-y border-line animate-pulse" aria-busy="true" aria-label="Loading orders">
-      {Array.from({ length: 6 }).map((_, i) => (
-        <li key={i} className="flex justify-between py-4">
-          <div className="space-y-2">
-            <div className="h-3.5 w-24 bg-sand rounded" />
-            <div className="h-3 w-40 bg-sand/70 rounded" />
-          </div>
-          <div className="h-3.5 w-16 bg-sand rounded" />
-        </li>
+    <ul className="space-y-2 animate-pulse" aria-busy="true" aria-label="Loading orders">
+      {Array.from({ length: 5 }).map((_, i) => (
+        <li key={i} className="h-24 bg-sand/70 rounded" />
       ))}
     </ul>
   )

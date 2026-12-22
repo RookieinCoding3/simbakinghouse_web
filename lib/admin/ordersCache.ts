@@ -3,10 +3,10 @@ import type { AdminOrder } from './normalizeOrder'
 // Last-seen first page of each orders tab, so reopening the admin paints
 // rows immediately (stale-while-revalidate) instead of waiting for auth
 // restore + the Firestore handshake. Display fields only — no phone
-// numbers or notes — and wiped on sign-out (see AdminSession).
-const KEY = 'sbh-admin-orders-cache-v1'
+// numbers, notes or order-link tokens — and wiped on sign-out (see AdminSession).
+const KEY = 'sbh-admin-orders-cache-v2'
 
-type Cached = Omit<AdminOrder, 'createdAt' | 'customerPhone' | 'notes'> & { createdAt: string | null }
+type Cached = Omit<AdminOrder, 'createdAt' | 'customerPhone' | 'notes' | 'accessToken' | 'receiptUploadedAt'> & { createdAt: string | null; receiptUploadedAt: string | null }
 
 function readAll(): Record<string, Cached[]> {
   try {
@@ -24,16 +24,19 @@ export function loadCachedOrders(tab: string): AdminOrder[] | null {
     ...o,
     customerPhone: '',
     notes: '',
+    accessToken: null,
     createdAt: o.createdAt ? new Date(o.createdAt) : null,
+    receiptUploadedAt: o.receiptUploadedAt ? new Date(o.receiptUploadedAt) : null,
   }))
 }
 
 export function saveCachedOrders(tab: string, orders: AdminOrder[]) {
   try {
     const all = readAll()
-    all[tab] = orders.map(({ customerPhone: _p, notes: _n, createdAt, ...rest }) => ({
+    all[tab] = orders.map(({ customerPhone: _p, notes: _n, accessToken: _t, createdAt, receiptUploadedAt, ...rest }) => ({
       ...rest,
       createdAt: createdAt ? createdAt.toISOString() : null,
+      receiptUploadedAt: receiptUploadedAt ? receiptUploadedAt.toISOString() : null,
     }))
     localStorage.setItem(KEY, JSON.stringify(all))
   } catch {
