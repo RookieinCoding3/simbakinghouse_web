@@ -6,6 +6,14 @@ export type Fulfilment = 'pickup' | 'courier_pickup' | 'delivery'
 
 /** Stock held by the SBH Inventory iPad app for this order (it, not the
  *  web admin, moves such an order through its steps). */
+export interface PickupSlotRecord {
+  date: string
+  start: string
+  end: string
+  session: 'morning' | 'afternoon'
+  label: string
+}
+
 export interface InventoryHold {
   state: 'reserved' | 'collected' | 'released'
   locationId: string
@@ -60,7 +68,10 @@ export interface Order {
   /** Courier booking details, for 'courier_pickup'. */
   courierNote?: string
   collectDate: string | null // YYYY-MM-DD
-  collectTime: string | null // HH:MM
+  collectTime: string | null // HH:MM (the slot start, for orders with a pickupSlot)
+  /** The pickup slot chosen at checkout (lib/pickup.ts). Absent on orders
+   *  placed before slots existed: they only have collectDate/collectTime. */
+  pickupSlot?: PickupSlotRecord
   notes: string
   items: OrderItem[]
   // Display only — computed from items at write time. NEVER the authoritative

@@ -4,7 +4,7 @@ import { parsePromotions } from '@/lib/promotions/validate'
 import { getAdminDb } from '@/lib/firebase/admin'
 import { resolveLines, neededPerProduct, LineError } from '@/lib/server/lines'
 import { validateOrderInput } from '@/lib/orderValidation'
-import { fetchShopSettings } from '@/lib/firebase/settings'
+import { readShopSettingsAdmin } from '@/lib/server/shopSettings'
 import { fetchOrderTypes } from '@/lib/server/orderTypes'
 import { lastFourDigits } from '@/lib/phone'
 import { verifyFirebaseIdToken } from '@/lib/firebase/verifyIdToken'
@@ -45,8 +45,8 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const [{ shopOpensAt, shopClosesAt }, orderTypes] = await Promise.all([fetchShopSettings(), fetchOrderTypes()])
-    const validated = validateOrderInput(body, { shopOpensAt, shopClosesAt }, orderTypes)
+    const [settings, orderTypes] = await Promise.all([readShopSettingsAdmin(), fetchOrderTypes()])
+    const validated = validateOrderInput(body, settings.pickup, orderTypes)
     if (!validated.ok) {
       return NextResponse.json({ error: validated.error }, { status: 400 })
     }
@@ -156,6 +156,7 @@ export async function POST(request: NextRequest) {
         ...(data.courierNote && { courierNote: data.courierNote }),
         collectDate: data.collectDate,
         collectTime: data.collectTime,
+        pickupSlot: { date: data.pickupSlot.date, start: data.pickupSlot.start, end: data.pickupSlot.end, session: data.pickupSlot.session, label: data.pickupSlot.label },
         notes: data.notes,
         items,
         estimatedTotal: totalSen / 100,

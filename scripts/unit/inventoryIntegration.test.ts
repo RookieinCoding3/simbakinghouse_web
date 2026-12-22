@@ -1,6 +1,7 @@
 // SBH Inventory integration on the website: order types and courier pickup,
 // availability from publicCatalog, and orders the iPad holds.
 import { validateOrderInput } from '../../lib/orderValidation'
+import { DEFAULT_PICKUP, addDays, klNow } from '../../lib/pickup'
 import { productAvailability, STOCK_LABEL } from '../../lib/productView'
 import { normalizeOrder } from '../../lib/admin/normalizeOrder'
 import { draftProblems, parseDraftCompletion } from '../../lib/server/draftInput'
@@ -8,10 +9,7 @@ import { assertProjectAllowed } from '../../lib/firebase/envGuard'
 import type { Product } from '../../types/product'
 import { test, eq, ok, done } from './harness'
 
-const tomorrow = (() => {
-  const d = new Date(Date.now() + 86400000)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-})()
+const tomorrow = addDays(klNow(Date.now()).date, 1)
 const body = (extra: Record<string, unknown>) => ({
   customerName: 'Mei Ling',
   customerPhone: '0123456789',
@@ -20,7 +18,7 @@ const body = (extra: Record<string, unknown>) => ({
   items: [{ productId: 'p1', name: 'Flour', qty: 2 }],
   ...extra,
 })
-const hours = { shopOpensAt: '6:30 AM', shopClosesAt: '1:00 PM' }
+const hours = DEFAULT_PICKUP
 
 test('pickup still works', () => {
   const r = validateOrderInput(body({ fulfilment: 'pickup' }), hours)
@@ -59,7 +57,7 @@ test('availability from the iPad decides; no numbers', () => {
   eq(productAvailability(product({ availability: 'in_stock' })), { sellable: true, status: 'in_stock' })
   eq(productAvailability(product({ availability: 'low' })), { sellable: true, status: 'low' })
   eq(productAvailability(product({ availability: 'out', inStock: true })), { sellable: false, status: 'out' })
-  eq(STOCK_LABEL.ask_us, 'Ask us')
+  eq(STOCK_LABEL.ask_us, '') // "Ask us" is orderable: no badge
 })
 
 test('"Ask us" still respects the old manual In-stock switch', () => {
