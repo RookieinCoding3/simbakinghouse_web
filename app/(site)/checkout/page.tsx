@@ -43,8 +43,8 @@ function isTimeWithinRange(time: string, min: string, max: string): boolean {
 }
 
 export default function CheckoutPage() {
-  const { items, subtotal, hasUnpricedItems, clear } = useCart()
-  const { t, pick } = useLang()
+  const { items, subtotal, clear } = useCart()
+  const { t } = useLang()
   const pricing = useCartPricing()
   const { user } = useAuth()
   const router = useRouter()
@@ -247,12 +247,12 @@ export default function CheckoutPage() {
           {items.map((item) => (
             <div key={cartLineKey(item)} className="flex justify-between py-4 text-sm">
               <span className="text-ink">
-                {item.qty} x {pick(item.name, item.nameZh)}
+                {item.qty} x {item.name}
                 {item.sellUnitLabel && <span className="text-muted"> · {item.sellUnitLabel}</span>}
                 {item.chilled && <span className="text-[#1F4A63]"> · ❄ {t('product.chilled')}</span>}
               </span>
               <span className="text-muted">
-                {item.unitPrice !== null ? `RM ${(item.unitPrice * item.qty).toFixed(2)}` : t('product.askPrice')}
+                RM {(item.unitPrice * item.qty).toFixed(2)}
               </span>
             </div>
           ))}
@@ -273,11 +273,6 @@ export default function CheckoutPage() {
           ) : null}
         </div>
         {items.some((i) => i.chilled) && <ChilledNotice className="-mt-6 mb-10" title={t('cart.chilledNote')} />}
-        {hasUnpricedItems && (
-          <p className="text-xs text-muted -mt-6 mb-10">
-            Some items are priced on request — the total above doesn&apos;t include them yet.
-          </p>
-        )}
 
         <form onSubmit={handleSubmit} className="space-y-6">
           <div aria-hidden="true" className="absolute left-[-9999px] w-px h-px overflow-hidden">

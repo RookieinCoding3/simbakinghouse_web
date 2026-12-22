@@ -7,7 +7,7 @@ import type { PublicOrderView } from '@/types/order'
 import { useLang } from '@/lib/i18n/LangContext'
 import { localizeHours } from '@/lib/i18n/strings'
 import { useStorefrontSettings, waLink } from '@/components/storefront/StorefrontSettings'
-import { WhatsAppIcon } from '@/components/storefront/AskSimSection'
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon'
 import ChilledNotice from '@/components/storefront/ChilledNotice'
 
 function sessionKey(orderId: string) {

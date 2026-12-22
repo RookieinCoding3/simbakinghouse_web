@@ -2,14 +2,13 @@ export interface CartItem {
   productId: string
   name: string
   imageUrl: string
-  /** null = "Ask for price" — kept in the cart but excluded from the subtotal */
-  unitPrice: number | null
+  /** RM. Every line sold online has a price. */
+  unitPrice: number
   qty: number
   /** Absent in carts saved before sell units existed = the product's first size. */
   sellUnitId?: string
   sellUnitLabel?: string
   /** Display only (taken from the product when added). */
-  nameZh?: string
   chilled?: boolean
 }
 

@@ -11,10 +11,10 @@ import { formatSen } from '@/lib/money'
 
 const STATUS_LABEL = { in_stock: 'In stock', low: 'Low', out: 'Out' } as const
 
-/** "RM 6.50", "From RM 3.50" for several sizes, or "Ask for price". */
+/** "RM 6.50", "From RM 3.50" for several sizes, or a note when a product has no price (hidden from the shop). */
 function priceLine(p: AdminProduct): string {
   const priced = p.sellUnits.map((u) => u.priceSen).filter((s): s is number => s !== null)
-  if (priced.length === 0) return 'Ask for price'
+  if (priced.length === 0) return 'No price: hidden from the shop'
   const min = Math.min(...priced)
   return p.sellUnits.length > 1 ? `From ${formatSen(min)}` : formatSen(min)
 }

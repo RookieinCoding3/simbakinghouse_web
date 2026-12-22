@@ -6,7 +6,6 @@ import { BADGE_COLORS } from '@/lib/promotions/types'
 import { applyPromos, badgeFor, promoUnitPrice } from '@/lib/promotions/engine'
 import { useCart } from '@/lib/cart/CartContext'
 import { cartLineKey } from '@/types/cart'
-import { useLang } from '@/lib/i18n/LangContext'
 import { cn } from '@/lib/utils/cn'
 
 const Ctx = createContext<SaleEventPromo[]>([])
@@ -34,12 +33,11 @@ export function useProductPromo(productId: string, unitPriceSen: number | null) 
 
 export function PromoBadge({ productId, className }: { productId: string; className?: string }) {
   const { badge } = useProductPromo(productId, null)
-  const { pick } = useLang()
   if (!badge) return null
   const c = BADGE_COLORS[badge.badgeColor]
   return (
     <span className={cn('text-[10px] font-semibold uppercase tracking-widest px-2.5 py-1 shadow-sm', className)} style={{ background: c.bg, color: c.fg }} data-testid="promo-badge">
-      {pick(badge.badgeTextEn, badge.badgeTextZh)}
+      {badge.badgeTextEn}
     </span>
   )
 }
@@ -51,7 +49,7 @@ export function useCartPricing() {
   return useMemo(
     () =>
       applyPromos(
-        items.map((i) => ({ key: cartLineKey(i), productId: i.productId, qty: i.qty, unitPriceSen: i.unitPrice === null ? null : Math.round(i.unitPrice * 100) })),
+        items.map((i) => ({ key: cartLineKey(i), productId: i.productId, qty: i.qty, unitPriceSen: Math.round(i.unitPrice * 100) })),
         promos,
         klToday(),
       ),
@@ -62,7 +60,6 @@ export function useCartPricing() {
 /** Discount lines + "add N more" / "almost there" prompts, for cart and checkout. */
 export function CartPromoLines({ className }: { className?: string }) {
   const r = useCartPricing()
-  const { lang, t } = useLang()
   if (!r.discounts.length && !r.mixMatchPrompts.length && !r.thresholdPrompt) return null
   return (
     <div className={cn('space-y-1.5', className)} data-testid="cart-promos">
@@ -74,12 +71,12 @@ export function CartPromoLines({ className }: { className?: string }) {
       ))}
       {r.mixMatchPrompts.map((p) => (
         <p key={p.promoId} className="text-xs bg-[#FFFAEB] border border-[#FEC84B] text-[#7A2E0E] px-3 py-2" data-testid="mixmatch-prompt">
-          {lang === 'zh' ? p.textZh : p.textEn}
+          {p.textEn}
         </p>
       ))}
       {r.thresholdPrompt && (
         <p className="text-xs bg-[#FFFAEB] border border-[#FEC84B] text-[#7A2E0E] px-3 py-2" data-testid="threshold-prompt">
-          {t('promo.almost', { amount: (r.thresholdPrompt.remainingSen / 100).toFixed(2), off: (r.thresholdPrompt.discountSen / 100).toFixed(2) })}
+          Almost there! Spend RM {(r.thresholdPrompt.remainingSen / 100).toFixed(2)} more to get RM {(r.thresholdPrompt.discountSen / 100).toFixed(2)} off.
         </p>
       )}
     </div>

@@ -68,6 +68,11 @@ export function resolveLines(
     }
     const config = readStockConfig(data)
     const unitPriceSen = unit.priceSen
+    // Online, every line has a price: a size without one isn't offered in
+    // the shop, so it can only arrive from an old cart or a crafted request.
+    if (channel === 'online' && (unitPriceSen === null || unitPriceSen <= 0)) {
+      throw new LineError(`Sorry, ${name}${unit.label ? ` (${unit.label})` : ''} isn't available online right now. Remove it from your cart to continue.`, 409, r.productId)
+    }
     return {
       productId: r.productId,
       name,

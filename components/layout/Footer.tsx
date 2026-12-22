@@ -1,7 +1,6 @@
 import Link from 'next/link'
-import { CONTACT_MAILTO_URL } from '@/lib/site'
+import { CONTACT_MAILTO_URL, NO_REFUNDS_TEXT } from '@/lib/site'
 import { fetchShopSettings } from '@/lib/firebase/settings'
-import LanguageLine from '@/components/storefront/LanguageLine'
 
 export default async function Footer() {
   const currentYear = new Date().getFullYear()
@@ -27,7 +26,7 @@ export default async function Footer() {
           <div>
             <p className="text-ink uppercase tracking-widest font-semibold mb-3">Operating Hours</p>
             <p>{openingHours}</p>
-            <p className="mt-1">Early morning walk-in &amp; pre-order pickup</p>
+            <p className="mt-1">Order online, pay by DuitNow QR, collect at the shop.</p>
           </div>
 
           <div>
@@ -64,7 +63,9 @@ export default async function Footer() {
           </div>
 
           <div className="md:text-right">
-            <LanguageLine className="mb-3" />
+            <p className="text-ink font-medium mb-3" data-testid="footer-no-refunds">
+              {NO_REFUNDS_TEXT}
+            </p>
             <p>&copy; {currentYear} Sim Baking House</p>
             <p className="mt-1">All rights reserved.</p>
             <Link href="/privacy" prefetch={false} className="block mt-2 hover:text-ink transition-colors">

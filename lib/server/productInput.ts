@@ -11,6 +11,9 @@ export interface ProductInput {
   imageUrl: string
   inStock: boolean
   featured: boolean
+  isBestSeller: boolean
+  /** null = no display order (after numbered products, A to Z). */
+  sortOrder: number | null
   mentorNote: string
   baseUnit: string
   lowStockThresholdMilli: number
@@ -56,6 +59,10 @@ export function parseProductInput(b: Record<string, unknown>): ProductInput {
       throw new Refused(`"${label}": enter a valid price.`, 400)
     }
     const channel: Channel = r.channel === 'online' || r.channel === 'wholesale' ? r.channel : 'both'
+    // Sold online = priced: the shop has no "Ask for price".
+    if (channel !== 'wholesale' && (priceSen === null || (priceSen as number) <= 0)) {
+      throw new Refused(`"${label}": enter a price. Sizes sold online need one.`, 400)
+    }
     const id = typeof r.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(r.id) ? r.id : `u${crypto.randomBytes(4).toString('hex')}`
     if (units.some((u) => u.id === id)) throw new Refused('Two sell units ended up with the same id. Remove one and add it again.', 400)
     if (units.some((u) => u.label.toLowerCase() === label.toLowerCase())) throw new Refused(`There are two sell units called "${label}".`, 400)
@@ -71,7 +78,9 @@ export function parseProductInput(b: Record<string, unknown>): ProductInput {
     category,
     imageUrl: str(b.imageUrl, 1000),
     inStock: b.inStock !== false,
-    featured: b.featured === true,
+    featured: b.featured === true || b.isBestSeller === true,
+    isBestSeller: b.isBestSeller === true || (b.isBestSeller === undefined && b.featured === true),
+    sortOrder: typeof b.sortOrder === 'number' && Number.isInteger(b.sortOrder) && b.sortOrder >= 0 && b.sortOrder <= 9999 ? b.sortOrder : null,
     mentorNote: str(b.mentorNote, 500),
     baseUnit,
     lowStockThresholdMilli: threshold,

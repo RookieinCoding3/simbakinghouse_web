@@ -19,3 +19,12 @@ export const SHOP_CLOSES_AT = '1:00 PM'
 export const OPENING_HOURS = `Daily: ${SHOP_OPENS_AT} - ${SHOP_CLOSES_AT}`
 
 export const absoluteUrl = (path = '/') => `${SITE_URL}${path}`
+
+// The shop's returns policy, word for word everywhere it appears (footer,
+// product drawer, checkout, Terms of Sale).
+export const NO_REFUNDS_TITLE = 'No Returns / No Refunds'
+export const NO_REFUNDS_TEXT = 'No Returns / No Refunds: All goods sold are non-returnable and non-refundable.'
+
+export const SHOP_ADDRESS = 'Tingkat Sungai Ara 1, Sungai Ara, 11900 Bayan Lepas, Pulau Pinang'
+export const SHOP_MAPS_URL =
+  'https://www.google.com/maps/place/SIM+BAKING+HOUSE/@5.3236612,100.2703337,17z/data=!3m1!4b1!4m6!3m5!1s0x304ac1d3e299a5e3:0x858a5f78c301745b!8m2!3d5.3236612!4d100.2703337!16s%2Fg%2F11lm0kjz9b'

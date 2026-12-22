@@ -56,6 +56,8 @@ export async function saveProduct(tx: Transaction, caller: AdminCaller, id: stri
     imageUrl: input.imageUrl || '/images/placeholder-product.jpg',
     inStock: input.inStock,
     featured: input.featured,
+    isBestSeller: input.isBestSeller,
+    sortOrder: input.sortOrder === null ? FieldValue.delete() : input.sortOrder,
     baseUnit: input.baseUnit,
     lowStockThresholdMilli: input.lowStockThresholdMilli,
     trackExpiry: input.trackExpiry,

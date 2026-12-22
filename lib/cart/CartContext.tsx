@@ -37,9 +37,12 @@ interface CartContextValue {
   items: CartItem[]
   itemCount: number
   subtotal: number
-  hasUnpricedItems: boolean
   isDrawerOpen: boolean
-  addItem: (product: Product, qty?: number, unit?: PublicSellUnit) => void
+  /** Opens the cart drawer unless `openDrawer: false` (the +/- steppers on
+   *  product cards, where the sticky cart bar shows the change instead). */
+  addItem: (product: Product, qty?: number, unit?: PublicSellUnit, opts?: { openDrawer?: boolean }) => void
+  /** Quantity of this product (and size) already in the cart. */
+  qtyOf: (productId: string, sellUnitId?: string) => number
   /** lineKey = cartLineKey(item): one line per product and size */
   removeItem: (lineKey: string) => void
   setQty: (lineKey: string, qty: number) => void
@@ -50,18 +53,24 @@ interface CartContextValue {
 
 const CartContext = createContext<CartContextValue | null>(null)
 
-function isCartItemArray(value: unknown): value is CartItem[] {
-  return (
-    Array.isArray(value) &&
-    value.every(
-      (item) =>
-        item &&
-        typeof item.productId === 'string' &&
-        typeof item.name === 'string' &&
-        typeof item.imageUrl === 'string' &&
-        (item.unitPrice === null || typeof item.unitPrice === 'number') &&
-        typeof item.qty === 'number'
-    )
+function isCartItemArray(value: unknown): value is unknown[] {
+  return Array.isArray(value)
+}
+
+/** Keeps well-formed, priced lines only: carts saved while "Ask for price"
+ *  existed may hold unpriced lines, which can no longer be ordered. */
+function readCartItems(value: unknown): CartItem[] {
+  if (!Array.isArray(value)) return []
+  return value.filter(
+    (item): item is CartItem =>
+      !!item &&
+      typeof item.productId === 'string' &&
+      typeof item.name === 'string' &&
+      typeof item.imageUrl === 'string' &&
+      typeof item.unitPrice === 'number' &&
+      item.unitPrice > 0 &&
+      typeof item.qty === 'number' &&
+      item.qty >= 1
   )
 }
 
@@ -80,8 +89,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     try {
       const raw = localStorage.getItem(STORAGE_KEY)
       if (raw) {
-        const parsed = JSON.parse(raw)
-        if (isCartItemArray(parsed)) setItems(parsed)
+        setItems(readCartItems(JSON.parse(raw)))
       }
     } catch {
       // Corrupted storage or storage unavailable (private browsing, etc.) —
@@ -121,7 +129,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     ;(async () => {
       try {
         const snap = await getDoc(doc(db, 'carts', user.uid))
-        const remoteItems = snap.exists() && isCartItemArray(snap.data().items) ? snap.data().items : []
+        const remoteItems = snap.exists() && isCartItemArray(snap.data().items) ? readCartItems(snap.data().items) : []
         if (cancelled) return
         mergedForUid.current = user.uid
         if (remoteItems.length > 0) {
@@ -151,10 +159,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer)
   }, [items, user])
 
-  const addItem = (product: Product, qty = 1, chosen?: PublicSellUnit) => {
+  const addItem = (product: Product, qty = 1, chosen?: PublicSellUnit, opts?: { openDrawer?: boolean }) => {
     if (!productAvailability(product).sellable) return
     const units = onlineUnits(product)
-    const unit = chosen ?? units[0]
+    const unit = (chosen && units.find((u) => u.id === chosen.id)) ?? units[0]
     if (!unit) return
     // Products with a single size keep the exact cart shape they always had.
     const sized = units.length > 1 ? { sellUnitId: unit.id, sellUnitLabel: unit.label } : {}
@@ -171,17 +179,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
         {
           productId: product.id,
           name: product.name,
-          ...(product.nameZh ? { nameZh: product.nameZh } : {}),
           ...(product.chilled ? { chilled: true } : {}),
           imageUrl: product.imageUrl,
-          unitPrice: unit.priceSen === null ? null : unit.priceSen / 100,
+          unitPrice: unit.priceSen / 100,
           qty: Math.min(MAX_QTY_PER_ITEM, qty),
           ...sized,
         },
       ]
     })
-    setIsDrawerOpen(true)
+    if (opts?.openDrawer !== false) setIsDrawerOpen(true)
   }
+
+  const qtyOf = (productId: string, sellUnitId?: string) =>
+    items.filter((i) => i.productId === productId && (sellUnitId === undefined || (i.sellUnitId ?? '') === sellUnitId)).reduce((n, i) => n + i.qty, 0)
 
   const removeItem = (lineKey: string) => {
     setItems((prev) => prev.filter((item) => cartLineKey(item) !== lineKey))
@@ -201,28 +211,23 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const openDrawer = () => setIsDrawerOpen(true)
   const closeDrawer = () => setIsDrawerOpen(false)
 
-  const { itemCount, subtotal, hasUnpricedItems } = useMemo(() => {
+  const { itemCount, subtotal } = useMemo(() => {
     let itemCount = 0
-    let subtotal = 0
-    let hasUnpricedItems = false
+    let subtotalSen = 0
     for (const item of items) {
       itemCount += item.qty
-      if (item.unitPrice === null) {
-        hasUnpricedItems = true
-      } else {
-        subtotal += item.unitPrice * item.qty
-      }
+      subtotalSen += Math.round(item.unitPrice * 100) * item.qty
     }
-    return { itemCount, subtotal, hasUnpricedItems }
+    return { itemCount, subtotal: subtotalSen / 100 }
   }, [items])
 
   const value: CartContextValue = {
     items,
     itemCount,
     subtotal,
-    hasUnpricedItems,
     isDrawerOpen,
     addItem,
+    qtyOf,
     removeItem,
     setQty,
     clear,

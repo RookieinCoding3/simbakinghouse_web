@@ -18,9 +18,34 @@ export function productAvailability(p: Product): { sellable: boolean; status: 'i
   return { sellable: p.inStock, status: null }
 }
 
-export function onlineUnits(p: Product): PublicSellUnit[] {
-  if (p.sellUnits) return p.sellUnits.filter((u) => u.channel !== 'wholesale')
-  return [{ id: 'default', label: '', factorMilli: 1000, priceSen: p.price === undefined ? null : Math.round(p.price * 100), channel: 'both' }]
+/** Sizes sold online. Only priced sizes: a size without a price (set on the
+ *  iPad, or saved before prices were required) is simply not offered. */
+export function onlineUnits(p: Product): (PublicSellUnit & { priceSen: number })[] {
+  const units: PublicSellUnit[] = p.sellUnits
+    ? p.sellUnits.filter((u) => u.channel !== 'wholesale')
+    : [{ id: 'default', label: '', factorMilli: 1000, priceSen: p.price === undefined ? null : Math.round(p.price * 100), channel: 'both' }]
+  return units.filter((u): u is PublicSellUnit & { priceSen: number } => typeof u.priceSen === 'number' && u.priceSen > 0)
 }
 
-export const STOCK_LABEL = { in_stock: 'In stock', low: 'Low stock', out: 'Out of stock', ask_us: 'Ask us' } as const
+/** Lowest online price, and whether sizes differ in price ("from RM 3.50"). */
+export function priceFrom(p: Product): { priceSen: number; from: boolean } | null {
+  const prices = onlineUnits(p).map((u) => u.priceSen)
+  if (prices.length === 0) return null
+  return { priceSen: Math.min(...prices), from: new Set(prices).size > 1 }
+}
+
+export function isBestSeller(p: Product): boolean {
+  return p.isBestSeller ?? p.featured
+}
+
+/** Shop order: best sellers first, then Sim's display order, then name. */
+export function compareForShop(a: Product, b: Product): number {
+  const best = Number(isBestSeller(b)) - Number(isBestSeller(a))
+  if (best) return best
+  const ao = a.sortOrder ?? Number.MAX_SAFE_INTEGER
+  const bo = b.sortOrder ?? Number.MAX_SAFE_INTEGER
+  return ao - bo || a.name.localeCompare(b.name)
+}
+
+/** "Ask us" (not counted on the iPad yet) shows no badge: it's orderable. */
+export const STOCK_LABEL = { in_stock: 'In stock', low: 'Low stock', out: 'Out of stock', ask_us: '' } as const

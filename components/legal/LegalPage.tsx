@@ -15,7 +15,9 @@ export interface LegalDoc {
 interface LegalPageProps {
   lastUpdated: string
   en: LegalDoc
-  bm: LegalDoc
+  /** Only the Privacy Notice has one: the PDPA requires that notice in
+   *  Bahasa Malaysia as well as English. */
+  bm?: LegalDoc
 }
 
 // Shared by /privacy and /terms — EN/BM toggle, mobile-first (16px body
@@ -28,13 +30,14 @@ interface LegalPageProps {
 // not a vetted legal translation.
 export default function LegalPage({ lastUpdated, en, bm }: LegalPageProps) {
   const [lang, setLang] = useState<'en' | 'bm'>('en')
-  const doc = lang === 'en' ? en : bm
+  const doc = lang === 'bm' && bm ? bm : en
 
   return (
     <main className="min-h-screen bg-paper px-4 py-16 md:py-24">
       <div className="max-w-xl mx-auto space-y-8">
         <div className="flex items-start justify-between gap-4">
           <h1 className="font-heading text-ink text-4xl md:text-5xl">{doc.title}</h1>
+          {bm && (
           <div
             role="group"
             aria-label="Language"
@@ -61,6 +64,7 @@ export default function LegalPage({ lastUpdated, en, bm }: LegalPageProps) {
               BM
             </button>
           </div>
+          )}
         </div>
 
         <p className="text-base text-ink/60">

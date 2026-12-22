@@ -3,10 +3,7 @@
 import { createContext, useContext } from 'react'
 import { DEFAULT_SETTINGS, type ShopSettings } from '@/lib/firebase/settings'
 
-export type StorefrontSettings = Pick<
-  ShopSettings,
-  'whatsappNumber' | 'openingHours' | 'chilledNoticeEn' | 'chilledNoticeZh' | 'showLanguageLine'
->
+export type StorefrontSettings = Pick<ShopSettings, 'whatsappNumber' | 'openingHours' | 'chilledNoticeEn'>
 
 const Ctx = createContext<StorefrontSettings>(DEFAULT_SETTINGS)
 

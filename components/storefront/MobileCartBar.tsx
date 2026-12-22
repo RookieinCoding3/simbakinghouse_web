@@ -3,7 +3,6 @@
 import { useEffect } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useCart } from '@/lib/cart/CartContext'
-import { useLang } from '@/lib/i18n/LangContext'
 import { useCartPricing } from './Promotions'
 
 // Phone-only bar: cart count + total + the cart's own "continue to order"
@@ -13,12 +12,11 @@ import { useCartPricing } from './Promotions'
 const BAR_PX = 64
 
 export default function MobileCartBar() {
-  const { itemCount, subtotal, hasUnpricedItems, isDrawerOpen } = useCart()
-  const { t } = useLang()
+  const { itemCount, subtotal, isDrawerOpen } = useCart()
   const pricing = useCartPricing()
   const pathname = usePathname()
   const router = useRouter()
-  const visible = itemCount > 0 && !isDrawerOpen && pathname !== '/checkout'
+  const visible = itemCount > 0 && !isDrawerOpen && pathname !== '/checkout' && !pathname.startsWith('/order/')
 
   useEffect(() => {
     const root = document.documentElement
@@ -37,10 +35,9 @@ export default function MobileCartBar() {
       >
         <div className="flex items-center justify-between gap-3 px-4" style={{ height: BAR_PX }}>
           <div className="min-w-0">
-            <p className="text-xs text-paper/75">{itemCount === 1 ? t('sticky.item') : t('sticky.items', { n: itemCount })}</p>
+            <p className="text-xs text-paper/75">{itemCount === 1 ? '1 item' : `${itemCount} items`} · Subtotal</p>
             <p className="font-heading text-xl leading-tight">
               RM {(pricing.totalDiscountSen > 0 ? pricing.totalSen / 100 : subtotal).toFixed(2)}
-              {hasUnpricedItems && <span className="text-xs text-paper/75"> +</span>}
             </p>
           </div>
           <button
@@ -49,7 +46,7 @@ export default function MobileCartBar() {
             className="bg-paper text-ink px-6 min-h-[44px] text-xs font-semibold uppercase tracking-[0.18em]"
             data-testid="mobile-cart-checkout"
           >
-            {t('sticky.checkout')}
+            Checkout →
           </button>
         </div>
       </div>

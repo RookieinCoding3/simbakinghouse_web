@@ -8,7 +8,6 @@ import { CartProvider } from '@/lib/cart/CartContext'
 import CartDrawer from '@/components/cart/CartDrawer'
 import AppCheckInit from '@/components/AppCheckInit'
 import PWAInit from '@/components/PWAInit'
-import { LangProvider } from '@/lib/i18n/LangContext'
 import { StorefrontSettingsProvider } from '@/components/storefront/StorefrontSettings'
 import MobileCartBar from '@/components/storefront/MobileCartBar'
 import { fetchShopSettings } from '@/lib/firebase/settings'
@@ -41,7 +40,7 @@ export const metadata: Metadata = {
   // now owns its full, final title string instead.
   title: 'Sim Baking House | Baking Supplies & Premix, Penang',
   description:
-    'Baking supplies shop in Bayan Lepas, Penang. Cake premix, ingredients, tools & accessories, fresh stock, best prices. Order easily on WhatsApp.',
+    'Baking supplies shop in Bayan Lepas, Penang. Cake premix, ingredients, tools & accessories, fresh stock, best prices. Order online, pay by DuitNow QR and collect at the shop.',
   applicationName: 'Sim Baking House',
   manifest: '/manifest.webmanifest',
   authors: [{ name: 'Sim Baking House', url: SITE_URL }],
@@ -263,8 +262,6 @@ export default async function RootLayout({
     whatsappNumber: settings.whatsappNumber,
     openingHours: settings.openingHours,
     chilledNoticeEn: settings.chilledNoticeEn,
-    chilledNoticeZh: settings.chilledNoticeZh,
-    showLanguageLine: settings.showLanguageLine,
   }
   return (
     <html
@@ -280,7 +277,6 @@ export default async function RootLayout({
       <body className="antialiased">
         <AppCheckInit />
         <PWAInit />
-        <LangProvider>
           <StorefrontSettingsProvider value={storefront}>
             <PromotionsProvider promos={promotions.promos}>
             <AuthProvider>
@@ -294,7 +290,6 @@ export default async function RootLayout({
             </AuthProvider>
             </PromotionsProvider>
           </StorefrontSettingsProvider>
-        </LangProvider>
         <Analytics />
       </body>
     </html>

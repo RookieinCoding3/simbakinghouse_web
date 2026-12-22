@@ -7,16 +7,13 @@ import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils/cn'
 import CartButton from '@/components/cart/CartButton'
 import AccountButton from '@/components/auth/AccountButton'
-import LangToggle, { LangSwitchCompact } from '@/components/storefront/LangToggle'
-import { useLang } from '@/lib/i18n/LangContext'
-import type { StringKey } from '@/lib/i18n/strings'
 
 // Navigation menu items
-const NAV_ITEMS: { key: StringKey; path: string }[] = [
-  { key: 'nav.home', path: '/' },
-  { key: 'nav.about', path: '/about' },
-  { key: 'nav.products', path: '/products' },
-  { key: 'nav.location', path: '/location' },
+const NAV_ITEMS: { label: string; path: string }[] = [
+  { label: 'Home', path: '/' },
+  { label: 'Shop', path: '/products' },
+  { label: 'About', path: '/about' },
+  { label: 'Location', path: '/location' },
 ]
 
 const MOBILE_MENU_ID = 'mobile-nav-panel'
@@ -26,7 +23,6 @@ const MOBILE_MENU_ID = 'mobile-nav-panel'
 const HEADER_HEIGHT_PX = 64
 
 export default function Header() {
-  const { t } = useLang()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
   const pathname = usePathname()
@@ -81,7 +77,7 @@ export default function Header() {
                 isActive(item.path) ? 'text-ink' : 'text-muted hover:text-ink'
               )}
             >
-              {t(item.key)}
+              {item.label}
             </Link>
           ))}
         </div>
@@ -117,8 +113,6 @@ export default function Header() {
 
         {/* Right: account + cart */}
         <div className="flex justify-end items-center gap-1">
-          <LangToggle className="hidden lg:inline-flex mr-2" />
-          <LangSwitchCompact className="lg:hidden mr-1" />
           <AccountButton />
           <CartButton />
         </div>
@@ -160,10 +154,17 @@ export default function Header() {
                     transform: mobileMenuOpen ? 'translateY(0)' : 'translateY(10px)',
                   }}
                 >
-                  {t(item.key)}
+                  {item.label}
                 </Link>
               ))}
-              <LangToggle className="mt-8 self-start text-sm" />
+              <Link
+                href="/products"
+                prefetch={false}
+                onClick={() => setMobileMenuOpen(false)}
+                className="mt-8 self-start inline-flex items-center bg-ink text-paper px-7 min-h-[52px] text-xs font-semibold uppercase tracking-[0.18em]"
+              >
+                Order now
+              </Link>
             </div>
           </div>,
           document.body
