@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { getAdminDb } from '@/lib/firebase/admin'
 import { requireAdmin } from '@/lib/server/adminAuth'
 import { writeAudit } from '@/lib/server/audit'
@@ -7,16 +7,28 @@ import { reserve, release, deduct } from '@/lib/inventory/engine'
 import { MILLI, formatQty } from '@/lib/inventory/units'
 import { KNOWN_STATUSES } from '@/lib/admin/normalizeOrder'
 import type { OrderStatus, OrderStock } from '@/types/order'
+import { notifyOrder, publicBaseUrl, type OrderMessage } from '@/lib/server/orderNotifications'
 import { collectOrderOp, confirmOrderOp, readBatch, readHold, releaseOrderOp, writeInvOp, type InvBatch, type InvHold } from '@/lib/server/invStock'
 
 export const runtime = 'nodejs'
 
+// new → paid is "Verify payment" (in-site payment: the customer paid the
+// order total straight away). new → confirmed is the older Accept step,
+// still used for orders that have "Ask for price" lines.
 const NEXT: Partial<Record<OrderStatus, OrderStatus[]>> = {
-  new: ['confirmed', 'cancelled'],
+  new: ['confirmed', 'paid', 'cancelled'],
   confirmed: ['paid', 'cancelled'],
   awaiting_payment: ['paid', 'cancelled'],
   paid: ['ready', 'cancelled'],
   ready: ['collected', 'cancelled'],
+}
+
+/** The WhatsApp message each step sends the customer. */
+const MESSAGE_FOR: Partial<Record<OrderStatus, OrderMessage>> = {
+  confirmed: 'order_received',
+  paid: 'payment_verified',
+  ready: 'order_ready',
+  cancelled: 'order_cancelled',
 }
 
 class Refused extends Error {
@@ -86,6 +98,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         throw new Refused(`This order is ${current || 'in an unknown state'}; it can't be marked ${to}.`)
       }
 
+      // Verifying payment on a new order also does what Accept did: hold the
+      // stock and fix the total (the order total the customer paid).
+      const confirming = to === 'confirmed' || (to === 'paid' && current === 'new')
+      let paidTotalSen: number | null = null
+      if (to === 'paid' && current === 'new') {
+        if (order.priceToConfirm === true && order.confirmedTotal == null) {
+          throw new Refused('This older order has items without a price. Set the final total with Accept first.')
+        }
+        if (order.confirmedTotal == null) {
+          paidTotalSen = typeof order.estimatedTotalSen === 'number' ? order.estimatedTotalSen : Math.round(Number(order.estimatedTotal) * 100)
+        }
+      }
+
       const lines = linesOf(order)
       const stock = (order.stock ?? null) as OrderStock | null
       const session = new StockSession(tx, auth.caller)
@@ -112,7 +137,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       let newStock: OrderStock | null = stock
       const legacyStockCounts: { ref: FirebaseFirestore.DocumentReference; value: number }[] = []
 
-      if (to === 'confirmed') {
+      if (confirming) {
         const need = sumByProduct(lines.filter((l) => session.item(l.productId).config.managed))
         const short = [...need.entries()]
           .filter(([id, n]) => n > session.available(id))
@@ -187,6 +212,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         updatedAt: nowIso,
         statusHistory: [...history, { status: to, at: nowIso }],
         ...(to === 'confirmed' && { confirmedTotal: confirmedTotalSen! / 100, confirmedTotalSen }),
+        ...(paidTotalSen !== null && { confirmedTotal: paidTotalSen / 100, confirmedTotalSen: paidTotalSen }),
+        ...(to === 'paid' && { paymentStatus: 'verified', paymentVerifiedAt: nowIso }),
         ...(to === 'cancelled' && { cancelReason }),
         ...(newStock ? { stock: newStock } : {}),
         ...(newHold ? { inv: newHold } : {}),
@@ -202,6 +229,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       })
       return { unchanged: false }
     })
+    const message = MESSAGE_FOR[to]
+    if (!result.unchanged && message) {
+      const baseUrl = publicBaseUrl(request.nextUrl.origin)
+      after(() => notifyOrder(orderId, message, baseUrl))
+    }
     return NextResponse.json({ ok: true, ...result })
   } catch (error) {
     if (error instanceof Refused) return NextResponse.json({ error: error.message, ...error.data }, { status: error.status })

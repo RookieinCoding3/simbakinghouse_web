@@ -1,60 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminDb, getAdminStorage } from '@/lib/firebase/admin'
-import { fetchShopSettings } from '@/lib/firebase/settings'
+import { readShopSettingsAdmin } from '@/lib/server/shopSettings'
+import { loadOrderForCustomer } from '@/lib/server/orderAccess'
 import { toPublicOrderView } from '@/lib/orderPublicView'
-import type { Order } from '@/types/order'
 
 export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
 
-const ORDER_ID_PATTERN = /^SBH-\d{4,}$/
-
+/** The customer's order page data. ?t= (order link) or, for older orders, ?last4=. */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ orderId: string }> }) {
   const { orderId } = await params
-  const last4 = request.nextUrl.searchParams.get('last4')
-
-  if (!ORDER_ID_PATTERN.test(orderId) || !last4 || !/^\d{4}$/.test(last4)) {
-    return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  }
-
+  const sp = request.nextUrl.searchParams
   try {
-    const db = getAdminDb()
-    const snap = await db.collection('orders').doc(orderId).get()
+    const found = await loadOrderForCustomer(orderId, sp.get('t'), sp.get('last4'))
+    if (!found) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    const { order } = found
 
-    // Same "not found" response whether the order doesn't exist or the
-    // last 4 digits don't match — never confirm an order ID is real to
-    // someone guessing phone digits.
-    if (!snap.exists) {
-      return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    }
-    const order = snap.data() as Order
-    if (order.phoneLast4 !== last4) {
-      return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    }
-
-    const view = toPublicOrderView(order)
-
-    // Only 'confirmed' needs the DuitNow QR — by 'ready' the order should
-    // already be paid. ('ready' has its own "pickup QR" in the TASK.md
-    // spec; that's a separate, unbuilt feature — see review notes.)
-    if (order.status === 'confirmed' || order.status === 'awaiting_payment') {
-      const settings = await fetchShopSettings()
-      if (settings.duitNowQrPath) {
-        try {
-          const [url] = await getAdminStorage()
-            .bucket()
-            .file(settings.duitNowQrPath)
-            .getSignedUrl({ action: 'read', expires: Date.now() + 15 * 60 * 1000 })
-          view.duitNowQrUrl = url
-        } catch (qrError) {
-          // Missing/misconfigured file shouldn't take down the whole
-          // status page — the customer still sees their order, just
-          // without the QR image, and can ask on WhatsApp instead.
-          console.error('[orders] failed to sign QR url:', qrError)
-        }
-      }
-    }
-
-    return NextResponse.json(view)
+    const settings = await readShopSettingsAdmin()
+    // Served by our own route (receipt/route.ts), never a public Storage URL.
+    const receiptUrl =
+      order.receiptPath && order.accessToken
+        ? `/api/orders/${encodeURIComponent(order.orderId)}/receipt?t=${encodeURIComponent(order.accessToken)}&v=${encodeURIComponent(order.receiptUploadedAt ?? '')}`
+        : undefined
+    return NextResponse.json(toPublicOrderView(order, { qrAvailable: !!settings.duitNowQrPath, receiptUrl }), {
+      headers: { 'Cache-Control': 'no-store' },
+    })
   } catch (error) {
     console.error('[orders] failed to read order:', error)
     return NextResponse.json({ error: 'Something went wrong' }, { status: 500 })

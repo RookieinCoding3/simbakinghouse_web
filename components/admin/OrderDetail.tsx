@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { db } from '@/lib/firebase/config'
-import { buildConfirmationMessage, buildAdminWhatsAppLink } from '@/lib/whatsapp'
+import { buildAdminWhatsAppLink } from '@/lib/waLinks'
 import { useAdminSession } from '@/lib/admin/AdminSession'
 import { recordReads } from '@/lib/admin/readMetrics'
 import { adminFetch, AdminApiError } from '@/lib/admin/api'
@@ -149,13 +149,7 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
     order.confirmedTotal !== null && order.customerPhone
       ? buildAdminWhatsAppLink(
           order.customerPhone,
-          buildConfirmationMessage({
-            orderId: order.orderId,
-            name: order.customerName,
-            confirmedTotal: order.confirmedTotal,
-            collectDate: order.collectDate,
-            collectTime: order.collectTime,
-          })
+          `Hi ${order.customerName}, your order ${order.orderId} is confirmed. Total: RM ${order.confirmedTotal.toFixed(2)}.`
         )
       : null
 

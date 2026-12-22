@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useAdminSession } from '@/lib/admin/AdminSession'
 import { adminFetch, AdminApiError } from '@/lib/admin/api'
-import { buildAdminWhatsAppLink, buildConfirmationMessage } from '@/lib/whatsapp'
+import { buildAdminWhatsAppLink } from '@/lib/waLinks'
 import { formatCollectDate, formatCollectTime } from '@/lib/admin/normalizeOrder'
 import { formatSen } from '@/lib/money'
 import { formatQty } from '@/lib/inventory/units'
@@ -107,7 +107,7 @@ export default function AdminDashboard() {
     }
     const link = buildAdminWhatsAppLink(
       o.customerPhone,
-      buildConfirmationMessage({ orderId: o.orderId, name: o.customerName, confirmedTotal: o.estimatedTotalSen / 100, collectDate: o.collectDate, collectTime: o.collectTime }),
+      `Hi ${o.customerName}, your order ${o.orderId} is confirmed. Total: RM ${(o.estimatedTotalSen / 100).toFixed(2)}.`,
     )
     if (win) win.location.href = link
     else window.location.href = link

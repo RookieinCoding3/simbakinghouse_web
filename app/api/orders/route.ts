@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { applyPromos } from '@/lib/promotions/engine'
 import { parsePromotions } from '@/lib/promotions/validate'
 import { getAdminDb } from '@/lib/firebase/admin'
@@ -14,6 +14,10 @@ import { getClientIp, hashIp } from '@/lib/clientIp'
 import { checkAndRecordOrderAttempt, refundOrderAttempt, RateLimitExceeded, formatRetryAfter, type AttemptReceipt } from '@/lib/orderRateLimit'
 import { withContentionRetry, Busy } from '@/lib/server/contention'
 import type { Order, OrderItem } from '@/types/order'
+import { isPhoneVerified } from '@/lib/server/phoneVerification'
+import { phoneVerificationRequired } from '@/lib/whatsapp'
+import { newAccessToken } from '@/lib/server/orderAccess'
+import { notifyOrder, publicBaseUrl } from '@/lib/server/orderNotifications'
 
 // Orders are written here via the Admin SDK, not from the client through
 // Firestore rules — same pattern as app/api/analytics/route.ts. That keeps
@@ -51,6 +55,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: validated.error }, { status: 400 })
     }
     const { data } = validated
+
+    // The number must be one this device verified on WhatsApp (OTP, then a
+    // 30-day signed cookie) — see app/api/verify.
+    if (phoneVerificationRequired() && !(await isPhoneVerified(request, data.customerPhone))) {
+      return NextResponse.json({ error: 'Verify your WhatsApp number to place the order.', needsVerification: true }, { status: 403 })
+    }
 
     // Optional: stamp the order with the signed-in user's uid so it shows
     // up in their order history (app/api/orders/mine). Guest checkout
@@ -140,14 +150,15 @@ export async function POST(request: NextRequest) {
         klToday,
       )
       const totalSen = listTotalSen - promo.totalDiscountSen
-      // ...and flag the order so the admin prices it before confirming.
-      const priceToConfirm = lines.some((l) => l.unitPriceSen === null)
 
       const next = (counterSnap.exists ? (counterSnap.data()?.seq ?? 0) : 0) + 1
       const id = `SBH-${String(next).padStart(4, '0')}`
+      const accessToken = newAccessToken()
       const order: Order = {
         orderId: id,
         status: 'new',
+        paymentStatus: 'unpaid',
+        accessToken,
         userId,
         customerName: data.customerName,
         customerPhone: data.customerPhone,
@@ -164,7 +175,7 @@ export async function POST(request: NextRequest) {
         ...(promo.totalDiscountSen > 0 && {
           promo: { subtotalSen: listTotalSen, totalDiscountSen: promo.totalDiscountSen, discounts: promo.discounts },
         }),
-        priceToConfirm,
+        priceToConfirm: false,
         confirmedTotal: null,
         createdAt: nowIso,
         updatedAt: nowIso,
@@ -173,7 +184,7 @@ export async function POST(request: NextRequest) {
 
       transaction.set(counterRef, { seq: next }, { merge: true })
       transaction.set(db.collection('orders').doc(id), order)
-      return { orderId: id, estimatedTotal: totalSen / 100, priceToConfirm }
+      return { orderId: id, total: totalSen / 100, accessToken }
     }))
     let placed: Awaited<ReturnType<typeof placeOrder>>
     try {
@@ -184,9 +195,14 @@ export async function POST(request: NextRequest) {
       }
       throw error
     }
-    const { orderId, estimatedTotal, priceToConfirm } = placed
+    const { orderId, total, accessToken } = placed
 
-    return NextResponse.json({ orderId, estimatedTotal, priceToConfirm }, { status: 201 })
+    // "Order received" on WhatsApp, after the response (never delays or
+    // fails the order itself).
+    const baseUrl = publicBaseUrl(request.nextUrl.origin)
+    after(() => notifyOrder(orderId, 'order_received', baseUrl))
+
+    return NextResponse.json({ orderId, total, accessToken }, { status: 201 })
   } catch (error) {
     if (error instanceof Busy) {
       // A burst of orders at the same moment, not the customer's fault: the

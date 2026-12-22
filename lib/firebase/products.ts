@@ -10,7 +10,7 @@ import { onlineUnits, compareForShop } from '@/lib/productView'
  * isActive is treated as active, a missing isDeleted is treated as not-deleted.
  * Only an explicit isActive === false or isDeleted === true hides a product.
  */
-function isProductVisible(data: DocumentData): boolean {
+export function isProductVisible(data: DocumentData): boolean {
   const isActive = data.isActive !== false
   const isDeleted = data.isDeleted === true
   // Fields set by the SBH Inventory iPad app (absent on older products).

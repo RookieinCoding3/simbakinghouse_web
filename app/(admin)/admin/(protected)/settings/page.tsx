@@ -6,7 +6,7 @@ import app from '@/lib/firebase/config'
 import { fetchShopSettings, saveShopSettings } from '@/lib/firebase/settings'
 import { uploadDuitNowQr } from '@/lib/firebase/storage'
 import { normalizeMyPhone } from '@/lib/phone'
-import { formatTime } from '@/lib/whatsapp'
+import { formatClock as formatTime } from '@/lib/pickup'
 
 const storage = getStorage(app)
 
