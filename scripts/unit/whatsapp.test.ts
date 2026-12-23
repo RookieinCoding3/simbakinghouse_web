@@ -1,5 +1,6 @@
 // WhatsApp templates (lib/whatsapp.ts) and the order messages built from
-// them (lib/server/orderNotifications.ts): shapes Meta accepts.
+// them (lib/server/orderNotifications.ts): shapes Meta accepts, and the
+// requests sent to YCloud.
 import { TEMPLATES, OTP_TTL_MINUTES, cleanParam, renderTemplate, phoneVerificationRequired, mockShowsCode, sendTemplate, testModeBannerOn, type TemplateKey } from '../../lib/whatsapp'
 import { orderMessageParams, reorderButtonParam } from '../../lib/server/orderNotifications'
 import { test, eq, ok, done } from './harness'
@@ -18,6 +19,11 @@ test('every template: {{1}}..{{n}} in order, matching its parameter list; not at
   eq(Object.values(TEMPLATES).map((t) => t.name), ['otp_verification', 'order_confirmed', 'payment_verified', 'order_ready', 'order_cancelled'])
   // Meta: a URL button's one variable goes at the very end of the URL.
   eq(TEMPLATES.order_cancelled.button?.urlBase, 'https://www.simbakinghouse.com.my/reorder?orderId=')
+  // One review sample per variable (+ the button's), none of them empty.
+  for (const [key, t] of Object.entries(TEMPLATES)) {
+    eq(t.samples.length, t.params.length + (t.button ? 1 : 0), `${key} samples`)
+    ok(t.samples.every((x) => x.trim() && cleanParam(x) === x), `${key} sample needs cleaning`)
+  }
 })
 
 test('parameters: no new lines, tabs or long runs of spaces; never empty', () => {
@@ -41,7 +47,7 @@ test('order messages: links carry the order token; the cancel button reorders; r
   eq(received[3], '25.90')
   eq(received[4], 'Wed, 23 Dec 2026 · 7:00 – 7:30 AM')
   eq(received[5], `${base}/order/SBH-0042?t=tok123`)
-  eq(orderMessageParams('order_ready', order, base)[4], `${base}/order/SBH-0042?t=tok123#pickup-qr`)
+  eq(orderMessageParams('order_ready', order, base), ['Mei Ling', 'SBH-0042', 'Wed, 23 Dec 2026 · 7:00 – 7:30 AM', `${base}/order/SBH-0042?t=tok123#pickup-qr`])
   eq(orderMessageParams('order_cancelled', order, base).length, 3)
   eq(reorderButtonParam(order), 'SBH-0042.tok123')
   eq(reorderButtonParam({ orderId: 'SBH-0001' }), 'SBH-0001')
@@ -58,7 +64,7 @@ test('live site fails closed: code always required, mock never "sends" or shows 
     eq(mockShowsCode(), false)
     const r = await sendTemplate('60123456789', 'otp', ['123456'])
     eq([r.ok, r.error], [false, 'not configured'])
-    Object.assign(process.env, { WHATSAPP_MODE: 'cloud_api', WHATSAPP_ACCESS_TOKEN: '', WHATSAPP_PHONE_NUMBER_ID: '' })
+    Object.assign(process.env, { WHATSAPP_MODE: 'ycloud', YCLOUD_API_KEY: '', YCLOUD_FROM_NUMBER: '+60128664836' })
     eq((await sendTemplate('60123456789', 'otp', ['123456'])).ok, false)
     Object.assign(process.env, { VERCEL_ENV: 'preview', WHATSAPP_MODE: 'mock', PHONE_VERIFICATION: '' })
     eq(phoneVerificationRequired(), false)
@@ -85,6 +91,55 @@ test('ALLOW_PROD_MOCK=true (exactly) is the only way mock works on the live site
     eq(phoneVerificationRequired(), true)
   } finally {
     process.env = saved
+  }
+})
+
+test('YCloud: code via sendDirectly, updates via the queue; X-API-Key (no Bearer); E.164 numbers; errors kept', async () => {
+  const saved = { ...process.env }
+  const realFetch = globalThis.fetch
+  const calls: { url: string; headers: Record<string, string>; body: any }[] = []
+  let reply: { status: number; json: unknown } = { status: 200, json: { id: 'yc-1', status: 'accepted' } }
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    calls.push({ url, headers: init.headers as Record<string, string>, body: JSON.parse(String(init.body)) })
+    return new Response(JSON.stringify(reply.json), { status: reply.status })
+  }) as typeof fetch
+  try {
+    Object.assign(process.env, { VERCEL_ENV: 'production', ALLOW_PROD_MOCK: '', PHONE_VERIFICATION: 'off', WHATSAPP_MODE: 'ycloud', YCLOUD_API_KEY: 'k-test', YCLOUD_FROM_NUMBER: '+60 12-866 4836', WHATSAPP_TEMPLATE_LANG: '' })
+    eq(phoneVerificationRequired(), true)
+    eq(mockShowsCode(), false)
+    const otp = await sendTemplate('60123456789', 'otp', ['654321'])
+    eq([otp.ok, otp.messageId], [true, 'yc-1'])
+    eq(calls[0].url, 'https://api.ycloud.com/v2/whatsapp/messages/sendDirectly')
+    eq(calls[0].headers, { 'X-API-Key': 'k-test', 'Content-Type': 'application/json' })
+    eq([calls[0].body.from, calls[0].body.to, calls[0].body.type], ['+60128664836', '+60123456789', 'template'])
+    eq(calls[0].body.template.name, 'otp_verification')
+    eq(calls[0].body.template.language, { code: 'en', policy: 'deterministic' })
+    eq(calls[0].body.template.components, [
+      { type: 'body', parameters: [{ type: 'text', text: '654321' }] },
+      { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: '654321' }] },
+    ])
+
+    await sendTemplate('60123456789', 'order_cancelled', ['Mei\nLing', 'SBH-0042', 'Sold out'], 'SBH-0042.tok 1/')
+    eq(calls[1].url, 'https://api.ycloud.com/v2/whatsapp/messages')
+    eq(calls[1].body.template.components[0].parameters[0].text, 'Mei · Ling')
+    eq(calls[1].body.template.components[1], { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: 'SBH-0042.tok1' }] })
+
+    reply = { status: 422, json: { error: { code: 'PARAM_INVALID', message: 'Template not approved', whatsappApiError: { code: 132001, message: 'Template name does not exist in the translation' } } } }
+    eq((await sendTemplate('60123456789', 'order_ready', ['a', 'b', 'c', 'd'])).error, '132001: Template name does not exist in the translation')
+    reply = { status: 401, json: { error: { code: 'UNAUTHORIZED', message: 'Invalid API key' } } }
+    eq((await sendTemplate('60123456789', 'otp', ['1'])).error, 'UNAUTHORIZED: Invalid API key')
+    reply = { status: 200, json: { id: 'yc-2', status: 'failed', errorCode: 'BALANCE_INSUFFICIENT', errorMessage: 'Top up' } }
+    eq((await sendTemplate('60123456789', 'otp', ['1'])).error, 'BALANCE_INSUFFICIENT: Top up')
+
+    const before = calls.length
+    Object.assign(process.env, { YCLOUD_FROM_NUMBER: '' })
+    eq((await sendTemplate('60123456789', 'otp', ['1'])).error, 'not configured')
+    Object.assign(process.env, { WHATSAPP_MODE: 'cloud_api', YCLOUD_FROM_NUMBER: '+60128664836' })
+    eq((await sendTemplate('60123456789', 'otp', ['1'])).error, 'not configured') // old value: fails closed
+    eq(calls.length, before, 'nothing sent without a full YCloud setup')
+  } finally {
+    process.env = saved
+    globalThis.fetch = realFetch
   }
 })
 

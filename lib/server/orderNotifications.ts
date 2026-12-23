@@ -1,7 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore'
 import { getAdminDb } from '@/lib/firebase/admin'
 import { pickupText } from '@/lib/pickup'
-import { SITE_URL, SHOP_MAPS_URL } from '@/lib/site'
+import { SITE_URL } from '@/lib/site'
 import { sendTemplate, type TemplateKey } from '@/lib/whatsapp'
 
 export type OrderMessage = Exclude<TemplateKey, 'otp'>
@@ -62,7 +62,7 @@ export function orderMessageParams(key: OrderMessage, o: Record<string, unknown>
     case 'payment_verified':
       return [name, id, pickup, link]
     case 'order_ready':
-      return [name, id, pickup, SHOP_MAPS_URL, `${link}#pickup-qr`]
+      return [name, id, pickup, `${link}#pickup-qr`]
     case 'order_cancelled':
       // The reorder link is the template's URL button (see reorderButtonParam).
       return [name, id, String(o.cancelReason ?? '').trim() || 'Not given']
