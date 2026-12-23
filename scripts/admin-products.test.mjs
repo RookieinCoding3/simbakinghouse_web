@@ -1,5 +1,5 @@
 // Product editor (components/admin/ProductForm.tsx → /api/admin/products) in
-// a real browser (WebKit, phone size), plus "Ask for price" under managed
+// a real browser (WebKit, phone size): every online size needs a price; managed
 // stock over the API. Emulator only. Run inside scripts/test-env.sh.
 import { webkit } from 'playwright'
 import { BASE_URL, db, resetEmulators, createAdmin, check, assert, summary } from './lib/emu.mjs'
@@ -44,7 +44,7 @@ async function newestProduct(name) {
 
 console.log('--- Product editor ---')
 
-await check('new product: add a category (EN + ZH), three sizes priced on the keypad incl. wholesale and "Ask for price"', async () => {
+await check('new product: add a category (EN + ZH), three sizes priced on the keypad incl. wholesale; a size without a price is refused', async () => {
   await page.goto(`${BASE_URL}/admin/products/new`)
   await page.getByLabel('Name', { exact: true }).fill('Wedding cake flour')
   await page.getByLabel('Category').selectOption('__add_new__')
@@ -57,7 +57,8 @@ await check('new product: add a category (EN + ZH), three sizes priced on the ke
 
   // Size 1: "1 kg", RM 6.50 typed on the keypad.
   await units().nth(0).getByLabel('Size name').fill('1 kg')
-  await units().nth(0).getByLabel('Ask for price').uncheck()
+  assert((await units().nth(0).getByLabel('Ask for price').count()) === 0, 'Ask for price still offered')
+  await units().nth(0).getByTestId('price-button').click()
   await tapKeys(0, ['6', '5', '0'])
   assert((await units().nth(0).getByTestId(/-display$/).innerText()).includes('6.50'), 'keypad display wrong')
   await units().nth(0).getByRole('button', { name: 'Done' }).click()
@@ -68,18 +69,24 @@ await check('new product: add a category (EN + ZH), three sizes priced on the ke
   await units().nth(1).getByLabel('Size name').fill('25 kg bag')
   await units().nth(1).getByLabel('Uses (kg)').fill('25')
   await units().nth(1).getByLabel('Sold').selectOption('wholesale')
-  await units().nth(1).getByLabel('Ask for price').uncheck()
+  await units().nth(1).getByLabel('Quote in shop').uncheck()
   await tapKeys(1, ['1', '3', '9', 'Delete last digit', '0', '00'])
   await units().nth(1).getByRole('button', { name: 'Done' }).click()
   assert((await units().nth(1).getByTestId('price-button').innerText()) === 'RM 130.00', 'wholesale price wrong')
 
-  // Size 3: "Custom blend", Ask for price (the default for a new size).
+  // Size 3: "Custom blend" — a new size starts without a price, and the
+  // product can't be saved until it has one (sold online = priced).
   await page.getByRole('button', { name: '+ Add a size' }).click()
   await units().nth(2).getByLabel('Size name').fill('Custom blend')
   await units().nth(2).getByLabel('Uses (kg)').fill('5')
-  assert((await units().nth(2).getByTestId('price-button').innerText()) === 'Ask for price', 'new size not Ask for price')
+  assert((await units().nth(2).getByTestId('price-button').innerText()) === 'Set price', 'new size not "Set price"')
 
   await page.getByLabel('Running low at (kg)').fill('2.5')
+  await page.getByRole('button', { name: 'Save product' }).click()
+  await page.getByText('"Custom blend": enter a price').waitFor()
+  await units().nth(2).getByTestId('price-button').click()
+  await tapKeys(2, ['3', '0', '00'])
+  await units().nth(2).getByRole('button', { name: 'Done' }).click()
   await page.getByRole('button', { name: 'Save product' }).click()
   await page.waitForURL(/\/admin\/products$/, { timeout: 15000 })
 
@@ -87,7 +94,7 @@ await check('new product: add a category (EN + ZH), three sizes priced on the ke
   assert(p.category === 'Speciality Flour' && p.baseUnit === 'kg' && p.lowStockThresholdMilli === 2500, JSON.stringify(p))
   assert(p.sellUnits.length === 2, `public sizes: ${JSON.stringify(p.sellUnits)}`)
   assert(p.sellUnits[0].label === '1 kg' && p.sellUnits[0].priceSen === 650, JSON.stringify(p.sellUnits[0]))
-  assert(p.sellUnits[1].label === 'Custom blend' && p.sellUnits[1].priceSen === null && p.sellUnits[1].factorMilli === 5000, JSON.stringify(p.sellUnits[1]))
+  assert(p.sellUnits[1].label === 'Custom blend' && p.sellUnits[1].priceSen === 3000 && p.sellUnits[1].factorMilli === 5000, JSON.stringify(p.sellUnits[1]))
   assert(p.price === 6.5 && p.hasWholesale === true, `price ${p.price} hasWholesale ${p.hasWholesale}`)
   assert(!JSON.stringify(p).includes('13000'), 'wholesale price leaked onto the public doc')
   const priv = await getDoc('productPrivate', p.id)
@@ -105,18 +112,13 @@ await check('adding a category that already exists (other letter case) is refuse
   await page.getByRole('alert').filter({ hasText: '"Flour" already exists' }).waitFor()
 })
 
-await check('"Ask for price" only product: saved with no price field; the list shows "Ask for price"', async () => {
+await check('a product without a price is not saved (every product sold online has one)', async () => {
   await page.goto(`${BASE_URL}/admin/products/new`)
   await page.getByLabel('Name', { exact: true }).fill('Sugar flowers (custom)')
   await page.getByLabel('Category').selectOption('Flour')
   await page.getByRole('button', { name: 'Save product' }).click()
-  await page.waitForURL(/\/admin\/products$/, { timeout: 15000 })
-  const p = await newestProduct('Sugar flowers (custom)')
-  assert(!('price' in p), `price field written: ${p.price}`)
-  assert(p.sellUnits.length === 1 && p.sellUnits[0].priceSen === null, JSON.stringify(p.sellUnits))
-  const row = page.locator('li', { hasText: 'Sugar flowers (custom)' })
-  await row.waitFor()
-  assert((await row.innerText()).includes('Ask for price'), await row.innerText())
+  await page.getByText(/enter a price/).waitFor()
+  assert((await db().collection('products').where('name', '==', 'Sugar flowers (custom)').get()).empty, 'saved without a price')
 })
 
 await check('editing an old product: opens with its legacy price; a keypad change saves as sizes; featured/notes kept', async () => {
@@ -160,26 +162,25 @@ await check('storefront: collections and Chilled are saved from the editor, and 
   assert(JSON.stringify(p.collections) === '["first-time"]' && p.chilled === true, JSON.stringify(p))
 })
 
-await check('storefront settings: chilled notice (EN + ZH) and the language line switch are saved', async () => {
+await check('storefront settings: chilled notice is saved (no Chinese / language-line settings any more)', async () => {
   await page.goto(`${BASE_URL}/admin/settings`)
-  await page.getByLabel('Chilled notice (English)').waitFor()
-  await page.getByLabel('Chilled notice (English)').fill('Keep cold, collect today.')
-  await page.getByLabel('Chilled notice (Chinese)').fill('请保持冰冷，当天来取。')
-  await page.getByLabel(/We speak English/).check()
-  await page.getByRole('button', { name: 'Save settings' }).click()
-  await page.getByText('Saved.').waitFor()
+  await page.getByLabel('Chilled notice').waitFor()
+  assert((await page.getByLabel('Chilled notice (Chinese)').count()) === 0, 'Chinese notice still shown')
+  await page.getByLabel('Chilled notice').fill('Keep cold, collect today.')
+  await page.getByTestId('save-settings').click()
+  await page.getByText(/^Saved\./).waitFor()
   const s = await getDoc('settings', 'shop')
-  assert(s.chilledNoticeEn === 'Keep cold, collect today.' && s.chilledNoticeZh === '请保持冰冷，当天来取。' && s.showLanguageLine === true, JSON.stringify(s))
+  assert(s.chilledNoticeEn === 'Keep cold, collect today.', JSON.stringify(s))
 })
 
-await check('editing an old "Ask for price" product keeps it Ask for price', async () => {
+await check('an old product with no price opens with "Set price" and must be priced before saving', async () => {
   await page.goto(`${BASE_URL}/admin/products/ask-legacy`)
   await page.getByLabel('Name', { exact: true }).waitFor()
-  assert((await units().nth(0).getByTestId('price-button').innerText()) === 'Ask for price', 'not Ask for price')
+  assert((await units().nth(0).getByTestId('price-button').innerText()) === 'Set price', 'not "Set price"')
   await page.getByRole('button', { name: 'Save product' }).click()
-  await page.waitForURL(/\/admin\/products$/, { timeout: 15000 })
+  await page.getByText(/enter a price/).waitFor()
   const p = await getDoc('products', 'ask-legacy')
-  assert(!('price' in p) && p.sellUnits[0].priceSen === null, JSON.stringify(p))
+  assert(!('price' in p), 'saved without a price')
 })
 
 await check('managed product: unit locked, stock numbers shown, no In-stock checkbox', async () => {
@@ -190,17 +191,17 @@ await check('managed product: unit locked, stock numbers shown, no In-stock chec
   assert((await page.getByLabel('In stock (shown to customers)').count()) === 0, 'manual in-stock shown for managed')
 })
 
-await check('products list: managed products show their status (no toggle); In stock toggle works on an Ask-for-price product', async () => {
+await check('products list: managed products show their status (no stock toggle); In stock toggle works on an unpriced (hidden) product', async () => {
   await page.goto(`${BASE_URL}/admin/products`)
   const riceRow = page.locator('li', { hasText: 'Rice flour' })
   await riceRow.getByTestId('managed-status').waitFor()
-  assert((await riceRow.getByRole('button').count()) === 0, 'toggle shown for a managed product')
+  assert((await riceRow.getByRole('button', { name: /In stock|Out of stock/ }).count()) === 0, 'stock toggle shown for a managed product')
   const askRow = page.locator('li', { hasText: 'Cake topper' })
   await askRow.getByRole('button', { name: 'In stock' }).click()
   await waitForDoc('products', 'ask-legacy', (p) => p.inStock === false)
 })
 
-console.log('\n--- "Ask for price" with managed stock (API) ---')
+console.log('\n--- Managed stock through orders (API) ---')
 
 let askManaged
 await check('server refuses changing the unit of a managed product', async () => {
@@ -212,40 +213,50 @@ await check('server refuses changing the unit of a managed product', async () =>
   assert((await getDoc('products', rice)).baseUnit === 'kg', 'unit changed')
 })
 
-await check('an "Ask for price" product can be switched to managed stock', async () => {
-  askManaged = await createProduct(api, {
+await check('the API refuses an online size without a price', async () => {
+  const r = await api('POST', '/api/admin/products', {
     name: 'Fondant (custom colour)', category: 'Decorations', baseUnit: 'kg', lowStockThresholdMilli: 1000, trackExpiry: false, barcodes: [],
     sellUnits: [{ id: 'kg1', label: '1 kg', factorMilli: 1000, priceSen: null, channel: 'both' }],
   })
-  await switchOn(api, askManaged, 3000)
-  const p = await getDoc('products', askManaged)
-  assert(p.managedStock === true && p.stockStatus === 'in_stock' && !('price' in p), JSON.stringify(p))
+  assert(r.status === 400 && /enter a price/.test(r.json.error), `${r.status} ${r.json.error}`)
 })
 
-await check('ordering more than is available is refused even though it has no price', async () => {
+await check('a priced product can be switched to managed stock', async () => {
+  askManaged = await createProduct(api, {
+    name: 'Fondant (custom colour)', category: 'Decorations', baseUnit: 'kg', lowStockThresholdMilli: 1000, trackExpiry: false, barcodes: [],
+    sellUnits: [{ id: 'kg1', label: '1 kg', factorMilli: 1000, priceSen: 2000, channel: 'both' }],
+  })
+  await switchOn(api, askManaged, 3000)
+  const p = await getDoc('products', askManaged)
+  assert(p.managedStock === true && p.stockStatus === 'in_stock' && p.price === 20, JSON.stringify(p))
+})
+
+await check('ordering more than is available is refused', async () => {
   const [r] = await placeOrders([[{ productId: askManaged, sellUnitId: 'kg1', qty: 4 }]])
   assert(r.status === 409 && /enough Fondant/.test(r.json.error), `${r.status} ${r.json.error}`)
 })
 
-await check('an order within stock is accepted (price to confirm); confirm holds it; collect deducts it', async () => {
+await check('an order within stock is accepted; Verify payment holds it; collect deducts it', async () => {
   const [r] = await placeOrders([[{ productId: askManaged, sellUnitId: 'kg1', qty: 2 }]])
-  assert(r.status === 201 && r.json.priceToConfirm === true && r.json.estimatedTotal === 0, `${r.status} ${JSON.stringify(r.json)}`)
+  assert(r.status === 201 && r.json.total === 40, `${r.status} ${JSON.stringify(r.json)}`)
   const id = r.json.orderId
-  const c = await api('POST', `/api/admin/orders/${id}/transition`, { to: 'confirmed', confirmedTotalSen: 4000 })
+  const c = await api('POST', `/api/admin/orders/${id}/transition`, { to: 'paid' })
   assert(c.status === 200, `${c.status} ${c.json.error}`)
   assert((await getDoc('inventory', askManaged)).reservedMilli === 2000, 'not held')
-  for (const to of ['paid', 'ready', 'collected']) await api('POST', `/api/admin/orders/${id}/transition`, { to })
+  const o = await getDoc('orders', id)
+  assert(o.paymentStatus === 'verified' && o.confirmedTotal === 40, JSON.stringify({ ps: o.paymentStatus, t: o.confirmedTotal }))
+  for (const to of ['ready', 'collected']) await api('POST', `/api/admin/orders/${id}/transition`, { to })
   const i = await getDoc('inventory', askManaged)
   assert(i.onHandMilli === 1000 && i.reservedMilli === 0, JSON.stringify(i))
   assert((await getDoc('products', askManaged)).stockStatus === 'low', 'status not low at 1 kg')
 })
 
-await check('confirming more than is left is refused for an "Ask for price" product too', async () => {
+await check('verifying payment for more than is left is refused (only one can be held)', async () => {
   // Both orders fit on their own (1 kg left); only one can be held.
   const [r, r2] = await placeOrders([[{ productId: askManaged, sellUnitId: 'kg1', qty: 1 }], [{ productId: askManaged, sellUnitId: 'kg1', qty: 1 }]])
   assert(r.status === 201 && r2.status === 201, `orders ${r.status}/${r2.status}`)
-  await api('POST', `/api/admin/orders/${r.json.orderId}/transition`, { to: 'confirmed', confirmedTotalSen: 2000 })
-  const c = await api('POST', `/api/admin/orders/${r2.json.orderId}/transition`, { to: 'confirmed', confirmedTotalSen: 2000 })
+  await api('POST', `/api/admin/orders/${r.json.orderId}/transition`, { to: 'paid' })
+  const c = await api('POST', `/api/admin/orders/${r2.json.orderId}/transition`, { to: 'paid' })
   assert(c.status === 409 && /Fondant/.test(c.json.error), `${c.status} ${c.json.error}`)
 })
 

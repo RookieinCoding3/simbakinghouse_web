@@ -93,7 +93,8 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
   const [collections, setCollections] = useState<string[]>(() => readCollections(initial?.collections))
   const [chilled, setChilled] = useState(initial?.chilled === true)
   const [alsoNeed, setAlsoNeed] = useState(str(initial?.alsoNeed))
-  const [alsoNeedZh, setAlsoNeedZh] = useState(str(initial?.alsoNeedZh))
+  const [isBestSeller, setIsBestSeller] = useState(typeof initial?.isBestSeller === 'boolean' ? initial.isBestSeller : initial?.featured === true)
+  const [sortOrder, setSortOrder] = useState(typeof initial?.sortOrder === 'number' ? String(initial.sortOrder) : '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -170,8 +171,12 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
       const factorMilli = parseQtyToMilli(u.uses)
       if (!u.label.trim()) return setError('Every size needs a name, like "1 kg" or "25 kg bag".')
       if (factorMilli === null || factorMilli <= 0) return setError(`"${u.label}": enter how many ${baseUnit} it uses (more than 0).`)
+      // Every size sold online has a price (there is no "Ask for price").
+      if (u.channel !== 'wholesale' && (u.priceSen === null || u.priceSen <= 0)) return setError(`"${u.label}": enter a price. Sizes sold online need one.`)
       sellUnits.push({ id: u.id, label: u.label.trim(), factorMilli, priceSen: u.priceSen, channel: u.channel })
     }
+    const order = sortOrder.trim() === '' ? null : Number(sortOrder)
+    if (order !== null && (!Number.isInteger(order) || order < 0 || order > 9999)) return setError('Display order: a whole number from 0 to 9999, or leave it empty.')
     if (!wholesaleLoaded) return setError('Still loading the wholesale sizes. Try again in a moment.')
 
     setSaving(true)
@@ -184,8 +189,11 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
         category,
         imageUrl: finalImageUrl,
         inStock,
+        // `featured` is the older name for the same flag: kept in step.
+        featured: isBestSeller,
+        isBestSeller,
+        sortOrder: order,
         // Not edited here; sent back unchanged so saving never clears them.
-        featured: initial?.featured === true,
         mentorNote: str(initial?.mentorNote),
         baseUnit,
         lowStockThresholdMilli: low,
@@ -195,7 +203,7 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
         collections,
         chilled,
         alsoNeed,
-        alsoNeedZh,
+        alsoNeedZh: str(initial?.alsoNeedZh),
       }
       await adminFetch(productId ? `/api/admin/products/${encodeURIComponent(productId)}` : '/api/admin/products', {
         method: productId ? 'PUT' : 'POST',
@@ -277,8 +285,7 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
         <div>
           <h2 id="sizes-title" className="text-sm font-semibold text-ink">Sizes and prices</h2>
           <p className="text-xs text-muted mt-1">
-            How this product is sold. Wholesale sizes and their prices are never shown online. Leave the price as &quot;Ask for price&quot; to quote it yourself (the order shows
-            &quot;price to confirm&quot;).
+            How this product is sold. Every size sold online needs a price. Wholesale sizes and their prices are never shown online.
           </p>
         </div>
 
@@ -323,8 +330,9 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
                     data-testid="price-button"
                     className="flex-1 text-left border border-line py-3 px-4 text-base tabular-nums"
                   >
-                    {formatSen(u.priceSen)}
+                    {u.priceSen === null ? <span className="text-clay">Set price</span> : formatSen(u.priceSen)}
                   </button>
+                  {u.channel === 'wholesale' && (
                   <label className="flex items-center gap-2 text-sm px-2">
                     <input
                       type="checkbox"
@@ -334,8 +342,9 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
                         setOpenPrice(e.target.checked ? null : u.key)
                       }}
                     />
-                    Ask for price
+                    Quote in shop
                   </label>
+                  )}
                 </div>
                 {openPrice === u.key && (
                   <div className="mt-3">
@@ -386,13 +395,17 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
           Chilled (shows the chilled notice from Settings on the product and in the cart)
         </label>
         <div>
-          <label htmlFor="also-need" className={labelCls}>You will also need (optional, English)</label>
+          <label htmlFor="also-need" className={labelCls}>You will also need (optional)</label>
           <textarea id="also-need" rows={2} value={alsoNeed} onChange={(e) => setAlsoNeed(e.target.value)} placeholder="e.g. 3 eggs, 125 g butter, an 8-inch tin" className={`${inputCls} resize-none`} />
         </div>
+        <label className="flex items-center gap-3 text-sm">
+          <input type="checkbox" checked={isBestSeller} onChange={(e) => setIsBestSeller(e.target.checked)} data-testid="best-seller" />
+          ★ Best seller (shown first in the shop and on the home page)
+        </label>
         <div>
-          <label htmlFor="also-need-zh" className={labelCls}>You will also need (Chinese)</label>
-          <textarea id="also-need-zh" rows={2} value={alsoNeedZh} onChange={(e) => setAlsoNeedZh(e.target.value)} className={`${inputCls} resize-none`} />
-          <p className="text-xs text-muted mt-1">Shown on the product, so first-time bakers know what else to get.</p>
+          <label htmlFor="sort-order" className={labelCls}>Display order (optional)</label>
+          <input id="sort-order" type="text" inputMode="numeric" value={sortOrder} onChange={(e) => setSortOrder(e.target.value.replace(/\D/g, ''))} placeholder="e.g. 1 = first" className={inputCls} />
+          <p className="text-xs text-muted mt-1">Lower numbers come first. Empty = after numbered products, A to Z.</p>
         </div>
       </section>
 

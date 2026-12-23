@@ -1,6 +1,7 @@
 import { matchesSearch } from '../../lib/storefront/search'
 import { groupByCollection, readCollections } from '../../lib/storefront/collections'
-import { translate, STRINGS } from '../../lib/i18n/strings'
+import { onlineUnits, compareForShop } from '../../lib/productView'
+import type { Product } from '../../types/product'
 import { test, eq, ok, done } from './harness'
 
 const rice = { name: 'Rice flour', nameZh: '米粉', code: 'F00011', description: 'Fine rice flour.', category: 'Flour' }
@@ -44,14 +45,31 @@ test('collections: known ids only, in order; empty collections are hidden', () =
   eq(groups.map((g) => [g.id, g.products.length]), [['first-time', 1], ['bundles', 2]])
 })
 
-test('every storefront string has English and Chinese; placeholders match', () => {
-  for (const [key, [en, zh]] of Object.entries(STRINGS)) {
-    ok(en.trim() !== '' && zh.trim() !== '', `${key} empty`)
-    const ph = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',')
-    eq(ph(en), ph(zh), `${key} placeholders`)
-  }
-  eq(translate('zh', 'howto.3.body', { hours: '6:30 AM - 1:00 PM' }).includes('6:30 AM - 1:00 PM'), true)
-  eq(translate('en', 'search.none', { q: 'zzz' }), 'No product matches “zzz”.')
+const prod = (over: Partial<Product>): Product => ({ id: 'p', name: 'P', description: '', imageUrl: '', category: 'C', featured: false, inStock: true, ...over })
+
+test('only priced sizes are sold online (no "Ask for price")', () => {
+  eq(onlineUnits(prod({ price: undefined })).length, 0)
+  eq(onlineUnits(prod({ price: 0 })).length, 0)
+  eq(onlineUnits(prod({ price: 4.6 })).map((u) => u.priceSen), [460])
+  const sized = prod({
+    sellUnits: [
+      { id: 'default', label: '1 pc', factorMilli: 1000, priceSen: 460, channel: 'both' },
+      { id: 'u65', label: '65gm', factorMilli: 1000, priceSen: null, channel: 'both' },
+      { id: 'w', label: '25 kg', factorMilli: 25000, priceSen: 9000, channel: 'wholesale' },
+    ],
+  })
+  eq(onlineUnits(sized).map((u) => u.id), ['default'])
+})
+
+test('shop order: best sellers, then display order, then A-Z', () => {
+  const list = [
+    prod({ id: 'a', name: 'Apple' }),
+    prod({ id: 'z', name: 'Zest', sortOrder: 1 }),
+    prod({ id: 'b', name: 'Butter', featured: true }),
+    prod({ id: 'c', name: 'Cocoa', isBestSeller: true, sortOrder: 5 }),
+    prod({ id: 'd', name: 'Dates', isBestSeller: false, featured: true }),
+  ]
+  eq([...list].sort(compareForShop).map((p) => p.id), ['c', 'b', 'z', 'a', 'd'])
 })
 
 done()

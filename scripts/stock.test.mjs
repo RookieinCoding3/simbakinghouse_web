@@ -34,7 +34,7 @@ async function placeOrders(list) {
         headers: { 'Content-Type': 'application/json', 'x-forwarded-for': `198.51.100.${phoneSeq}` },
         body: JSON.stringify({
           customerName: 'Test', customerPhone: `60${String(120000000 + phoneSeq)}`, fulfilment: 'pickup',
-          collectDate: new Date(Date.now() + 86400_000).toISOString().slice(0, 10), collectTime: '08:00', notes: '',
+          collectDate: new Date(Date.now() + 8 * 3600_000 + 86400_000).toISOString().slice(0, 10), collectTime: '08:00', notes: '',
           items: items.map((it) => ({ name: 'x', ...it })), company: '',
           formIssuedAt: tokens[i].issuedAt, formToken: tokens[i].token,
         }),
@@ -75,13 +75,14 @@ const butter = await createProduct({
 
 console.log('--- Old products and orders behave exactly as before ---')
 
-await check('old products: orderable, priced from the legacy price, "ask for price" kept out of the total, no stock checks', async () => {
-  const [r] = await placeOrders([[{ productId: 'p1', qty: 2 }, { productId: 'old-out', qty: 1 }, { productId: 'no-price', qty: 1 }]])
+await check('old products: orderable, priced from the legacy price, no stock checks; one without a price is refused', async () => {
+  const [r] = await placeOrders([[{ productId: 'p1', qty: 2 }, { productId: 'old-out', qty: 1 }]])
   assert(r.status === 201, `${r.status} ${r.json.error}`)
   const o = await order(r.json.orderId)
   assert(o.estimatedTotalSen === 2 * 550 + 1200, `total ${o.estimatedTotalSen}`)
-  assert(o.items.find((i) => i.productId === 'no-price').unitPriceSen === null, 'no-price item priced')
   assert(!o.stock, 'order got a stock record')
+  const [refused] = await placeOrders([[{ productId: 'no-price', qty: 1 }]])
+  assert(refused.status === 409 && refused.json.productId === 'no-price', `${refused.status} ${refused.json.error}`)
 })
 
 await check('old products: no inventory doc, no stock fields were added to them', async () => {

@@ -1,0 +1,196 @@
+// The owner dashboard (emulators only): 3 tabs + More, Live Orders pills
+// and cards, last-4 search with two customers sharing the digits, Verify
+// payment (receipt shown) → Mark ready & notify → scan the pickup QR →
+// Mark collected, new-order alerts, afternoon-today switch, best-seller
+// star, Store Settings (QR, slots, closed dates), price required, and the
+// layouts at iPad landscape / portrait and phone widths.
+// Run: npm run test:admin-live (seeds with scripts/seed-checkout.mjs).
+import { chromium } from 'playwright'
+import { getStorage } from 'firebase-admin/storage'
+import { getApps } from 'firebase-admin/app'
+import fs from 'fs'
+import { BASE_URL, db, createAdmin, check, assert, summary } from './lib/emu.mjs'
+import { loginAdmin, waitForDoc } from './lib/phase2.mjs'
+import { tinyPng } from './lib/png.mjs'
+
+const OUT = process.env.SHOT_DIR || '.screenshots/admin-live'
+fs.mkdirSync(OUT, { recursive: true })
+const d = db()
+const owner = await createAdmin('sim@test.local', 'owner')
+const kl = (offsetDays = 0) => new Date(Date.now() + 8 * 3600_000 + offsetDays * 86400_000).toISOString().slice(0, 10)
+const bucket = getStorage(getApps()[0]).bucket(`${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID}.appspot.com`)
+await bucket.file('private/receipt_SBH-0101_1.png').save(tinyPng(300, 500, [230, 230, 250]), { contentType: 'image/png', resumable: false })
+
+const now = new Date().toISOString()
+const order = (id, over) => ({
+  orderId: id, status: 'new', paymentStatus: 'unpaid', accessToken: `tok-${id}-0123456789abcdef`, fulfilment: 'pickup', notes: '',
+  collectDate: kl(1), collectTime: '07:00', pickupSlot: { date: kl(1), start: '07:00', end: '07:30', session: 'morning', label: '7:00 – 7:30 AM' },
+  items: [{ productId: 'co-flour', name: 'Bread flour 1kg', qty: 2, unitPriceSnapshot: 6.5, unitPriceSen: 650 }, { productId: 'co-butter', name: 'Butter block', qty: 1, unitPriceSnapshot: 12.9, unitPriceSen: 1290 }],
+  estimatedTotal: 25.9, estimatedTotalSen: 2590, priceToConfirm: false, confirmedTotal: null, createdAt: now, updatedAt: now, statusHistory: [{ status: 'new', at: now }],
+  ...over,
+})
+await d.collection('orders').doc('SBH-0101').set(order('SBH-0101', { customerName: 'Mei Ling', customerPhone: '60123456789', phoneLast4: '6789', paymentStatus: 'receipt_uploaded', receiptPath: 'private/receipt_SBH-0101_1.png', receiptUploadedAt: now }))
+await d.collection('orders').doc('SBH-0102').set(order('SBH-0102', { customerName: 'Ahmad Faiz', customerPhone: '60193456789', phoneLast4: '6789' }))
+await d.collection('orders').doc('SBH-0103').set(order('SBH-0103', { customerName: 'Priya', customerPhone: '60161112222', phoneLast4: '2222', status: 'paid', paymentStatus: 'verified', confirmedTotal: 25.9 }))
+
+const browser = await chromium.launch()
+const errors = []
+async function newPage(viewport, extra = {}) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, ...extra })
+  const page = await ctx.newPage()
+  page.on('pageerror', (e) => errors.push(`${page.url()}: ${e.message}`))
+  return page
+}
+
+const ipad = await newPage({ width: 1180, height: 820 }, { hasTouch: true })
+await loginAdmin(ipad, owner.email)
+
+await check('/admin opens Live Orders; 3 main tabs, the rest under More', async () => {
+  await ipad.goto(`${BASE_URL}/admin`)
+  await ipad.waitForURL('**/admin/orders')
+  const bar = ipad.getByTestId('admin-sidebar')
+  for (const n of ['Live Orders', 'Products', 'Store Settings']) await bar.getByRole('link', { name: new RegExp(`^${n}`) }).waitFor()
+  assert((await bar.getByTestId('more-menu').count()) === 0, 'More open by default')
+  await bar.getByTestId('nav-more').click()
+  for (const n of ['Overview', 'Stock & Batches', 'Sale Events']) await bar.getByTestId('more-menu').getByRole('link', { name: new RegExp(`^${n.replace('&', '\\&')}`) }).waitFor()
+  await bar.getByTestId('scan-button').waitFor()
+})
+
+await check('Pending pill: cards show code, name, full phone, pickup slot and item count', async () => {
+  await ipad.getByTestId('pill-pending').click()
+  const card = ipad.locator('[data-order-id="SBH-0101"]')
+  await card.waitFor()
+  const t = (await card.innerText()).replace(/\s+/g, ' ').toLowerCase()
+  for (const s of ['SBH-0101', 'Mei Ling', '+60 12-345 6789', '7:00 – 7:30 AM', '3 items', 'Receipt to check']) assert(t.includes(s.toLowerCase()), `card missing "${s}": ${t}`)
+  await ipad.screenshot({ path: `${OUT}/01-ipad-live-orders.png` })
+})
+
+await check('search by last 4 digits lists both customers who share them, distinctly', async () => {
+  await ipad.getByTestId('order-search').fill('6789')
+  await ipad.getByTestId('order-search').press('Enter')
+  await ipad.getByTestId('search-scope').waitFor()
+  const codes = await ipad.getByTestId('card-code').allInnerTexts()
+  const names = await ipad.getByTestId('card-name').allInnerTexts()
+  assert(codes.includes('SBH-0101') && codes.includes('SBH-0102') && codes.length === 2, `codes ${codes}`)
+  assert(names.includes('Mei Ling') && names.includes('Ahmad Faiz'), `names ${names}`)
+  await ipad.screenshot({ path: `${OUT}/02-ipad-search-6789.png` })
+})
+
+await check('receipt shown; Verify payment → paid, customer messaged', async () => {
+  await ipad.locator('[data-order-id="SBH-0101"]').click()
+  const detail = ipad.getByTestId('order-split-detail')
+  await detail.getByTestId('receipt-img').waitFor({ timeout: 15000 })
+  assert(await detail.getByTestId('receipt-img').evaluate((i) => i.naturalWidth > 0), 'receipt image empty')
+  await ipad.screenshot({ path: `${OUT}/03-ipad-verify.png` })
+  await detail.getByTestId('verify-payment').click()
+  await waitForDoc('orders', 'SBH-0101', (o) => o.status === 'paid' && o.paymentStatus === 'verified')
+  await waitForDoc('orders', 'SBH-0101', (o) => (o.notifications ?? []).some((n) => n.key === 'payment_verified' && n.ok))
+})
+
+await check('Mark ready & notify → ready, bag-tag QR, order_ready message', async () => {
+  await ipad.getByRole('button', { name: 'Clear' }).click()
+  await ipad.getByTestId('pill-preparing').click()
+  await ipad.locator('[data-order-id="SBH-0101"]').click()
+  await ipad.getByTestId('mark-ready').click()
+  await waitForDoc('orders', 'SBH-0101', (o) => o.status === 'ready')
+  await waitForDoc('orders', 'SBH-0101', (o) => (o.notifications ?? []).some((n) => n.key === 'order_ready'))
+})
+
+await check('Scan Order QR → that order, Mark collected', async () => {
+  await ipad.getByTestId('scan-button').click()
+  const modal = ipad.getByTestId('scan-modal')
+  await modal.waitFor()
+  // No camera in CI: the typed code takes the same path as a scan.
+  await modal.getByTestId('scan-manual').fill('sbh-0101')
+  await modal.getByRole('button', { name: 'Open' }).click()
+  await modal.getByTestId('detail-code').waitFor()
+  assert((await modal.getByTestId('detail-code').innerText()) === 'SBH-0101', 'wrong order opened')
+  await modal.getByTestId('print-tag').waitFor()
+  await ipad.screenshot({ path: `${OUT}/04-ipad-scan.png` })
+  await modal.getByTestId('mark-collected').click()
+  await waitForDoc('orders', 'SBH-0101', (o) => o.status === 'collected')
+  await modal.getByRole('button', { name: 'Close scanner' }).click()
+})
+
+await check('new order and new receipt alerts appear without a refresh', async () => {
+  await ipad.getByTestId('pill-pending').click()
+  const t = new Date().toISOString()
+  await d.collection('orders').doc('SBH-0104').set(order('SBH-0104', { customerName: 'New Customer', customerPhone: '60171234567', phoneLast4: '4567', createdAt: t, updatedAt: t }))
+  await ipad.getByTestId('order-alerts').getByText(/New order SBH-0104/).waitFor({ timeout: 10000 })
+  await ipad.locator('[data-order-id="SBH-0104"]').waitFor({ timeout: 10000 })
+  const t2 = new Date(Date.now() + 1000).toISOString()
+  await d.collection('orders').doc('SBH-0102').update({ paymentStatus: 'receipt_uploaded', receiptUploadedAt: t2, updatedAt: t2 })
+  await ipad.getByTestId('order-alerts').getByText(/Receipt uploaded for SBH-0102/).waitFor({ timeout: 10000 })
+})
+
+await check('"Afternoon pickup today" switch turns today\'s afternoon on and off', async () => {
+  await ipad.getByTestId('afternoon-today').click()
+  await waitForDoc('settings', 'shop', (s) => (s.pickup?.afternoonDates ?? []).includes(kl(0)))
+  await ipad.getByTestId('afternoon-today').click()
+  await waitForDoc('settings', 'shop', (s) => !(s.pickup?.afternoonDates ?? []).includes(kl(0)))
+})
+
+await check('Products: best-seller star', async () => {
+  await ipad.goto(`${BASE_URL}/admin/products`)
+  const row = ipad.locator('li', { hasText: 'Butter block' })
+  await row.getByTestId('best-toggle').click()
+  await waitForDoc('products', 'co-butter', (p) => p.isBestSeller === true && p.featured === true)
+  await ipad.screenshot({ path: `${OUT}/05-ipad-products.png` })
+})
+
+await check('product price is required for online sizes', async () => {
+  const res = await fetch(`${BASE_URL}/api/admin/products/co-butter`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${owner.idToken}` },
+    body: JSON.stringify({ name: 'Butter block', category: 'Dairy', baseUnit: 'pc', lowStockThresholdMilli: 0, sellUnits: [{ label: '1 pc', factorMilli: 1000, priceSen: null, channel: 'both' }] }),
+  })
+  assert(res.status === 400 && /price/i.test((await res.json()).error), `status ${res.status}`)
+})
+
+await check('Store Settings: replace QR, switch a slot off, close a date; saved', async () => {
+  await ipad.goto(`${BASE_URL}/admin/settings`)
+  await ipad.getByTestId('qr-input').setInputFiles({ name: 'qr.png', mimeType: 'image/png', buffer: tinyPng(300, 300, [0, 0, 0]) })
+  await ipad.getByTestId('slot-switch').first().click()
+  await ipad.getByTestId('closed-date-input').fill(kl(2))
+  await ipad.getByTestId('closed-date-add').click()
+  await ipad.getByTestId('slots-preview').waitFor()
+  await ipad.screenshot({ path: `${OUT}/06-ipad-settings.png`, fullPage: true })
+  await ipad.getByTestId('save-settings').click()
+  const s = await waitForDoc('settings', 'shop', (x) => x.duitNowQrPath === 'private/duitnow-qr' && (x.pickup?.closedDates ?? []).includes(kl(2)))
+  assert(s.pickup.disabledSlots.includes('06:30') && s.shopOpensAt === '6:30 AM', JSON.stringify(s.pickup.disabledSlots))
+})
+
+const portrait = await newPage({ width: 820, height: 1180 }, { hasTouch: true })
+await loginAdmin(portrait, owner.email)
+await check('iPad portrait: list + detail usable', async () => {
+  await portrait.goto(`${BASE_URL}/admin/orders`)
+  await portrait.getByTestId('order-card').first().waitFor()
+  await portrait.screenshot({ path: `${OUT}/07-ipad-portrait.png` })
+})
+
+const phone = await newPage({ width: 375, height: 812 }, { isMobile: true, hasTouch: true })
+await loginAdmin(phone, owner.email)
+await check('phone: bottom tabs (Orders, Products, Settings, More) and a Scan button', async () => {
+  await phone.goto(`${BASE_URL}/admin/orders`)
+  await phone.getByTestId('order-card').first().waitFor()
+  await phone.getByTestId('scan-button-mobile').waitFor()
+  await phone.getByTestId('tab-more').waitFor()
+  const scroll = await phone.evaluate(() => document.documentElement.scrollWidth)
+  assert(scroll <= 375, `horizontal scroll: ${scroll}px`)
+  await phone.screenshot({ path: `${OUT}/08-phone-orders.png` })
+  await phone.locator('[data-order-id="SBH-0102"]').click()
+  await phone.getByTestId('order-detail').waitFor()
+  await phone.screenshot({ path: `${OUT}/09-phone-order.png`, fullPage: true })
+})
+
+await check('camera allowed on /admin pages only (Scan Order QR)', async () => {
+  const admin = (await fetch(`${BASE_URL}/admin/orders`, { redirect: 'manual' })).headers.get('permissions-policy') ?? ''
+  const shop = (await fetch(`${BASE_URL}/`)).headers.get('permissions-policy') ?? ''
+  assert(admin.includes('camera=(self)'), `admin: ${admin}`)
+  assert(shop.includes('camera=()'), `shop: ${shop}`)
+})
+
+await check('no page errors', async () => assert(errors.length === 0, errors.join(' | ')))
+
+await browser.close()
+process.exit(summary() > 0 ? 1 : 0)

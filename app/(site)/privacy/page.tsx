@@ -8,7 +8,7 @@ export const metadata: Metadata = pageMetadata({
   description: 'What Sim Baking House collects, why, and your rights over your data.',
 })
 
-const LAST_UPDATED = '4 October 2026'
+const LAST_UPDATED = '22 December 2026'
 
 const en: LegalDoc = {
   title: 'Privacy Notice',
@@ -19,19 +19,19 @@ const en: LegalDoc = {
     },
     {
       heading: 'What we collect',
-      body: 'Order details (name, phone number, items, collection/delivery choice, notes). Account details, only if you create an account: email, name, saved cart and order history. If you sign in with Google, we receive your name and email from Google. We never see your Google password. Basic site usage data (pages visited, device type) through analytics.',
+      body: 'Order details (name, phone number, items, pickup time, notes) and the payment receipt image you upload. Account details, only if you create an account: email, name, saved cart and order history. If you sign in with Google, we receive your name and email from Google. We never see your Google password. Basic site usage data (pages visited, device type) through analytics.',
     },
     {
       heading: 'Why we collect it',
-      body: 'To prepare and confirm your order, contact you on WhatsApp, let you check order status, run your account, keep records required by law, and keep the site working and secure. We do not sell your data or use it for third-party advertising.',
+      body: 'To verify your WhatsApp number with a one-time code, prepare your order, check your payment, send you order updates on WhatsApp, let you check order status, run your account, keep records required by law, and keep the site working and secure. We do not sell your data or use it for third-party advertising.',
     },
     {
       heading: 'Who handles your data',
-      body: 'Google (Firebase) stores accounts and orders. Vercel hosts the website and analytics. WhatsApp (Meta) is used when we message you. These providers may store data outside Malaysia. By placing an order or creating an account, you agree to this transfer.',
+      body: 'Google (Firebase) stores accounts and orders. Vercel hosts the website and analytics. WhatsApp (Meta), through our messaging provider YCloud, delivers verification codes and order updates. These providers may store data outside Malaysia. By placing an order or creating an account, you agree to this transfer.',
     },
     {
       heading: 'How long we keep it',
-      body: 'Order records are deleted 12 months after the order. Accounts are kept until you ask us to delete them. Some records may be kept longer if the law requires it.',
+      body: 'Order records and payment receipts are deleted 12 months after the order. Accounts are kept until you ask us to delete them. Some records may be kept longer if the law requires it.',
     },
     {
       heading: 'Your rights',
@@ -61,19 +61,19 @@ const bm: LegalDoc = {
     },
     {
       heading: 'Apa yang kami kumpul',
-      body: 'Butiran pesanan (nama, nombor telefon, barangan, pilihan ambil/hantar, nota). Butiran akaun, hanya jika anda membuat akaun: e-mel, nama, troli tersimpan dan sejarah pesanan. Jika anda log masuk dengan Google, kami menerima nama dan e-mel anda daripada Google. Kami tidak akan nampak kata laluan Google anda. Data penggunaan laman asas (halaman dilawati, jenis peranti) melalui analitik.',
+      body: 'Butiran pesanan (nama, nombor telefon, barangan, masa ambil, nota) dan gambar resit pembayaran yang anda muat naik. Butiran akaun, hanya jika anda membuat akaun: e-mel, nama, troli tersimpan dan sejarah pesanan. Jika anda log masuk dengan Google, kami menerima nama dan e-mel anda daripada Google. Kami tidak akan nampak kata laluan Google anda. Data penggunaan laman asas (halaman dilawati, jenis peranti) melalui analitik.',
     },
     {
       heading: 'Kenapa kami mengumpulnya',
-      body: 'Untuk menyediakan dan mengesahkan pesanan anda, menghubungi anda melalui WhatsApp, membolehkan anda menyemak status pesanan, menguruskan akaun anda, menyimpan rekod yang dikehendaki oleh undang-undang, dan memastikan laman web berfungsi dengan baik dan selamat. Kami tidak menjual data anda atau menggunakannya untuk pengiklanan pihak ketiga.',
+      body: 'Untuk mengesahkan nombor WhatsApp anda dengan kod sekali guna, menyediakan pesanan anda, menyemak pembayaran anda, menghantar makluman pesanan melalui WhatsApp, membolehkan anda menyemak status pesanan, menguruskan akaun anda, menyimpan rekod yang dikehendaki oleh undang-undang, dan memastikan laman web berfungsi dengan baik dan selamat. Kami tidak menjual data anda atau menggunakannya untuk pengiklanan pihak ketiga.',
     },
     {
       heading: 'Siapa yang mengendalikan data anda',
-      body: 'Google (Firebase) menyimpan akaun dan pesanan. Vercel menjadi hos laman web dan analitik. WhatsApp (Meta) digunakan apabila kami menghantar mesej kepada anda. Penyedia ini mungkin menyimpan data di luar Malaysia. Dengan membuat pesanan atau membuat akaun, anda bersetuju dengan pemindahan ini.',
+      body: 'Google (Firebase) menyimpan akaun dan pesanan. Vercel menjadi hos laman web dan analitik. WhatsApp (Meta), melalui penyedia pemesejan kami YCloud, menghantar kod pengesahan dan makluman pesanan. Penyedia ini mungkin menyimpan data di luar Malaysia. Dengan membuat pesanan atau membuat akaun, anda bersetuju dengan pemindahan ini.',
     },
     {
       heading: 'Berapa lama kami menyimpannya',
-      body: 'Rekod pesanan dipadam 12 bulan selepas pesanan dibuat. Akaun disimpan sehingga anda meminta kami memadamkannya. Sesetengah rekod mungkin disimpan lebih lama jika dikehendaki oleh undang-undang.',
+      body: 'Rekod pesanan dan resit pembayaran dipadam 12 bulan selepas pesanan dibuat. Akaun disimpan sehingga anda meminta kami memadamkannya. Sesetengah rekod mungkin disimpan lebih lama jika dikehendaki oleh undang-undang.',
     },
     {
       heading: 'Hak anda',

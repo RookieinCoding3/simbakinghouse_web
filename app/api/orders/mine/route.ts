@@ -24,7 +24,11 @@ export async function GET(request: NextRequest) {
       .limit(50)
       .get()
 
-    const orders = snap.docs.map((doc) => toPublicOrderView(doc.data() as Order))
+    // The signed-in customer's own orders: each with its order-page token.
+    const orders = snap.docs.map((doc) => {
+      const o = doc.data() as Order
+      return { ...toPublicOrderView(o), accessToken: o.accessToken ?? null }
+    })
     return NextResponse.json({ orders })
   } catch (error) {
     console.error('[orders/mine] failed to list orders:', error)

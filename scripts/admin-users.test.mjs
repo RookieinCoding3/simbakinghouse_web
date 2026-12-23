@@ -144,14 +144,17 @@ async function pageAs(user) {
   await page.fill('#email', user.email)
   await page.fill('#password', user.password)
   await page.click('button[type=submit]')
-  await page.waitForURL(`${BASE_URL}/admin`, { timeout: 15000 })
+  await page.waitForURL(`${BASE_URL}/admin/orders`, { timeout: 15000 })
   return page
 }
 
 await check('admin: sees the Users link, the list, and can add someone from the page', async () => {
   const page = await pageAs(kin)
   try {
-  await page.getByRole('link', { name: 'Users' }).click()
+  await page.getByRole('button', { name: 'Open admin menu' }).click()
+  const menu = page.getByRole('dialog', { name: 'Admin menu' })
+  if (!(await menu.getByTestId('more-menu').count())) await menu.getByTestId('nav-more').click()
+  await menu.getByRole('link', { name: 'Users' }).click()
   await page.getByTestId('user-list').waitFor({ timeout: 15000 })
   assert(await page.getByText(sim.email).count(), 'sim not listed')
   await page.fill('#add-email', helper.email)
@@ -170,7 +173,12 @@ await check('admin: sees the Users link, the list, and can add someone from the 
 
 await check('owner: no Users link, and /admin/users explains only an admin can manage users', async () => {
   const page = await pageAs(sim)
+  await page.getByRole('button', { name: 'Open admin menu' }).click()
+  const menu = page.getByRole('dialog', { name: 'Admin menu' })
+  if (!(await menu.getByTestId('more-menu').count())) await menu.getByTestId('nav-more').click()
+  await menu.getByTestId('more-menu').waitFor()
   assert(!(await page.getByRole('link', { name: 'Users' }).count()), 'owner sees Users link')
+  await page.keyboard.press('Escape')
   await page.goto(`${BASE_URL}/admin/users`)
   await page.getByText('Only an admin can manage users.').waitFor({ timeout: 15000 })
   await page.context().close()

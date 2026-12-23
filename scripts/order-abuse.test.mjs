@@ -32,7 +32,7 @@ function validOrderBody({ phone, token, productId = 'test-flour-1kg', qty = 1, h
     customerName: 'Test Customer',
     customerPhone: phone,
     fulfilment: 'pickup',
-    collectDate: new Date(Date.now() + 86400_000).toISOString().slice(0, 10),
+    collectDate: new Date(Date.now() + 8 * 3600_000 + 86400_000).toISOString().slice(0, 10),
     collectTime: '08:00',
     notes: '',
     items: items ?? [item],
@@ -75,7 +75,7 @@ await check('a valid order is accepted and priced from Firestore (RM12.50), not 
   await sleep(3100)
   const { status, json } = await postOrder(validOrderBody({ phone: phoneFor(1), token }))
   assert(status === 201, `expected 201, got ${status}: ${JSON.stringify(json)}`)
-  assert(json.estimatedTotal === 12.5, `expected RM12.50 from Firestore, got ${json.estimatedTotal}`)
+  assert(json.total === 12.5, `expected RM12.50 from Firestore, got ${json.total}`)
 })
 
 await check('a spoofed client-side price (RM0.01) is ignored — real Firestore price is still charged', async () => {
@@ -85,7 +85,7 @@ await check('a spoofed client-side price (RM0.01) is ignored — real Firestore 
     validOrderBody({ phone: phoneFor(2), token, priceOverride: 0.01 })
   )
   assert(status === 201, `expected 201, got ${status}: ${JSON.stringify(json)}`)
-  assert(json.estimatedTotal === 12.5, `expected the spoofed 0.01 to be ignored, got ${json.estimatedTotal}`)
+  assert(json.total === 12.5, `expected the spoofed 0.01 to be ignored, got ${json.total}`)
 })
 
 // --- Server-side validation ---
@@ -113,29 +113,24 @@ await check('qty 100 (over MAX_QTY 99) is rejected', async () => {
   assert(status === 400, `expected 400, got ${status}`)
 })
 
-// --- "Ask for price" products (no price set): orderable, left out of the
-// total, order flagged priceToConfirm. Each check uses its own IP so these
-// don't eat into the shared localhost IP budget. ---
+// --- Products without a price ("Ask for price" is gone): never orderable
+// online, even by a crafted request; a spoofed price changes nothing. ---
 
-await check('an "Ask for price"-only order is accepted: total RM0, flagged price to confirm', async () => {
+await check('an unpriced product is refused (409), even with a spoofed client price', async () => {
   const token = await getToken()
   await sleep(3100)
   const { status, json } = await postOrder(
-    validOrderBody({ phone: phoneFor(20), token, productId: 'test-ask-price', qty: 2 }),
+    validOrderBody({ phone: phoneFor(20), token, productId: 'test-ask-price', qty: 2, priceOverride: 999 }),
     { 'x-forwarded-for': '203.0.113.20' }
   )
-  assert(status === 201, `expected 201, got ${status}: ${JSON.stringify(json)}`)
-  assert(json.estimatedTotal === 0, `expected RM0 estimate, got ${json.estimatedTotal}`)
-  assert(json.priceToConfirm === true, `expected priceToConfirm true, got ${json.priceToConfirm}`)
-  const order = (await db().collection('orders').doc(json.orderId).get()).data()
-  assert(order.priceToConfirm === true, 'stored order should be flagged priceToConfirm')
-  assert(order.items[0].unitPriceSnapshot === null, `expected null line price, got ${order.items[0].unitPriceSnapshot}`)
-  assert(order.items[0].name === 'Test Wedding Cake Topper', 'line name should come from Firestore, not the client')
+  assert(status === 409, `expected 409, got ${status}: ${JSON.stringify(json)}`)
+  assert(/isn't available online/.test(json.error || '') && json.productId === 'test-ask-price', `unexpected: ${JSON.stringify(json)}`)
 })
 
-await check('a mixed cart: priced line counted (2 x RM12.50), "Ask for price" line left out of the total', async () => {
+await check('a mixed cart with an unpriced line is refused as a whole (no order written)', async () => {
   const token = await getToken()
   await sleep(3100)
+  const before = (await db().collection('orders').get()).size
   const { status, json } = await postOrder(
     validOrderBody({
       phone: phoneFor(21),
@@ -147,38 +142,25 @@ await check('a mixed cart: priced line counted (2 x RM12.50), "Ask for price" li
     }),
     { 'x-forwarded-for': '203.0.113.21' }
   )
-  assert(status === 201, `expected 201, got ${status}: ${JSON.stringify(json)}`)
-  assert(json.estimatedTotal === 25, `expected RM25.00, got ${json.estimatedTotal}`)
-  assert(json.priceToConfirm === true, 'mixed cart should be flagged priceToConfirm')
+  assert(status === 409, `expected 409, got ${status}: ${JSON.stringify(json)}`)
+  assert((await db().collection('orders').get()).size === before, 'an order was written')
 })
 
-await check('a fully priced order is NOT flagged price to confirm', async () => {
+await check('a priced order: total from Firestore, unpaid, with an order-link token and pickup slot', async () => {
   const token = await getToken()
   await sleep(3100)
   const { status, json } = await postOrder(validOrderBody({ phone: phoneFor(22), token }), {
     'x-forwarded-for': '203.0.113.22',
   })
   assert(status === 201, `expected 201, got ${status}: ${JSON.stringify(json)}`)
-  assert(json.priceToConfirm === false, `expected priceToConfirm false, got ${json.priceToConfirm}`)
   const order = (await db().collection('orders').doc(json.orderId).get()).data()
-  assert(order.priceToConfirm === false, 'stored order should have priceToConfirm false')
-})
-
-await check('a spoofed price on an "Ask for price" item (RM999) is ignored: line stays unpriced, total RM0', async () => {
-  const token = await getToken()
-  await sleep(3100)
-  const { status, json } = await postOrder(
-    validOrderBody({ phone: phoneFor(23), token, productId: 'test-ask-price', priceOverride: 999 }),
-    { 'x-forwarded-for': '203.0.113.23' }
-  )
-  assert(status === 201, `expected 201, got ${status}: ${JSON.stringify(json)}`)
-  assert(json.estimatedTotal === 0, `expected the spoofed 999 to be ignored, got ${json.estimatedTotal}`)
-  const order = (await db().collection('orders').doc(json.orderId).get()).data()
-  assert(order.items[0].unitPriceSnapshot === null, `spoofed price leaked into the order: ${order.items[0].unitPriceSnapshot}`)
+  assert(order.priceToConfirm === false && order.paymentStatus === 'unpaid', 'stored order flags')
+  assert(typeof json.accessToken === 'string' && json.accessToken === order.accessToken, 'access token')
+  assert(order.pickupSlot?.start === '08:00', 'pickup slot')
 })
 
 for (const [label, productId, n] of [
-  ['a fake product ID mixed with an "Ask for price" item', 'does-not-exist-abc', 24],
+  ['a fake product ID mixed with a real item', 'does-not-exist-abc', 24],
   ['a soft-deleted product', 'test-deleted', 25],
   ['an inactive product', 'test-inactive', 26],
 ]) {
@@ -190,7 +172,7 @@ for (const [label, productId, n] of [
         phone: phoneFor(n),
         token,
         items: [
-          { productId: 'test-ask-price', name: 'x', qty: 1 },
+          { productId: 'test-flour-1kg', name: 'x', qty: 1 },
           { productId, name: 'x', qty: 1 },
         ],
       }),

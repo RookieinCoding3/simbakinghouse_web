@@ -19,6 +19,9 @@ export interface AdminProduct {
   price: number | null
   category: string
   inStock: boolean
+  /** isBestSeller, or the older `featured` flag when it isn't set. */
+  isBestSeller: boolean
+  sortOrder: number | null
   imageUrl: string
   config: StockConfig
   stockStatus: StockStatus | null
@@ -34,7 +37,7 @@ interface StoreState {
   stale: boolean
 }
 
-const CACHE_KEY = 'sbh-admin-products-v2'
+const CACHE_KEY = 'sbh-admin-products-v3'
 
 let state: StoreState = { products: null, status: 'idle', stale: false }
 const listeners = new Set<() => void>()
@@ -54,6 +57,8 @@ function normalize(id: string, data: Record<string, unknown>): AdminProduct {
     price: (priceCandidate as number | undefined) ?? null,
     category: typeof data.category === 'string' ? data.category : '',
     inStock: data.inStock !== false,
+    isBestSeller: typeof data.isBestSeller === 'boolean' ? data.isBestSeller : data.featured === true,
+    sortOrder: typeof data.sortOrder === 'number' ? data.sortOrder : null,
     imageUrl: typeof data.imageUrl === 'string' && data.imageUrl ? data.imageUrl : '/images/placeholder-product.jpg',
     config: readStockConfig(data),
     stockStatus: data.stockStatus === 'in_stock' || data.stockStatus === 'low' || data.stockStatus === 'out' ? data.stockStatus : null,

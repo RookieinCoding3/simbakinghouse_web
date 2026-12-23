@@ -5,11 +5,14 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useAuth } from '@/lib/auth/AuthContext'
 import { useIsAdmin } from '@/lib/admin/useIsAdmin'
-import { formatDate } from '@/lib/whatsapp'
+import { longDate } from '@/lib/pickup'
+import { orderPath } from '@/lib/orderLinks'
 import type { PublicOrderView, OrderStatus } from '@/types/order'
 
+type MyOrder = PublicOrderView & { accessToken: string | null }
+
 const STATUS_LABEL: Record<OrderStatus, string> = {
-  new: 'Order received',
+  new: 'Waiting for payment',
   confirmed: 'Awaiting payment',
   awaiting_payment: 'Awaiting payment',
   paid: 'Packing your order',
@@ -22,7 +25,7 @@ export default function AccountPage() {
   const { user, loading, signOutUser } = useAuth()
   const { isAdmin } = useIsAdmin()
   const router = useRouter()
-  const [orders, setOrders] = useState<PublicOrderView[] | null>(null)
+  const [orders, setOrders] = useState<MyOrder[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -102,22 +105,23 @@ export default function AccountPage() {
           {orders.map((order) => (
             <li key={order.orderId} className="py-5 space-y-2">
               <div className="flex items-baseline justify-between gap-4">
-                <span className="font-medium text-ink">{order.orderId}</span>
+                <Link href={orderPath(order.orderId, order.accessToken)} className="font-medium text-ink underline underline-offset-2">
+                  {order.orderId}
+                </Link>
                 <span className="text-xs uppercase tracking-wide text-ink/50">
-                  {STATUS_LABEL[order.status]}
+                  {order.status === 'new' && order.paymentStatus === 'receipt_uploaded' ? 'Checking payment' : STATUS_LABEL[order.status]}
                 </span>
               </div>
-              <p className="text-xs text-ink/50">{formatDate(order.createdAt.slice(0, 10))}</p>
+              <p className="text-xs text-ink/50">{longDate(order.createdAt.slice(0, 10))} · Pickup {order.pickup.label}</p>
               <ul className="text-sm text-ink/70 space-y-0.5">
-                {order.items.map((item) => (
-                  <li key={item.productId}>
+                {order.items.map((item, i) => (
+                  <li key={`${item.productId}-${i}`}>
                     {item.qty} x {item.name}
                   </li>
                 ))}
               </ul>
               <p className="text-sm font-medium text-ink">
-                RM {(order.confirmedTotal ?? order.estimatedTotal).toFixed(2)}
-                {order.confirmedTotal === null && order.priceToConfirm && ' + price to confirm'}
+                {order.awaitingTotal ? 'Total being confirmed' : `RM ${order.total.toFixed(2)}`}
               </p>
             </li>
           ))}

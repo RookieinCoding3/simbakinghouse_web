@@ -1,60 +1,52 @@
-import dynamic from 'next/dynamic'
 import HeroSection from '@/components/sections/HeroSection'
+import BestSellersSection from '@/components/sections/BestSellersSection'
 import HowToOrderSection from '@/components/sections/HowToOrderSection'
-import AskSimSection from '@/components/storefront/AskSimSection'
-import CollectionsSection from '@/components/storefront/CollectionsSection'
+import VisitSection from '@/components/sections/VisitSection'
 import { fetchProducts } from '@/lib/firebase/products'
-import { groupByCollection } from '@/lib/storefront/collections'
-import { onlineUnits } from '@/lib/productView'
-import WhyChooseUsSection from '@/components/sections/WhyChooseUsSection'
-import CategoryNavigationSection from '@/components/sections/CategoryNavigationSection'
-import FeaturedProductsSection from '@/components/sections/FeaturedProductsSection'
-import BakersJourneySection from '@/components/sections/BakersJourneySection'
+import { fetchShopSettings } from '@/lib/firebase/settings'
+import { frequentlyBoughtIds } from '@/lib/server/frequentlyBought'
+import { isBestSeller, productAvailability } from '@/lib/productView'
 import { pageMetadata } from '@/lib/seo'
+import type { Product } from '@/types/product'
 
 export const metadata = pageMetadata({ path: '/' })
 
-// Lazy load below-fold sections
-const GetInTouchSection = dynamic(() => import('@/components/sections/GetInTouchSection'), {
-  ssr: true,
-})
+// Same refresh as the shop page: price/stock edits show within 5 minutes.
+export const revalidate = 300
 
-// TestimonialsSection is intentionally not rendered: all six quotes in it
-// read as generated placeholder content (same pattern as the fabricated
-// mentor quotes removed from lib/demo/mentorData.ts), not confirmed real
-// customers. The component file is left in place in case any are
-// confirmed real and the owner wants to restore a subset — see
-// components/sections/TestimonialsSection.tsx.
+const BEST_SELLER_COUNT = 8
+
+const hasPhoto = (p: Product) => !!p.imageUrl && !p.imageUrl.includes('placeholder')
+
+/** Sim's flagged best sellers first (in her order), then the most-ordered
+ *  products of the last 90 days, in stock only, up to 8. While there is
+ *  little order history yet, it is topped up with in-stock products that
+ *  have a photo, and titled "Popular picks" instead of "Best sellers". */
+function pickBestSellers(products: Product[], frequent: string[]): { products: Product[]; title: string } {
+  const sellable = products.filter((p) => productAvailability(p).sellable)
+  const picked = sellable.filter(isBestSeller)
+  const byId = new Map(sellable.map((p) => [p.id, p]))
+  for (const id of frequent) {
+    if (picked.length >= BEST_SELLER_COUNT) break
+    const p = byId.get(id)
+    if (p && !picked.includes(p)) picked.push(p)
+  }
+  if (picked.length >= 4) return { products: picked.slice(0, BEST_SELLER_COUNT), title: 'Best sellers' }
+  for (const p of sellable.filter(hasPhoto)) {
+    if (picked.length >= BEST_SELLER_COUNT) break
+    if (!picked.includes(p)) picked.push(p)
+  }
+  return { products: picked, title: 'Popular picks' }
+}
+
 export default async function Home() {
-  const products = await fetchProducts().catch(() => [])
-  const groups = groupByCollection(products).map((g) => ({
-    id: g.id,
-    products: g.products.slice(0, 4).map((p) => {
-      const priced = onlineUnits(p).filter((u) => u.priceSen !== null).map((u) => u.priceSen as number)
-      return {
-        id: p.id,
-        name: p.name,
-        nameZh: p.nameZh,
-        imageUrl: p.imageUrl,
-        priceSen: priced.length ? Math.min(...priced) : null,
-        fromPrice: new Set(priced).size > 1,
-      }
-    }),
-  }))
-  // "New to baking? Start here": the first-timers collection if Sim has
-  // filled it, otherwise straight to Ask Sim.
-  const startHref = groups.some((g) => g.id === 'first-time') ? '/products?collection=first-time' : '#ask-sim'
+  const [products, settings, frequent] = await Promise.all([fetchProducts().catch(() => []), fetchShopSettings(), frequentlyBoughtIds()])
   return (
     <main>
-      <HeroSection startHref={startHref} />
+      <HeroSection opensAt={settings.shopOpensAt} closesAt={settings.shopClosesAt} />
+      <BestSellersSection {...pickBestSellers(products, frequent)} />
       <HowToOrderSection />
-      <CollectionsSection groups={groups} />
-      <CategoryNavigationSection />
-      <AskSimSection />
-      <FeaturedProductsSection />
-      <BakersJourneySection />
-      <WhyChooseUsSection />
-      <GetInTouchSection />
+      <VisitSection openingHours={settings.openingHours} whatsappNumber={settings.whatsappNumber} />
     </main>
   )
 }

@@ -49,6 +49,7 @@ export NEXT_PUBLIC_FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"
 export FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:9099"
 export NEXT_PUBLIC_AUTH_EMULATOR_HOST="127.0.0.1:9099"
 export FIREBASE_STORAGE_EMULATOR_HOST="127.0.0.1:9199"
+export NEXT_PUBLIC_STORAGE_EMULATOR_HOST="127.0.0.1:9199"
 export CRON_SECRET="test-cron-secret"
 export NEXT_DIST_DIR=".next-test"
 # Test-only code paths (lib/admin/testHooks.ts, lib/admin/readMetrics.ts) —

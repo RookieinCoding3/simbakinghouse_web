@@ -3,13 +3,14 @@ import { db } from './config'
 import type { Product } from '@/types/product'
 import { readPublicSellUnits, isOnline } from '@/lib/inventory/catalog'
 import { readCollections } from '@/lib/storefront/collections'
+import { onlineUnits, compareForShop } from '@/lib/productView'
 
 /**
  * Mirrors the soft-delete convention the iOS app writes: a missing
  * isActive is treated as active, a missing isDeleted is treated as not-deleted.
  * Only an explicit isActive === false or isDeleted === true hides a product.
  */
-function isProductVisible(data: DocumentData): boolean {
+export function isProductVisible(data: DocumentData): boolean {
   const isActive = data.isActive !== false
   const isDeleted = data.isDeleted === true
   // Fields set by the SBH Inventory iPad app (absent on older products).
@@ -54,7 +55,7 @@ function readPrice(data: DocumentData): number | undefined {
   return undefined
 }
 
-function mapDocumentToProduct(docId: string, data: DocumentData): Product {
+export function mapDocumentToProduct(docId: string, data: DocumentData): Product {
   return {
     id: docId,
     name: data.name || data.title || data.productName || data.Name || 'Untitled Product',
@@ -69,6 +70,8 @@ function mapDocumentToProduct(docId: string, data: DocumentData): Product {
     imageUrl: data.imageUrl || data.image || data.imageURL || data.photo || data.photoURL || '/images/placeholder-product.jpg',
     category: data.category || data.Category || 'Uncategorized',
     featured: data.featured ?? false,
+    ...(typeof data.isBestSeller === 'boolean' && { isBestSeller: data.isBestSeller }),
+    ...(typeof data.sortOrder === 'number' && Number.isFinite(data.sortOrder) && { sortOrder: data.sortOrder }),
     inStock: data.inStock ?? true,
     // stockQuantity is the older field name (still possibly written by the
     // iOS admin app); stockCount is what Phase 4's web admin uses. Neither
@@ -128,7 +131,11 @@ export async function fetchProducts(limitCount?: number): Promise<Product[]> {
       }
     })
 
+    // Only what can be bought online: a product with no priced online size
+    // is not shown (every product sold online has a price).
     return withAvailability(products, availability)
+      .filter((p) => onlineUnits(p).length > 0)
+      .sort(compareForShop)
 
   } catch (error: any) {
     throw new Error(`Failed to fetch products from Firestore: ${error.message}`)

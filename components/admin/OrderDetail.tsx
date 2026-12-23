@@ -2,23 +2,22 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import QRCode from 'qrcode'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { db } from '@/lib/firebase/config'
-import { buildConfirmationMessage, buildAdminWhatsAppLink } from '@/lib/whatsapp'
+import { auth } from '@/lib/firebase/auth'
+import { buildAdminWhatsAppLink } from '@/lib/waLinks'
 import { useAdminSession } from '@/lib/admin/AdminSession'
 import { recordReads } from '@/lib/admin/readMetrics'
 import { adminFetch, AdminApiError } from '@/lib/admin/api'
 import { parseRMToSen } from '@/lib/money'
-import {
-  normalizeOrder,
-  formatRM,
-  formatCollectDate,
-  formatCollectTime,
-  formatCreatedAt,
-  type AdminOrder,
-} from '@/lib/admin/normalizeOrder'
+import { formatMyPhone } from '@/lib/phone'
+import { cn } from '@/lib/utils/cn'
+import PickupQr from '@/components/order/PickupQr'
+import { normalizeOrder, formatRM, formatCreatedAt, type AdminOrder } from '@/lib/admin/normalizeOrder'
 import type { OrderStatus } from '@/types/order'
 import { notifyAdminChanged } from './AdminShell'
+import { PaymentChip, StatusChip } from './OrderChips'
 
 interface ShortItem {
   productId: string
@@ -39,11 +38,20 @@ const INV_NOTE: Record<NonNullable<AdminOrder['invState']>, string> = {
   released: 'The stock hold was released.',
 }
 
-/** One order: details and the next step. Used full-page (phones) and in
- *  the Orders split view (iPad / desktop). */
+const MESSAGE_LABEL: Record<string, string> = {
+  order_confirmed: 'Order confirmed',
+  order_received: 'Order received',
+  payment_verified: 'Payment verified',
+  order_ready: 'Ready for pickup',
+  order_cancelled: 'Order cancelled',
+}
+
+const big = 'w-full min-h-[56px] font-semibold text-sm uppercase tracking-[0.12em] transition-colors disabled:opacity-50'
+
+/** One order: details and the next step. Used full-page (phones), in the
+ *  Live Orders split view (iPad / desktop) and in the QR scanner. */
 export default function OrderDetail({ docId, embedded = false }: { docId: string; embedded?: boolean }) {
   const { user } = useAdminSession()
-
   const [order, setOrder] = useState<AdminOrder | null>(null)
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
@@ -52,7 +60,10 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
   const [showCancelForm, setShowCancelForm] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [short, setShort] = useState<ShortItem[]>([])
+  const [receiptSrc, setReceiptSrc] = useState<string | null>(null)
+  const [receiptOpen, setReceiptOpen] = useState(false)
 
   useEffect(() => {
     if (!user) return
@@ -61,24 +72,36 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
       doc(db, 'orders', docId),
       (snap) => {
         recordReads(1)
-        if (!snap.exists()) {
-          setLoadState('missing')
-          return
-        }
-        const o = normalizeOrder(snap.id, snap.data())
-        setOrder(o)
-        // Don't prefill a total that leaves out "Ask for price" lines: the
-        // owner has to type the real one.
-        setConfirmedTotalInput((prev) =>
-          prev === '' && o.estimatedTotal !== null && !o.priceToConfirm ? o.estimatedTotal.toFixed(2) : prev
-        )
+        if (!snap.exists()) return setLoadState('missing')
+        setOrder(normalizeOrder(snap.id, snap.data()))
         setLoadState('ready')
       },
-      () => setLoadState('error')
+      () => setLoadState('error'),
     )
   }, [docId, user, attempt])
 
-  if (loadState === 'missing') return <p className="text-sm text-muted">Order not found.</p>
+  // The receipt is private: fetched with the admin's token, shown as a blob.
+  const receiptKey = order?.receiptPath ?? null
+  useEffect(() => {
+    if (!receiptKey) return setReceiptSrc(null)
+    let url: string | null = null
+    let cancelled = false
+    ;(async () => {
+      try {
+        const token = await auth.currentUser?.getIdToken()
+        const res = await fetch(`/api/admin/orders/${encodeURIComponent(docId)}/receipt`, { headers: { Authorization: `Bearer ${token}` } })
+        if (!res.ok || cancelled) return
+        url = URL.createObjectURL(await res.blob())
+        setReceiptSrc(url)
+      } catch {}
+    })()
+    return () => {
+      cancelled = true
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [docId, receiptKey])
+
+  if (loadState === 'missing') return <p className="text-sm text-muted">Order {docId} not found.</p>
   if (loadState === 'error') {
     return (
       <div role="alert" className="py-12 text-center space-y-4">
@@ -99,79 +122,87 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
     )
   }
 
-  // Every status change goes through the server, which moves stock for
-  // managed products in the same transaction (hold on confirm, deduct on
-  // collect, release on cancel). The page itself never writes the order.
-  const updateStatus = async (to: OrderStatus, extra: Record<string, unknown> = {}) => {
+  // Every status change goes through the server, which moves stock in the
+  // same transaction and sends the customer's WhatsApp message after it.
+  const updateStatus = async (to: OrderStatus, extra: Record<string, unknown> = {}, done?: string) => {
     setBusy(true)
     setError(null)
+    setNotice(null)
     setShort([])
     try {
-      await adminFetch(`/api/admin/orders/${encodeURIComponent(docId)}/transition`, {
-        method: 'POST',
-        body: JSON.stringify({ to, ...extra }),
-      })
+      await adminFetch(`/api/admin/orders/${encodeURIComponent(docId)}/transition`, { method: 'POST', body: JSON.stringify({ to, ...extra }) })
       notifyAdminChanged()
+      if (done) setNotice(done)
       return true
     } catch (e) {
       if (e instanceof AdminApiError) {
         setError(e.message)
         if (Array.isArray(e.data.short)) setShort(e.data.short as ShortItem[])
-      } else {
-        setError('Could not update the order. Check your connection and try again.')
-      }
+      } else setError('Could not update the order. Check your connection and try again.')
       return false
     } finally {
       setBusy(false)
     }
   }
 
-  const handleAccept = async () => {
-    const sen = parseRMToSen(confirmedTotalInput)
-    if (sen === null) {
-      setError('Enter a valid total')
-      return
+  const resend = async (message: string) => {
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      await adminFetch('/api/notifications/whatsapp', { method: 'POST', body: JSON.stringify({ orderId: order.docId, message }) })
+      setNotice(`“${MESSAGE_LABEL[message]}” sent again on WhatsApp.`)
+    } catch (e) {
+      setError(e instanceof AdminApiError ? e.message : 'Could not send. Try again.')
+    } finally {
+      setBusy(false)
     }
-    await updateStatus('confirmed', { confirmedTotalSen: sen })
   }
 
-  const handleMarkCollected = () => updateStatus('collected')
-
-  const handleCancel = async () => {
-    if (!cancelReason.trim()) {
-      setError('Enter a reason')
-      return
-    }
-    if (await updateStatus('cancelled', { cancelReason: cancelReason.trim() })) setShowCancelForm(false)
+  const printTag = async () => {
+    const qr = await QRCode.toDataURL(order.orderId, { width: 480, margin: 1 })
+    const w = window.open('', '_blank', 'width=420,height=600')
+    if (!w) return setError('Allow pop-ups to print the bag tag.')
+    const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+    w.document.write(`<!doctype html><title>${esc(order.orderId)}</title><style>body{font-family:system-ui,sans-serif;text-align:center;margin:24px}h1{font-size:40px;margin:8px 0}p{margin:4px 0;font-size:16px}img{width:240px;height:240px}</style>
+<img src="${qr}" alt=""><h1>${esc(order.orderId)}</h1><p><b>${esc(order.customerName)}</b></p><p>${esc(order.customerPhone ? formatMyPhone(order.customerPhone) : '')}</p><p>${esc(order.pickupLabel)}</p><p>${order.itemCount} item${order.itemCount === 1 ? '' : 's'}</p>
+<script>window.onload=()=>{window.print()}</script>`)
+    w.document.close()
   }
 
-  const confirmationWaLink =
-    order.confirmedTotal !== null && order.customerPhone
-      ? buildAdminWhatsAppLink(
-          order.customerPhone,
-          buildConfirmationMessage({
-            orderId: order.orderId,
-            name: order.customerName,
-            confirmedTotal: order.confirmedTotal,
-            collectDate: order.collectDate,
-            collectTime: order.collectTime,
-          })
-        )
-      : null
+  const copyCustomerLink = async () => {
+    if (!order.accessToken) return
+    const link = `${window.location.origin}/order/${encodeURIComponent(order.orderId)}?t=${encodeURIComponent(order.accessToken)}`
+    try {
+      await navigator.clipboard.writeText(link)
+      setNotice('Customer’s order link copied.')
+    } catch {
+      setNotice(link)
+    }
+  }
 
   const isFinal = order.status === 'collected' || order.status === 'cancelled'
+  const pending = order.status === 'new' || order.status === 'confirmed' || order.status === 'awaiting_payment'
+  const legacyAccept = order.status === 'new' && order.priceToConfirm && order.confirmedTotal === null
+  const total = order.confirmedTotal ?? order.estimatedTotal
+  const lastMessage = order.status === 'cancelled' ? 'order_cancelled' : order.status === 'ready' ? 'order_ready' : order.status === 'paid' ? 'payment_verified' : pending ? 'order_confirmed' : null
 
   return (
     <div className="space-y-6 max-w-2xl" data-testid="order-detail">
       {!embedded && (
         <Link href="/admin/orders" className="text-xs text-muted hover:text-ink">
-          &larr; Back to orders
+          &larr; Live orders
         </Link>
       )}
 
       <div>
-        <p className="text-xs uppercase tracking-widest text-ink/50">{order.status ?? (order.rawStatus || 'no status')}</p>
-        <h1 className="font-heading text-ink text-2xl md:text-3xl">{order.orderId}</h1>
+        <div className="flex items-center gap-2 flex-wrap">
+          <StatusChip order={order} />
+          {!isFinal && <PaymentChip order={order} />}
+        </div>
+        <h1 className="font-heading text-ink text-3xl md:text-4xl mt-1" data-testid="detail-code">
+          {order.orderId}
+        </h1>
         {order.createdAt && <p className="text-xs text-muted mt-1">Placed {formatCreatedAt(order.createdAt)}</p>}
       </div>
 
@@ -181,82 +212,75 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
         </p>
       )}
 
-      <div className="text-sm space-y-1">
-        <p className="text-ink font-medium">{order.customerName}</p>
-        {order.customerPhone && <p className="text-muted">{order.customerPhone}</p>}
-        {order.fulfilment && (
-          <p className="text-muted">
-            {order.fulfilment === 'pickup' ? 'Self pickup' : order.fulfilment === 'courier_pickup' ? 'Courier pickup (Grab / Lalamove)' : 'Delivery'}
-          </p>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+        <dt className="text-muted">Customer</dt>
+        <dd className="text-ink font-medium">{order.customerName}</dd>
+        <dt className="text-muted">Phone</dt>
+        <dd className="text-ink">
+          {order.customerPhone ? (
+            <a href={buildAdminWhatsAppLink(order.customerPhone)} target="_blank" rel="noopener noreferrer" className="underline" data-testid="detail-phone">
+              {formatMyPhone(order.customerPhone)}
+            </a>
+          ) : (
+            '—'
+          )}
+        </dd>
+        <dt className="text-muted">Pickup</dt>
+        <dd className="text-ink font-medium" data-testid="detail-pickup">
+          {order.pickupLabel || '—'}
+        </dd>
+        <dt className="text-muted">Collects</dt>
+        <dd className="text-ink">{order.fulfilment === 'courier_pickup' ? `Courier${order.courierNote ? ` · ${order.courierNote}` : ''}` : order.fulfilment === 'delivery' ? 'Delivery' : 'Customer'}</dd>
+        {order.notes && (
+          <>
+            <dt className="text-muted">Notes</dt>
+            <dd className="text-ink italic">&quot;{order.notes}&quot;</dd>
+          </>
         )}
-        {order.courierNote && <p className="text-muted">Courier: {order.courierNote}</p>}
-        {(order.collectDate || order.collectTime) && (
-          <p className="text-muted">
-            {formatCollectDate(order.collectDate)} {formatCollectTime(order.collectTime)}
-          </p>
-        )}
-        {order.notes && <p className="text-muted italic">&quot;{order.notes}&quot;</p>}
-      </div>
+      </dl>
 
       <div className="border-y border-line divide-y divide-line">
         {order.items.length === 0 && <p className="py-3 text-sm text-muted">No items recorded.</p>}
         {order.items.map((item, i) => (
           <div key={`${item.productId}-${i}`} className="flex justify-between gap-4 py-3 text-sm">
             <span className="text-ink">
-              {item.qty} x {item.name}
+              <strong>{item.qty} ×</strong> {item.name}
               {item.sizeLabel && <span className="text-muted"> · {item.sizeLabel}</span>}
             </span>
-            <span className="text-muted whitespace-nowrap">
-              {item.unitPrice !== null ? formatRM(item.unitPrice * item.qty) : 'Ask for price'}
-            </span>
+            <span className="text-muted whitespace-nowrap">{item.unitPrice !== null ? formatRM(item.unitPrice * item.qty) : 'Ask for price (old order)'}</span>
           </div>
         ))}
-        {order.promo &&
-          order.promo.discounts.map((d, i) => (
-            <div key={i} className="flex justify-between gap-4 py-3 text-sm text-[#1F5E3B]" data-testid="order-promo">
-              <span>Sale: {d.name}</span>
-              <span>−{formatRM(d.discountSen / 100)}</span>
-            </div>
-          ))}
-        <div className="flex justify-between py-3 text-sm font-medium">
-          <span className="text-ink">Estimated total</span>
-          <span className="text-ink">
-            {formatRM(order.estimatedTotal)}
-            {order.priceToConfirm && ' + price to confirm'}
+        {order.promo?.discounts.map((d, i) => (
+          <div key={i} className="flex justify-between gap-4 py-3 text-sm text-[#1F5E3B]" data-testid="order-promo">
+            <span>Sale: {d.name}</span>
+            <span>−{formatRM(d.discountSen / 100)}</span>
+          </div>
+        ))}
+        <div className="flex justify-between py-3 text-base font-semibold">
+          <span className="text-ink">{order.itemCount} items · Total</span>
+          <span className="text-ink" data-testid="detail-total">
+            {formatRM(total)}
+            {legacyAccept && ' + price to confirm'}
           </span>
         </div>
-        {order.confirmedTotal !== null && (
-          <div className="flex justify-between py-3 text-sm font-medium">
-            <span className="text-ink">Confirmed total</span>
-            <span className="text-ink">{formatRM(order.confirmedTotal)}</span>
-          </div>
-        )}
       </div>
 
-      {order.priceToConfirm && order.confirmedTotal === null && (
-        <p data-testid="price-to-confirm" className="text-sm text-clay border border-clay/40 rounded px-3 py-2">
-          Price to confirm: some items are &quot;Ask for price&quot; and are not in the estimated total. Set their
-          price and enter the full final total before accepting.
-        </p>
-      )}
-
       {order.invState && (
-        <p data-testid="inv-state" className="text-xs text-muted">
+        <p className="text-xs text-muted" data-testid="inv-state">
           {INV_NOTE[order.invState]}
         </p>
       )}
-
       {order.stockState && (
-        <p data-testid="stock-state" className="text-xs text-muted">
+        <p className="text-xs text-muted" data-testid="stock-state">
           {STOCK_NOTE[order.stockState]}
         </p>
       )}
 
-      {error && (
-        <div role="alert" className="text-xs text-clay space-y-1">
-          <p>{error}</p>
+      {(error || notice) && (
+        <div role={error ? 'alert' : 'status'} className={cn('text-sm px-3 py-2 border', error ? 'text-[#B42318] border-[#B42318]/30 bg-[#FEF3F2]' : 'text-[#1F5E3B] border-[#1F7A4D]/30 bg-[#EEF7F1]')}>
+          <p>{error ?? notice}</p>
           {short.length > 0 && (
-            <ul data-testid="short-list" className="list-disc pl-5">
+            <ul data-testid="short-list" className="list-disc pl-5 mt-1">
               {short.map((s) => (
                 <li key={s.productId}>
                   {s.name}: need {s.needed}, only {s.available} available
@@ -267,81 +291,119 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
         </div>
       )}
 
-      {order.status === 'new' && (
-        <div className="space-y-3">
+      {/* ---- the next step ---- */}
+      {legacyAccept && (
+        <div className="space-y-3 border border-clay/40 p-4">
+          <p className="text-sm text-clay">Older order with &quot;Ask for price&quot; items: enter the full final total, then Accept. The customer then pays on their order page.</p>
           <label className="block text-xs uppercase tracking-widest text-ink/70">
             Final total (RM)
-            <input
-              type="text"
-              inputMode="decimal"
-              value={confirmedTotalInput}
-              onChange={(e) => setConfirmedTotalInput(e.target.value)}
-              className="mt-2 w-full bg-white border border-line py-3 px-4 text-ink text-base focus:outline-none focus:border-ink/40"
-            />
+            <input type="text" inputMode="decimal" value={confirmedTotalInput} onChange={(e) => setConfirmedTotalInput(e.target.value)} className="mt-2 w-full bg-white border border-line py-3 px-4 text-base" />
           </label>
           <button
-            onClick={handleAccept}
+            onClick={() => {
+              const sen = parseRMToSen(confirmedTotalInput)
+              if (sen === null) return setError('Enter a valid total')
+              updateStatus('confirmed', { confirmedTotalSen: sen }, 'Accepted. The customer can now pay.')
+            }}
             disabled={busy}
-            className="w-full bg-ink hover:bg-clay disabled:opacity-50 text-paper py-4 font-medium text-xs uppercase tracking-[0.2em] transition-colors"
+            className={cn(big, 'bg-ink text-paper')}
           >
             Accept
           </button>
         </div>
       )}
 
-      {order.status === 'confirmed' && (
-        <div className="space-y-3">
-          {confirmationWaLink && (
-            <a
-              href={confirmationWaLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block text-center bg-ink hover:bg-clay text-paper py-4 font-medium text-xs uppercase tracking-[0.2em] transition-colors"
-            >
-              Send on WhatsApp
-            </a>
+      {pending && !legacyAccept && (
+        <section className="space-y-3" aria-label="Payment">
+          {order.receiptPath ? (
+            <div className="border border-line bg-white p-3 space-y-2" data-testid="receipt-panel">
+              <p className="text-xs uppercase tracking-widest text-ink/60">Payment receipt {order.receiptUploadedAt && `· ${formatCreatedAt(order.receiptUploadedAt)}`}</p>
+              {receiptSrc ? (
+                <button type="button" onClick={() => setReceiptOpen(true)} className="block w-full">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- private blob */}
+                  <img src={receiptSrc} alt="Customer's payment receipt" className="max-h-72 mx-auto border border-line" data-testid="receipt-img" />
+                  <span className="text-xs underline text-ink">Tap to enlarge</span>
+                </button>
+              ) : (
+                <div className="h-40 bg-sand animate-pulse" />
+              )}
+              <p className="text-sm text-ink">
+                Check that <strong>{formatRM(total)}</strong> reached the shop&apos;s account, then verify.
+              </p>
+            </div>
+          ) : (
+            <p className="text-sm text-muted border border-dashed border-line px-3 py-2">No receipt uploaded yet. Verify only if you have seen the payment (e.g. paid at the counter).</p>
           )}
           <button
-            onClick={() => updateStatus('paid')}
+            onClick={() => updateStatus('paid', {}, 'Payment verified. The customer was told on WhatsApp.')}
             disabled={busy}
-            className="w-full border border-ink text-ink py-4 font-medium text-xs uppercase tracking-[0.2em] disabled:opacity-50"
+            className={cn(big, order.receiptPath ? 'bg-[#1F7A4D] hover:bg-[#186640] text-white' : 'border border-ink text-ink')}
+            data-testid="verify-payment"
           >
-            Mark paid
+            ✓ Verify payment
           </button>
-        </div>
+        </section>
       )}
 
       {order.status === 'paid' && (
-        <button
-          onClick={() => updateStatus('ready')}
-          disabled={busy}
-          className="w-full bg-ink hover:bg-clay disabled:opacity-50 text-paper py-4 font-medium text-xs uppercase tracking-[0.2em] transition-colors"
-        >
-          Mark ready
+        <button onClick={() => updateStatus('ready', {}, 'Marked ready. The customer got the pickup message and QR.')} disabled={busy} className={cn(big, 'bg-ink hover:bg-clay text-paper')} data-testid="mark-ready">
+          Mark ready &amp; notify
         </button>
       )}
 
       {order.status === 'ready' && (
-        <button
-          onClick={handleMarkCollected}
-          disabled={busy}
-          className="w-full bg-ink hover:bg-clay disabled:opacity-50 text-paper py-4 font-medium text-xs uppercase tracking-[0.2em] transition-colors"
-        >
-          Mark collected
-        </button>
+        <div className="space-y-4">
+          <button onClick={() => updateStatus('collected', {}, 'Collected. Thank you!')} disabled={busy} className={cn(big, 'bg-[#1F7A4D] hover:bg-[#186640] text-white')} data-testid="mark-collected">
+            ✓ Mark collected
+          </button>
+          <div className="flex items-center gap-4 border border-line bg-white p-3">
+            <PickupQr orderId={order.orderId} size={96} />
+            <div className="text-sm space-y-2">
+              <p className="text-ink">Bag tag: the customer&apos;s pickup QR.</p>
+              <button onClick={printTag} className="border border-ink px-4 min-h-[40px] text-xs font-semibold uppercase tracking-widest" data-testid="print-tag">
+                Print bag tag
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
-      {isFinal && (
-        <p className="text-xs text-muted">
-          {order.status === 'collected' ? 'Collected.' : `Cancelled — ${order.cancelReason || 'no reason given'}`}
-        </p>
-      )}
+      {isFinal && <p className="text-sm text-muted">{order.status === 'collected' ? 'Collected.' : `Cancelled — ${order.cancelReason || 'no reason given'}`}</p>}
+      {!order.status && <p className="text-xs text-muted">This order&apos;s status isn&apos;t one the admin recognises, so no actions are offered for it.</p>}
 
-      {!order.status && (
-        <p className="text-xs text-muted">
-          This order&apos;s status isn&apos;t one the admin recognises, so no actions are offered for it.
-        </p>
-      )}
+      {/* ---- WhatsApp messages ---- */}
+      <section className="pt-4 border-t border-line space-y-2" aria-label="WhatsApp messages">
+        <h2 className="text-xs uppercase tracking-widest text-ink/60">WhatsApp messages</h2>
+        {order.notifications.length === 0 ? (
+          <p className="text-xs text-muted">None sent yet.</p>
+        ) : (
+          <ul className="text-xs space-y-1" data-testid="notifications">
+            {order.notifications.map((n, i) => (
+              <li key={i} className={n.ok ? 'text-ink/80' : 'text-[#B42318]'}>
+                {n.ok ? '✓' : '✕'} {MESSAGE_LABEL[n.key] ?? n.key} · {formatCreatedAt(new Date(n.at))}
+                {!n.ok && n.error && ` · ${n.error}`}
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex flex-wrap gap-3 text-xs">
+          {lastMessage && order.customerPhone && (
+            <button onClick={() => resend(lastMessage)} disabled={busy} className="underline text-ink disabled:opacity-50" data-testid="resend">
+              Resend “{MESSAGE_LABEL[lastMessage]}”
+            </button>
+          )}
+          {order.accessToken && (
+            <button onClick={copyCustomerLink} className="underline text-ink">
+              Copy customer&apos;s order link
+            </button>
+          )}
+          {order.customerPhone && (
+            <a href={buildAdminWhatsAppLink(order.customerPhone, `Hi ${order.customerName}, about your order ${order.orderId}: `)} target="_blank" rel="noopener noreferrer" className="underline text-ink">
+              Chat on WhatsApp
+            </a>
+          )}
+        </div>
+      </section>
 
       {order.status && !isFinal && (
         <div className="pt-4 border-t border-line">
@@ -352,31 +414,33 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
           ) : (
             <div className="space-y-3">
               <label className="block text-xs uppercase tracking-widest text-ink/70">
-                Reason
-                <input
-                  type="text"
-                  value={cancelReason}
-                  onChange={(e) => setCancelReason(e.target.value)}
-                  className="mt-2 w-full bg-white border border-line py-3 px-4 text-ink text-base focus:outline-none focus:border-ink/40"
-                />
+                Reason (the customer sees this)
+                <input type="text" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder="e.g. Butter is out of stock today" className="mt-2 w-full bg-white border border-line py-3 px-4 text-base" />
               </label>
               <div className="flex gap-3">
                 <button
-                  onClick={handleCancel}
+                  onClick={async () => {
+                    if (!cancelReason.trim()) return setError('Enter a reason')
+                    if (await updateStatus('cancelled', { cancelReason: cancelReason.trim() }, 'Cancelled. The customer got the reason and a reorder link.')) setShowCancelForm(false)
+                  }}
                   disabled={busy}
-                  className="flex-1 bg-clay text-paper py-3 font-medium text-xs uppercase tracking-[0.2em] disabled:opacity-50"
+                  className="flex-1 bg-clay text-paper min-h-[48px] font-medium text-xs uppercase tracking-[0.2em] disabled:opacity-50"
                 >
-                  Confirm cancel
+                  Cancel &amp; notify
                 </button>
-                <button
-                  onClick={() => setShowCancelForm(false)}
-                  className="flex-1 border border-line text-ink py-3 font-medium text-xs uppercase tracking-[0.2em]"
-                >
+                <button onClick={() => setShowCancelForm(false)} className="flex-1 border border-line text-ink min-h-[48px] font-medium text-xs uppercase tracking-[0.2em]">
                   Never mind
                 </button>
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {receiptOpen && receiptSrc && (
+        <div className="fixed inset-0 z-[90] bg-ink/90 flex items-center justify-center p-4" onClick={() => setReceiptOpen(false)} role="dialog" aria-label="Receipt">
+          {/* eslint-disable-next-line @next/next/no-img-element -- private blob */}
+          <img src={receiptSrc} alt="Customer's payment receipt" className="max-w-full max-h-full" />
         </div>
       )}
     </div>

@@ -18,6 +18,12 @@ export interface Product {
   imageUrl: string
   category: string
   featured: boolean
+  /** Shown first in the shop and on the home page. Missing = the older
+   *  `featured` flag (the two are kept in step by the admin). */
+  isBestSeller?: boolean
+  /** Lower comes first within best sellers / the rest. Missing = after
+   *  every product that has one, then by name. */
+  sortOrder?: number
   inStock: boolean
   /** Optional. undefined = stock tracking is off for this product — never
    *  block a sale on it. Never shown to customers, only used by admin

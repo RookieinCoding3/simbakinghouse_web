@@ -11,10 +11,10 @@ import { formatSen } from '@/lib/money'
 
 const STATUS_LABEL = { in_stock: 'In stock', low: 'Low', out: 'Out' } as const
 
-/** "RM 6.50", "From RM 3.50" for several sizes, or "Ask for price". */
+/** "RM 6.50", "From RM 3.50" for several sizes, or a note when a product has no price (hidden from the shop). */
 function priceLine(p: AdminProduct): string {
   const priced = p.sellUnits.map((u) => u.priceSen).filter((s): s is number => s !== null)
-  if (priced.length === 0) return 'Ask for price'
+  if (priced.length === 0) return 'No price: hidden from the shop'
   const min = Math.min(...priced)
   return p.sellUnits.length > 1 ? `From ${formatSen(min)}` : formatSen(min)
 }
@@ -24,13 +24,27 @@ export default function AdminProductsPage() {
   const { products, status, stale } = useAdminProducts(!!user)
   const [search, setSearch] = useState('')
   const [togglingId, setTogglingId] = useState<string | null>(null)
+  const [bestOnly, setBestOnly] = useState(false)
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     if (!products) return []
-    if (!q) return products
-    return products.filter((p) => p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q))
-  }, [products, search])
+    const list = bestOnly ? products.filter((p) => p.isBestSeller) : products
+    if (!q) return list
+    return list.filter((p) => p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q))
+  }, [products, search, bestOnly])
+
+  // `featured` is the older name for the same flag: kept in step.
+  const toggleBest = async (id: string, isBest: boolean) => {
+    setTogglingId(id)
+    try {
+      await updateDoc(doc(db, 'products', id), { isBestSeller: !isBest, featured: !isBest })
+    } catch {
+      // The live listener keeps the list in sync with reality either way.
+    } finally {
+      setTogglingId(null)
+    }
+  }
 
   const toggleStock = async (id: string, inStock: boolean) => {
     setTogglingId(id)
@@ -63,8 +77,12 @@ export default function AdminProductsPage() {
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         placeholder={products ? `Search ${products.length} products` : 'Search products'}
-        className="w-full bg-white border border-line py-3 px-4 text-base mb-4 focus:outline-none focus:border-ink/40"
+        className="w-full bg-white border border-line py-3 px-4 text-base mb-3 focus:outline-none focus:border-ink/40"
       />
+      <label className="inline-flex items-center gap-2 text-sm text-ink mb-4">
+        <input type="checkbox" checked={bestOnly} onChange={(e) => setBestOnly(e.target.checked)} className="w-5 h-5" />
+        Best sellers only
+      </label>
 
       {status === 'error' && !products && (
         <div role="alert" className="py-12 text-center space-y-4">
@@ -103,8 +121,20 @@ export default function AdminProductsPage() {
                   <p className="text-xs text-muted truncate">
                     {priceLine(product)}
                     {product.category && ` · ${product.category}`}
+                    {product.sortOrder !== null && ` · #${product.sortOrder}`}
                   </p>
                 </Link>
+                <button
+                  onClick={() => toggleBest(product.id, product.isBestSeller)}
+                  disabled={togglingId === product.id || stale}
+                  aria-pressed={product.isBestSeller}
+                  aria-label={product.isBestSeller ? `${product.name}: best seller (tap to remove)` : `Mark ${product.name} as a best seller`}
+                  title="Best seller"
+                  data-testid="best-toggle"
+                  className={cn('w-11 h-11 flex-shrink-0 flex items-center justify-center text-xl disabled:opacity-50', product.isBestSeller ? 'text-[#D9A400]' : 'text-ink/25 hover:text-ink/50')}
+                >
+                  {product.isBestSeller ? '★' : '☆'}
+                </button>
                 {product.config.managed ? (
                   // Managed: status comes from the stock numbers, not a toggle.
                   <Link

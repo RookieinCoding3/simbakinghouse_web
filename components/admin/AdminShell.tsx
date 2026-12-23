@@ -8,18 +8,26 @@ import { useAdminSession } from '@/lib/admin/AdminSession'
 import { adminFetch } from '@/lib/admin/api'
 import { fetchShopSettings } from '@/lib/firebase/settings'
 import { storeStatus } from '@/lib/admin/storeStatus'
+import { useOrderAlerts } from '@/lib/admin/orderAlerts'
+import ScanOrder from './ScanOrder'
 
 type BadgeKey = 'orders' | 'stock' | 'drafts' | 'promos'
 type Badges = Record<BadgeKey, number>
+type NavItem = { name: string; short?: string; href: string; icon: string; match: (p: string) => boolean; badge?: BadgeKey; tone?: 'red' | 'amber' | 'neutral' }
 
-const NAV: { name: string; href: string; icon: string; match: (p: string) => boolean; badge?: BadgeKey; tone?: 'red' | 'amber' | 'neutral' }[] = [
-  { name: 'Home', href: '/admin', icon: '🏠', match: (p) => p === '/admin' },
-  { name: 'Orders', href: '/admin/orders', icon: '📦', match: (p) => p.startsWith('/admin/orders'), badge: 'orders', tone: 'red' },
-  { name: 'Stock & Batches', href: '/admin/stock', icon: '📊', match: (p) => p.startsWith('/admin/stock'), badge: 'stock', tone: 'amber' },
+// Three things Sim does every day; everything else lives under More.
+const NAV: NavItem[] = [
+  { name: 'Live Orders', short: 'Orders', href: '/admin/orders', icon: '📦', match: (p) => p.startsWith('/admin/orders'), badge: 'orders', tone: 'red' },
   { name: 'Products', href: '/admin/products', icon: '🏷️', match: (p) => p.startsWith('/admin/products') || p.startsWith('/admin/drafts'), badge: 'drafts', tone: 'amber' },
-  { name: 'Sale Events', href: '/admin/promos', icon: '🎉', match: (p) => p.startsWith('/admin/promos'), badge: 'promos', tone: 'neutral' },
-  { name: 'Settings', href: '/admin/settings', icon: '⚙️', match: (p) => p.startsWith('/admin/settings') },
+  { name: 'Store Settings', short: 'Settings', href: '/admin/settings', icon: '⚙️', match: (p) => p.startsWith('/admin/settings') },
 ]
+const MORE: NavItem[] = [
+  { name: 'Overview', href: '/admin/overview', icon: '🏠', match: (p) => p.startsWith('/admin/overview') },
+  { name: 'Stock & Batches', href: '/admin/stock', icon: '📊', match: (p) => p.startsWith('/admin/stock'), badge: 'stock', tone: 'amber' },
+  { name: 'Quick sale', href: '/admin/sale', icon: '🧾', match: (p) => p.startsWith('/admin/sale') },
+  { name: 'Sale Events', href: '/admin/promos', icon: '🎉', match: (p) => p.startsWith('/admin/promos'), badge: 'promos', tone: 'neutral' },
+]
+const MORE_KEY = 'sbh-admin-more-open'
 
 const BADGE_TEXT: Record<BadgeKey, string> = { orders: 'to act on', stock: 'stock alerts', drafts: 'drafts waiting', promos: 'live' }
 
@@ -36,6 +44,21 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [badges, setBadges] = useState<Badges | null>(null)
   const [status, setStatus] = useState<{ open: boolean; label: string } | null>(null)
+  const [scanning, setScanning] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const alerts = useOrderAlerts(!!session.user)
+  useEffect(() => {
+    try {
+      setMoreOpen(localStorage.getItem(MORE_KEY) === '1')
+    } catch {}
+  }, [])
+  const toggleMore = () =>
+    setMoreOpen((o) => {
+      try {
+        localStorage.setItem(MORE_KEY, o ? '0' : '1')
+      } catch {}
+      return !o
+    })
 
   useEffect(() => {
     if (session.phase === 'signed-out') {
@@ -71,12 +94,45 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   }, [])
 
   const showContent = session.phase === 'admin' || session.phase === 'checking' || session.likelyAdmin
-  const nav = session.role === 'admin' ? [...NAV, { name: 'Users', href: '/admin/users', icon: '👥', match: (p: string) => p.startsWith('/admin/users') }] : NAV
+  const more: NavItem[] = session.role === 'admin' ? [...MORE, { name: 'Users', href: '/admin/users', icon: '👥', match: (p: string) => p.startsWith('/admin/users') }] : MORE
+  const inMore = more.some((m) => m.match(pathname))
+
+  const navLink = (item: NavItem) => {
+    const active = item.match(pathname)
+    const count = item.badge ? (badges?.[item.badge] ?? 0) : 0
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        prefetch={false}
+        onPointerDown={() => router.prefetch(item.href)}
+        aria-current={active ? 'page' : undefined}
+        aria-label={count && item.badge ? `${item.name}, ${count} ${BADGE_TEXT[item.badge]}` : undefined}
+        data-testid={`nav-${item.href.split('/').pop() || 'home'}`}
+        className={cn('flex items-center gap-3 rounded-xl px-3 min-h-[48px] text-sm font-medium transition-colors', active ? 'bg-ink text-paper' : 'text-ink hover:bg-sand')}
+      >
+        <span aria-hidden="true" className="text-lg w-6 text-center">{item.icon}</span>
+        <span className="flex-1 truncate">{item.name}</span>
+        {count > 0 && (
+          <span
+            aria-hidden="true"
+            data-testid={`badge-${item.badge}`}
+            className={cn(
+              'min-w-[22px] h-[22px] px-1.5 rounded-full text-[11px] font-semibold inline-flex items-center justify-center tabular-nums',
+              item.tone === 'red' ? 'bg-[#B42318] text-white' : item.tone === 'amber' ? 'bg-[#F5B544] text-ink' : 'bg-sand text-ink',
+            )}
+          >
+            {count > 99 ? '99+' : count}
+          </span>
+        )}
+      </Link>
+    )
+  }
 
   const rail = (
     <div className="flex flex-col h-full">
       <div className="px-4 pt-5 pb-4 border-b border-line">
-        <Link href="/admin" prefetch={false} className="block font-semibold tracking-wide text-ink text-base">
+        <Link href="/admin/orders" prefetch={false} className="block font-semibold tracking-wide text-ink text-base">
           SBH Admin
         </Link>
         {status && (
@@ -89,42 +145,28 @@ export default function AdminShell({ children }: { children: ReactNode }) {
           </span>
         )}
       </div>
+      <div className="px-2 pt-3 space-y-2">
+        <button
+          onClick={() => setScanning(true)}
+          className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#1F7A4D] hover:bg-[#186640] text-white min-h-[52px] text-sm font-semibold"
+          data-testid="scan-button"
+        >
+          <span aria-hidden="true">⌗</span> Scan Order QR
+        </button>
+        <AlertsToggle enabled={alerts.enabled} onToggle={alerts.toggle} />
+      </div>
       <nav aria-label="Admin sections" className="flex-1 overflow-y-auto px-2 py-3 space-y-1">
-        {nav.map((item) => {
-          const active = item.match(pathname)
-          const count = 'badge' in item && item.badge ? (badges?.[item.badge] ?? 0) : 0
-          const tone = 'tone' in item ? item.tone : undefined
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              prefetch={false}
-              onPointerDown={() => router.prefetch(item.href)}
-              aria-current={active ? 'page' : undefined}
-              aria-label={count && 'badge' in item && item.badge ? `${item.name}, ${count} ${BADGE_TEXT[item.badge]}` : undefined}
-              data-testid={`nav-${item.href.split('/').pop() || 'home'}`}
-              className={cn(
-                'flex items-center gap-3 rounded-xl px-3 min-h-[48px] text-sm font-medium transition-colors',
-                active ? 'bg-ink text-paper' : 'text-ink hover:bg-sand',
-              )}
-            >
-              <span aria-hidden="true" className="text-lg w-6 text-center">{item.icon}</span>
-              <span className="flex-1 truncate">{item.name}</span>
-              {count > 0 && (
-                <span
-                  aria-hidden="true"
-                  data-testid={`badge-${'badge' in item ? item.badge : ''}`}
-                  className={cn(
-                    'min-w-[22px] h-[22px] px-1.5 rounded-full text-[11px] font-semibold inline-flex items-center justify-center tabular-nums',
-                    tone === 'red' ? 'bg-[#B42318] text-white' : tone === 'amber' ? 'bg-[#F5B544] text-ink' : 'bg-sand text-ink',
-                  )}
-                >
-                  {count > 99 ? '99+' : count}
-                </span>
-              )}
-            </Link>
-          )
-        })}
+        {NAV.map(navLink)}
+        <button
+          onClick={toggleMore}
+          aria-expanded={moreOpen || inMore}
+          className="w-full flex items-center gap-3 rounded-xl px-3 min-h-[44px] text-sm text-muted hover:bg-sand mt-2"
+          data-testid="nav-more"
+        >
+          <span aria-hidden="true" className="w-6 text-center">{moreOpen || inMore ? '▾' : '▸'}</span>
+          More
+        </button>
+        {(moreOpen || inMore) && <div className="pl-2 space-y-1" data-testid="more-menu">{more.map(navLink)}</div>}
       </nav>
       <div className="border-t border-line px-2 py-3 space-y-1" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
         <a href="/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-xl px-3 min-h-[48px] text-sm text-ink hover:bg-sand">
@@ -142,29 +184,25 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-paper">
       {/* Tablet / desktop: fixed left rail. */}
-      <aside className="hidden md:block fixed inset-y-0 left-0 w-[220px] bg-white border-r border-line z-40" data-testid="admin-sidebar">
+      <aside className="hidden md:block fixed top-[var(--test-banner-h,0px)] bottom-0 left-0 w-[220px] bg-white border-r border-line z-40" data-testid="admin-sidebar">
         {rail}
       </aside>
 
       {/* Phone: top bar + slide-in menu. */}
-      <header className="md:hidden sticky top-0 z-40 bg-paper/95 backdrop-blur border-b border-line h-14 flex items-center justify-between px-4">
+      <header className="md:hidden sticky top-[var(--test-banner-h,0px)] z-40 bg-paper/95 backdrop-blur border-b border-line h-14 flex items-center justify-between px-4">
         <button onClick={() => setMenuOpen(true)} aria-label="Open admin menu" aria-expanded={menuOpen} className="-ml-2 w-11 h-11 flex items-center justify-center text-ink relative">
           <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
             <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h16" />
           </svg>
           {(badges?.orders ?? 0) > 0 && <span className="absolute top-1.5 right-1 w-2.5 h-2.5 rounded-full bg-[#B42318]" aria-hidden="true" />}
         </button>
-        <Link href="/admin" prefetch={false} className="font-semibold tracking-wide text-ink text-sm">
+        <Link href="/admin/orders" prefetch={false} className="font-semibold tracking-wide text-ink text-sm">
           SBH Admin
         </Link>
-        <div className="flex items-center gap-3 text-xs">
-          {session.role === 'admin' && (
-            <Link href="/admin/users" prefetch={false} className={cn(pathname.startsWith('/admin/users') ? 'text-ink' : 'text-muted')}>
-              Users
-            </Link>
-          )}
-          <button onClick={() => session.signOutAdmin()} className="text-muted hover:text-clay min-h-[44px]">
-            Sign out
+        <div className="flex items-center gap-1">
+          <AlertsToggle enabled={alerts.enabled} onToggle={alerts.toggle} compact />
+          <button onClick={() => setScanning(true)} className="flex items-center gap-1.5 rounded-lg bg-[#1F7A4D] text-white px-3 min-h-[40px] text-xs font-semibold" data-testid="scan-button-mobile">
+            ⌗ Scan
           </button>
         </div>
       </header>
@@ -183,11 +221,11 @@ export default function AdminShell({ children }: { children: ReactNode }) {
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         aria-label="Admin sections"
       >
-        <div className="grid grid-cols-5">
-          {NAV.filter((n) => n.href !== '/admin/promos').map((item) => {
+        <div className="grid grid-cols-4">
+          {NAV.map((item) => {
             const active = item.match(pathname)
             const count = item.badge ? (badges?.[item.badge] ?? 0) : 0
-            const short = item.name === 'Stock & Batches' ? 'Stock' : item.name
+            const short = item.short ?? item.name
             return (
               <Link
                 key={item.href}
@@ -210,8 +248,29 @@ export default function AdminShell({ children }: { children: ReactNode }) {
               </Link>
             )
           })}
+          <button onClick={() => { setMenuOpen(true); setMoreOpen(true) }} className={cn('flex flex-col items-center justify-center gap-0.5 h-16 text-[11px] font-medium', inMore ? 'text-ink' : 'text-muted')} aria-label="More" data-testid="tab-more">
+            <span aria-hidden="true" className="text-lg leading-none">⋯</span>
+            More
+          </button>
         </div>
       </nav>
+
+      {scanning && <ScanOrder onClose={() => setScanning(false)} />}
+      {alerts.alerts.length > 0 && (
+        <div className="fixed z-[75] top-16 md:top-4 right-3 left-3 md:left-auto md:w-96 space-y-2" aria-live="assertive" data-testid="order-alerts">
+          {alerts.alerts.map((a) => (
+            <div key={a.id} className={cn('flex items-start gap-3 rounded-xl shadow-lg px-4 py-3 text-sm', a.kind === 'new-order' ? 'bg-ink text-paper' : 'bg-[#FEC84B] text-ink')}>
+              <span aria-hidden="true">{a.kind === 'new-order' ? '🛎️' : '🧾'}</span>
+              <Link href={`/admin/orders/${encodeURIComponent(a.orderId)}`} prefetch={false} onClick={() => alerts.dismiss(a.id)} className="flex-1 font-medium underline-offset-2 hover:underline">
+                {a.text}
+              </Link>
+              <button onClick={() => alerts.dismiss(a.id)} aria-label="Dismiss" className="opacity-70 hover:opacity-100">
+                ✕
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
       <main className="md:ml-[220px] px-4 md:px-8 pt-6 pb-28 md:pb-16">
         <div className="max-w-6xl mx-auto">
@@ -219,6 +278,27 @@ export default function AdminShell({ children }: { children: ReactNode }) {
         </div>
       </main>
     </div>
+  )
+}
+
+/** Sound + browser notification for new orders and receipts. */
+function AlertsToggle({ enabled, onToggle, compact = false }: { enabled: boolean; onToggle: () => void; compact?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={enabled}
+      onClick={onToggle}
+      title={enabled ? 'New-order alerts on' : 'New-order alerts off'}
+      className={cn(
+        compact ? 'w-10 h-10 rounded-lg flex items-center justify-center text-lg' : 'w-full flex items-center gap-2 rounded-xl border px-3 min-h-[44px] text-sm',
+        enabled ? 'border-[#1F7A4D] text-[#1F5E3B] bg-[#EEF7F1]' : 'border-line text-muted',
+      )}
+      data-testid="alerts-toggle"
+    >
+      <span aria-hidden="true">{enabled ? '🔔' : '🔕'}</span>
+      {!compact && <span>{enabled ? 'Order alerts on' : 'Turn on order alerts'}</span>}
+    </button>
   )
 }
 

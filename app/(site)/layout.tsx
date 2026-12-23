@@ -8,13 +8,13 @@ import { CartProvider } from '@/lib/cart/CartContext'
 import CartDrawer from '@/components/cart/CartDrawer'
 import AppCheckInit from '@/components/AppCheckInit'
 import PWAInit from '@/components/PWAInit'
-import { LangProvider } from '@/lib/i18n/LangContext'
 import { StorefrontSettingsProvider } from '@/components/storefront/StorefrontSettings'
 import MobileCartBar from '@/components/storefront/MobileCartBar'
 import { fetchShopSettings } from '@/lib/firebase/settings'
 import { fetchPromotions } from '@/lib/firebase/promotions'
 import { PromotionsProvider } from '@/components/storefront/Promotions'
 import { SITE_URL, CONTACT_EMAIL, CONTACT_PHONE_E164 } from '@/lib/site'
+import TestModeBanner, { testModeStyle } from '@/components/TestModeBanner'
 import '../globals.css'
 
 const instrumentSerif = Instrument_Serif({
@@ -41,7 +41,7 @@ export const metadata: Metadata = {
   // now owns its full, final title string instead.
   title: 'Sim Baking House | Baking Supplies & Premix, Penang',
   description:
-    'Baking supplies shop in Bayan Lepas, Penang. Cake premix, ingredients, tools & accessories, fresh stock, best prices. Order easily on WhatsApp.',
+    'Baking supplies shop in Bayan Lepas, Penang. Cake premix, ingredients, tools & accessories, fresh stock, best prices. Order online, pay by DuitNow QR and collect at the shop.',
   applicationName: 'Sim Baking House',
   manifest: '/manifest.webmanifest',
   authors: [{ name: 'Sim Baking House', url: SITE_URL }],
@@ -263,11 +263,10 @@ export default async function RootLayout({
     whatsappNumber: settings.whatsappNumber,
     openingHours: settings.openingHours,
     chilledNoticeEn: settings.chilledNoticeEn,
-    chilledNoticeZh: settings.chilledNoticeZh,
-    showLanguageLine: settings.showLanguageLine,
   }
   return (
     <html
+      style={testModeStyle()}
       lang="en"
       className={`${instrumentSerif.variable} ${plusJakartaSans.variable}`}
     >
@@ -278,9 +277,9 @@ export default async function RootLayout({
         />
       </head>
       <body className="antialiased">
+        <TestModeBanner />
         <AppCheckInit />
         <PWAInit />
-        <LangProvider>
           <StorefrontSettingsProvider value={storefront}>
             <PromotionsProvider promos={promotions.promos}>
             <AuthProvider>
@@ -294,7 +293,6 @@ export default async function RootLayout({
             </AuthProvider>
             </PromotionsProvider>
           </StorefrontSettingsProvider>
-        </LangProvider>
         <Analytics />
       </body>
     </html>

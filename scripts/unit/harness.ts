@@ -1,16 +1,28 @@
 let passed = 0
 let failed = 0
+// Async tests run one after another, in the order they were declared.
+let queue: Promise<void> = Promise.resolve()
 
-export function test(name: string, run: () => void) {
-  try {
-    run()
+function report(name: string, e?: unknown) {
+  if (e === undefined) {
     console.log(`PASS  ${name}`)
     passed++
-  } catch (e) {
+  } else {
     console.log(`FAIL  ${name}`)
     console.log(`      ${String((e as Error)?.message || e).split('\n')[0]}`)
     failed++
   }
+}
+
+export function test(name: string, run: () => void | Promise<void>) {
+  queue = queue.then(async () => {
+    try {
+      await run()
+      report(name)
+    } catch (e) {
+      report(name, e ?? 'failed')
+    }
+  })
 }
 
 export function eq<T>(actual: T, expected: T, msg = '') {
@@ -24,6 +36,8 @@ export function ok(cond: unknown, msg: string) {
 }
 
 export function done() {
-  console.log(`\n${passed} passed, ${failed} failed`)
-  process.exit(failed > 0 ? 1 : 0)
+  queue.then(() => {
+    console.log(`\n${passed} passed, ${failed} failed`)
+    process.exit(failed > 0 ? 1 : 0)
+  })
 }

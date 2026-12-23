@@ -16,14 +16,23 @@ const rice = await createProduct(api, {
 })
 await switchOn(api, rice, 10000)
 
-const [managed, toCancel, toShort, legacy, ask] = await placeOrders([
+const [managed, toCancel, toShort, legacy] = await placeOrders([
   [{ productId: rice, sellUnitId: 'kg1', qty: 2 }],
   [{ productId: rice, sellUnitId: 'kg1', qty: 3 }],
   [{ productId: rice, sellUnitId: 'kg1', qty: 4 }],
   [{ productId: 'legacy', qty: 2 }],
-  [{ productId: 'ask', qty: 1 }, { productId: 'legacy', qty: 1 }],
 ])
-for (const r of [managed, toCancel, toShort, legacy, ask]) assert(r.status === 201, `order: ${r.status} ${r.json.error}`)
+for (const r of [managed, toCancel, toShort, legacy]) assert(r.status === 201, `order: ${r.status} ${r.json.error}`)
+// Online orders can't contain "Ask for price" items any more: an older one,
+// exactly as stored before, still has to be priced (Accept) by hand.
+const askAt = new Date().toISOString()
+await db().collection('orders').doc('SBH-0900').set({
+  orderId: 'SBH-0900', status: 'new', customerName: 'Old Ask', customerPhone: '60123450900', phoneLast4: '0900', fulfilment: 'pickup',
+  collectDate: '2026-12-30', collectTime: '09:00', notes: '', confirmedTotal: null, priceToConfirm: true, estimatedTotal: 6.5,
+  items: [{ productId: 'ask', name: 'Custom cake topper', qty: 1, unitPriceSnapshot: null }, { productId: 'legacy', name: 'Bread flour 1kg', qty: 1, unitPriceSnapshot: 6.5 }],
+  createdAt: askAt, updatedAt: askAt, statusHistory: [{ status: 'new', at: askAt }],
+})
+const ask = { json: { orderId: 'SBH-0900' } }
 
 const browser = await webkit.launch()
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
@@ -41,27 +50,24 @@ async function openOrder(id) {
   await page.goto(`${BASE_URL}/admin/orders/${id}`)
   await page.getByRole('heading', { name: id }).waitFor({ timeout: 15000 })
 }
-const tap = (name) => page.getByRole('button', { name, exact: true }).click()
+const tap = (name) => page.getByRole('button', { name }).first().click()
 
-await check('managed order: the line shows its size; Accept holds the stock (reserved 2 kg)', async () => {
+await check('managed order: the line shows its size; Verify payment holds the stock (reserved 2 kg) at the order total', async () => {
   const id = managed.json.orderId
   await openOrder(id)
-  assert(await page.getByText('2 x Rice flour').count(), 'line missing')
+  assert(/2 ×\s*Rice flour/.test(await page.getByTestId('order-detail').innerText()), 'line missing')
   assert(await page.getByText('· 1 kg').count(), 'size label missing')
-  await page.getByLabel('Final total (RM)').fill('13.00')
-  await tap('Accept')
+  await tap('Verify payment')
   await page.getByTestId('stock-state').filter({ hasText: 'held' }).waitFor({ timeout: 10000 })
   const o = await getDoc('orders', id)
-  assert(o.status === 'confirmed' && o.confirmedTotalSen === 1300 && o.confirmedTotal === 13, JSON.stringify(o))
+  assert(o.status === 'paid' && o.paymentStatus === 'verified' && o.confirmedTotalSen === 1300 && o.confirmedTotal === 13, JSON.stringify(o))
   const i = await getDoc('inventory', rice)
   assert(i.reservedMilli === 2000 && i.onHandMilli === 10000, JSON.stringify(i))
 })
 
-await check('managed order: Mark paid → Mark ready → Mark collected deducts the stock (10 → 8 kg)', async () => {
-  const id = managed.json.orderId
-  await tap('Mark paid')
-  await page.getByRole('button', { name: 'Mark ready' }).waitFor()
-  await tap('Mark ready')
+await check('managed order: Mark ready & notify → Mark collected deducts the stock (10 → 8 kg)', async () => {
+  await page.getByRole('button', { name: 'Mark ready & notify' }).waitFor()
+  await tap('Mark ready & notify')
   await page.getByRole('button', { name: 'Mark collected' }).waitFor()
   await tap('Mark collected')
   await page.getByText('Collected.', { exact: true }).waitFor()
@@ -70,27 +76,25 @@ await check('managed order: Mark paid → Mark ready → Mark collected deducts 
   assert(i.onHandMilli === 8000 && i.reservedMilli === 0, JSON.stringify(i))
 })
 
-await check('confirmed managed order: Cancel releases the hold', async () => {
+await check('paid managed order: Cancel releases the hold', async () => {
   const id = toCancel.json.orderId
   await openOrder(id)
-  await page.getByLabel('Final total (RM)').fill('19.50')
-  await tap('Accept')
+  await tap('Verify payment')
   await waitForDoc('inventory', rice, (i) => i.reservedMilli === 3000)
   await page.getByRole('button', { name: 'Cancel order' }).click()
-  await page.getByLabel('Reason').fill('Customer changed mind')
-  await tap('Confirm cancel')
+  await page.getByLabel(/Reason/).fill('Customer changed mind')
+  await tap('Cancel & notify')
   await page.getByText(/Cancelled — Customer changed mind/).waitFor()
   await page.getByTestId('stock-state').filter({ hasText: 'released' }).waitFor()
   const i = await getDoc('inventory', rice)
   assert(i.reservedMilli === 0 && i.onHandMilli === 8000, JSON.stringify(i))
 })
 
-await check('short stock: Accept shows the server message and the short list; the order stays new', async () => {
+await check('short stock: Verify payment shows the server message and the short list; the order stays new', async () => {
   const id = toShort.json.orderId
   await api('POST', '/api/admin/stock/adjust', { opId: opId(), productId: rice, reason: 'damaged', qtyMilli: 5000, note: 'wet' })
   await openOrder(id)
-  await page.getByLabel('Final total (RM)').fill('26')
-  await tap('Accept')
+  await tap('Verify payment')
   await page.getByTestId('short-list').waitFor({ timeout: 10000 })
   const text = await page.getByTestId('short-list').innerText()
   assert(/Rice flour: need 4 kg, only 3 kg available/.test(text), text)
@@ -101,12 +105,10 @@ await check('short stock: Accept shows the server message and the short list; th
 await check('old (unmanaged) order: full flow works; legacy stockCount still goes down on collect', async () => {
   const id = legacy.json.orderId
   await openOrder(id)
-  assert((await page.getByLabel('Final total (RM)').inputValue()) === '13.00', 'total not prefilled')
-  await tap('Accept')
-  await page.getByRole('button', { name: 'Mark paid' }).waitFor()
-  await tap('Mark paid')
-  await page.getByRole('button', { name: 'Mark ready' }).waitFor()
-  await tap('Mark ready')
+  assert((await page.getByTestId('detail-total').innerText()).includes('RM 13.00'), 'total')
+  await tap('Verify payment')
+  await page.getByRole('button', { name: 'Mark ready & notify' }).waitFor()
+  await tap('Mark ready & notify')
   await page.getByRole('button', { name: 'Mark collected' }).waitFor()
   await tap('Mark collected')
   await page.getByText('Collected.', { exact: true }).waitFor()
@@ -115,10 +117,11 @@ await check('old (unmanaged) order: full flow works; legacy stockCount still goe
   assert((await page.getByTestId('stock-state').count()) === 0, 'stock note shown for an unmanaged order')
 })
 
-await check('"Ask for price" order: banner shown, total box empty, Accept with an empty total is refused', async () => {
+await check('older "Ask for price" order: priced by hand (Accept), no Verify payment until then; empty total refused', async () => {
   const id = ask.json.orderId
   await openOrder(id)
-  await page.getByTestId('price-to-confirm').waitFor()
+  await page.getByText(/Older order with "Ask for price" items/).waitFor()
+  assert((await page.getByTestId('verify-payment').count()) === 0, 'Verify payment offered before the total is set')
   assert((await page.getByLabel('Final total (RM)').inputValue()) === '', 'partial total prefilled')
   await tap('Accept')
   await page.getByText('Enter a valid total').waitFor()
@@ -135,8 +138,8 @@ await check('the page never writes the order from the browser (no Firestore Writ
   })
   const [r] = await placeOrders([[{ productId: 'legacy', qty: 1 }]])
   await openOrder(r.json.orderId)
-  await tap('Accept')
-  await waitForDoc('orders', r.json.orderId, (o) => o.status === 'confirmed')
+  await tap('Verify payment')
+  await waitForDoc('orders', r.json.orderId, (o) => o.status === 'paid')
   assert(writes.length === 0, `browser wrote to Firestore: ${writes[0]}`)
 })
 

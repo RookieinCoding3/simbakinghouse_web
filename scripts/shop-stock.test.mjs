@@ -1,6 +1,6 @@
 // Customer side of Phase 2 in a real browser (WebKit, 390 and 1440): stock
-// status on cards and in the modal, sizes, out of stock disabled, "Ask for
-// price", cart and checkout with sizes. Needs scripts/seed-shop.mjs to have
+// status on cards and in the modal, sizes, out of stock disabled, unpriced
+// products hidden, cart and checkout with sizes. Needs scripts/seed-shop.mjs to have
 // run before the build (npm run test:shop does both). Emulator only.
 import { mkdirSync } from 'fs'
 import { webkit } from 'playwright'
@@ -37,7 +37,7 @@ for (const width of [390, 1440]) {
     // innerText follows CSS text-transform (uppercase labels), so match case-insensitively.
     assert(/in stock/i.test(await card(page, 'Rice flour').innerText()), await card(page, 'Rice flour').innerText())
     assert(/low stock/i.test(await card(page, 'Butter 250g').innerText()), 'butter not low')
-    for (const old of ['Cocoa powder', 'Cake topper custom']) {
+    for (const old of ['Cocoa powder']) {
       const t = await card(page, old).innerText()
       assert(!/in stock|low stock|out of stock/i.test(t), `${old} shows a status: ${t}`)
     }
@@ -48,11 +48,11 @@ for (const width of [390, 1440]) {
     assert(/out of stock/i.test(await card(page, 'Old cake tin').innerText()), 'old tin')
   })
 
-  await check(`${width}px cards: prices — "from RM 3.50" for sizes, "Ask for price" kept, legacy price unchanged`, async () => {
-    assert((await card(page, 'Rice flour').innerText()).includes('from RM 3.50'), await card(page, 'Rice flour').innerText())
-    assert((await card(page, 'Cake topper custom').innerText()).includes('Ask for price'), 'topper')
-    assert((await card(page, 'Fondant custom colour').innerText()).includes('Ask for price'), 'fondant price')
+  await check(`${width}px cards: prices — "from RM 3.50" for sizes, legacy price unchanged; products without a price are not listed`, async () => {
+    assert((await card(page, 'Rice flour').innerText()).replace(/\s+/g, ' ').includes('from RM 3.50'), await card(page, 'Rice flour').innerText())
     assert((await card(page, 'Cocoa powder').innerText()).includes('RM 9.90'), 'cocoa')
+    assert((await page.getByRole('heading', { name: 'Cake topper custom' }).count()) === 0, 'unpriced topper listed')
+    assert(!(await page.content()).includes('Ask for price'), '"Ask for price" shown')
   })
 
   await check(`${width}px a draft quick-added on the iPad is not listed`, async () => {
@@ -75,7 +75,7 @@ for (const width of [390, 1440]) {
     await dialog(page).waitFor()
     const sizes = await page.getByRole('radiogroup', { name: 'Size' }).getByRole('radio').allInnerTexts()
     assert(sizes.join('|') === '1 kg · RM 6.50|500 g pack · RM 3.50', `sizes: ${sizes}`)
-    await page.getByText('Bigger wholesale sizes are available').waitFor()
+    await page.getByText('Bigger wholesale sizes are sold in the shop').waitFor()
     assert((await page.getByTestId('stock-status').innerText()).toLowerCase() === 'in stock', 'status')
     await page.getByRole('radio', { name: /500 g pack/ }).click()
     await page.getByText('RM 3.50', { exact: true }).first().waitFor()
@@ -96,30 +96,24 @@ for (const width of [390, 1440]) {
   })
 
   if (width === 390) {
-    await check('390px cart and checkout: sizes shown; order saved with the size and "price to confirm" for the Ask-for-price item', async () => {
-      await page.goto(`${BASE_URL}/products`)
-      await card(page, 'Cake topper custom').click()
-      await page.getByRole('button', { name: 'Add to cart' }).click()
-      await sleep(300)
+    await check('390px cart and checkout: sizes shown; order saved with the size and its price', async () => {
       await page.goto(`${BASE_URL}/checkout`)
       await page.getByRole('heading', { name: 'Checkout' }).waitFor()
       const summaryText = await page.locator('main').innerText()
       assert(/Rice flour/.test(summaryText) && /500 g pack/.test(summaryText), `no size in checkout: ${summaryText.slice(0, 400)}`)
-      assert(/Ask for price/.test(summaryText), 'no Ask for price line')
       await page.screenshot({ path: `${SHOTS}/shop-checkout-390.png`, fullPage: true })
       await page.locator('#name').fill('Shop Test')
       await page.locator('#phone').fill('012-345 6789')
-      await page.locator('#collectDate').fill(new Date(Date.now() + 2 * 86400_000).toISOString().slice(0, 10))
-      await page.locator('#collectTime').fill('10:00')
-      await page.locator('form input[type=checkbox][required]').check()
+      await page.getByTestId('pickup-slot').first().click()
+      await page.getByTestId('consent').check()
       await sleep(3200) // the server refuses forms sent in under 3 s
-      await page.getByRole('button', { name: 'Send order on WhatsApp' }).click()
+      await page.getByTestId('place-order').click()
       await page.waitForURL(/\/order\/SBH-/, { timeout: 20000 })
-      const orderId = page.url().split('/order/')[1]
+      const orderId = new URL(page.url()).pathname.split('/order/')[1]
       const o = await waitForDoc('orders', orderId, () => true)
       const rice = o.items.find((i) => i.productId === 'shop-rice')
       assert(rice?.sellUnitId === 'g500' && rice.unitPriceSen === 350 && rice.baseQtyMilli === 500, JSON.stringify(rice))
-      assert(o.priceToConfirm === true && o.estimatedTotalSen === 350, `priceToConfirm ${o.priceToConfirm} total ${o.estimatedTotalSen}`)
+      assert(o.priceToConfirm === false && o.estimatedTotalSen === 350, `priceToConfirm ${o.priceToConfirm} total ${o.estimatedTotalSen}`)
     })
   }
   await page.context().close()

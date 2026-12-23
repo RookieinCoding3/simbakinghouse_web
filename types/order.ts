@@ -6,6 +6,14 @@ export type Fulfilment = 'pickup' | 'courier_pickup' | 'delivery'
 
 /** Stock held by the SBH Inventory iPad app for this order (it, not the
  *  web admin, moves such an order through its steps). */
+export interface PickupSlotRecord {
+  date: string
+  start: string
+  end: string
+  session: 'morning' | 'afternoon'
+  label: string
+}
+
 export interface InventoryHold {
   state: 'reserved' | 'collected' | 'released'
   locationId: string
@@ -45,9 +53,27 @@ export interface OrderPromo {
   discounts: { promoId: string; name: string; type: string; discountSen: number }[]
 }
 
+/** Payment, separate from the order's status (which the iPad also moves):
+ *  unpaid → receipt_uploaded (customer) → verified (Sim). Missing on orders
+ *  placed before in-site payment: read as unpaid. */
+export type PaymentStatus = 'unpaid' | 'receipt_uploaded' | 'verified'
+
 export interface Order {
+  /** Also the human-readable Order Code (SBH-0001…): one sequential counter,
+   *  so it is unique, and it is the Firestore document id. */
   orderId: string
   status: OrderStatus
+  paymentStatus?: PaymentStatus
+  /** Unguessable, in the customer's order links (?t=). Orders placed before
+   *  it existed are opened with the phone's last 4 digits instead. */
+  accessToken?: string
+  /** Private Storage path of the customer's payment receipt (never public;
+   *  shown through short-lived signed URLs). */
+  receiptPath?: string
+  receiptUploadedAt?: string
+  paymentVerifiedAt?: string
+  /** WhatsApp messages sent for this order (lib/server/orderNotifications). */
+  notifications?: { key: string; at: string; ok: boolean; mode: string; messageId?: string; error?: string }[]
   /** Sale-event discounts applied by the server (estimatedTotal is after them). */
   promo?: OrderPromo
   /** Firebase Auth uid, when the order was placed while signed in. Null for
@@ -60,7 +86,10 @@ export interface Order {
   /** Courier booking details, for 'courier_pickup'. */
   courierNote?: string
   collectDate: string | null // YYYY-MM-DD
-  collectTime: string | null // HH:MM
+  collectTime: string | null // HH:MM (the slot start, for orders with a pickupSlot)
+  /** The pickup slot chosen at checkout (lib/pickup.ts). Absent on orders
+   *  placed before slots existed: they only have collectDate/collectTime. */
+  pickupSlot?: PickupSlotRecord
   notes: string
   items: OrderItem[]
   // Display only — computed from items at write time. NEVER the authoritative
@@ -82,21 +111,30 @@ export interface Order {
   statusHistory: StatusHistoryEntry[]
 }
 
-/** What GET /api/orders/[orderId] returns to a verified customer — never the
- *  full phone number or anything beyond what the status page needs to show. */
+/** What GET /api/orders/[orderId] returns to the customer holding the
+ *  order link — never the full phone number or anything the order page
+ *  doesn't show. */
 export interface PublicOrderView {
   orderId: string
   status: OrderStatus
+  paymentStatus: PaymentStatus
   fulfilment: Fulfilment
-  collectDate: string | null
-  collectTime: string | null
+  courierNote?: string
+  /** Customer's name, for "Hi Mei Ling" (they typed it themselves). */
+  customerName: string
+  pickup: { date: string | null; start: string | null; end: string | null; label: string }
   items: OrderItem[]
-  estimatedTotal: number
-  priceToConfirm?: boolean
-  confirmedTotal: number | null
+  /** What to pay: the confirmed total if Sim set one, else the order total. */
+  total: number
+  discounts: { name: string; discountSen: number }[]
+  /** Older orders with "Ask for price" lines, waiting for Sim's total. */
+  awaitingTotal: boolean
+  /** Payment is still to be made (QR + receipt upload shown). */
+  paymentDue: boolean
+  /** A DuitNow QR is set up in Store Settings. */
+  qrAvailable: boolean
+  receiptUrl?: string
+  receiptUploadedAt?: string
   cancelReason?: string
   createdAt: string
-  /** Short-lived signed URL, only present for 'confirmed'/'ready' orders
-   *  when a QR has been uploaded. Never a public/permanent URL. */
-  duitNowQrUrl?: string
 }

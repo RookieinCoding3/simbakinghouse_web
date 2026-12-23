@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminDb } from '@/lib/firebase/admin'
+import { getAdminDb, getAdminStorage } from '@/lib/firebase/admin'
 
 // Implements the retention promise in /privacy: orders older than 12
 // months are deleted. TASK.md Phase 5.5 asks for "a scheduled Cloud
@@ -53,6 +53,14 @@ export async function GET(request: NextRequest) {
 
       if (snap.empty) break
 
+      // Payment receipts go with their order (Privacy Notice: 12 months).
+      const bucket = getAdminStorage().bucket()
+      await Promise.all(
+        snap.docs.map((doc) => {
+          const path = doc.get('receiptPath')
+          return typeof path === 'string' && path.startsWith('private/receipt_') ? bucket.file(path).delete().catch(() => {}) : null
+        })
+      )
       const batch = db.batch()
       snap.docs.forEach((doc) => batch.delete(doc.ref))
       await batch.commit()

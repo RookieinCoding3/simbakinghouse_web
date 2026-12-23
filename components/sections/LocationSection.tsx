@@ -1,4 +1,4 @@
-import { CONTACT_MAILTO_URL } from '@/lib/site'
+import { CONTACT_MAILTO_URL, SHOP_MAPS_URL } from '@/lib/site'
 import { fetchShopSettings } from '@/lib/firebase/settings'
 
 export default async function LocationSection() {
@@ -72,7 +72,7 @@ export default async function LocationSection() {
               ></iframe>
             </div>
             <a
-              href="https://www.google.com/maps/place/SIM+BAKING+HOUSE/@5.3236612,100.2703337,17z/data=!3m1!4b1!4m6!3m5!1s0x304ac1d3e299a5e3:0x858a5f78c301745b!8m2!3d5.3236612!4d100.2703337!16s%2Fg%2F11lm0kjz9b"
+              href={SHOP_MAPS_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="block w-full py-4 border border-clay text-clay text-center hover:bg-clay hover:text-paper transition-all duration-300 tracking-widest text-xs font-medium"
