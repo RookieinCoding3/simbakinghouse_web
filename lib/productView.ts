@@ -27,6 +27,15 @@ export function onlineUnits(p: Product): (PublicSellUnit & { priceSen: number })
   return units.filter((u): u is PublicSellUnit & { priceSen: number } => typeof u.priceSen === 'number' && u.priceSen > 0)
 }
 
+/** The pack size under a product's name: Sim's "Pack size", else the one
+ *  size sold online, else how many sizes there are. */
+export function packLabel(p: Product): string {
+  if (p.weight) return p.weight
+  const units = onlineUnits(p)
+  if (units.length === 1) return units[0].label
+  return units.length > 1 ? `${units.length} sizes` : ''
+}
+
 /** Lowest online price, and whether sizes differ in price ("from RM 3.50"). */
 export function priceFrom(p: Product): { priceSen: number; from: boolean } | null {
   const prices = onlineUnits(p).map((u) => u.priceSen)

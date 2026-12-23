@@ -1,52 +1,32 @@
-import HeroSection from '@/components/sections/HeroSection'
-import BestSellersSection from '@/components/sections/BestSellersSection'
-import HowToOrderSection from '@/components/sections/HowToOrderSection'
-import VisitSection from '@/components/sections/VisitSection'
-import { fetchProducts } from '@/lib/firebase/products'
+import Hero from '@/components/home/Hero'
+import SignaturePicks from '@/components/home/SignaturePicks'
+import PantryGrid from '@/components/home/PantryGrid'
+import BrandNote from '@/components/home/BrandNote'
+import JsonLd from '@/components/seo/JsonLd'
+import { getProducts } from '@/lib/server/catalog'
 import { fetchShopSettings } from '@/lib/firebase/settings'
 import { frequentlyBoughtIds } from '@/lib/server/frequentlyBought'
-import { isBestSeller, productAvailability } from '@/lib/productView'
-import { pageMetadata } from '@/lib/seo'
-import type { Product } from '@/types/product'
+import { populatedCategories } from '@/lib/storefront/categories'
+import { pickSignature, lean, forDisplay } from '@/lib/storefront/picks'
+import { pageMetadata, PAGE_SEO } from '@/lib/seo'
+import { graph, storeNode, websiteNode } from '@/lib/structuredData'
 
-export const metadata = pageMetadata({ path: '/' })
+export const metadata = pageMetadata({ path: '/', ...PAGE_SEO.home })
 
-// Same refresh as the shop page: price/stock edits show within 5 minutes.
+// Price and stock edits show within 5 minutes.
 export const revalidate = 300
 
-const BEST_SELLER_COUNT = 8
-
-const hasPhoto = (p: Product) => !!p.imageUrl && !p.imageUrl.includes('placeholder')
-
-/** Sim's flagged best sellers first (in her order), then the most-ordered
- *  products of the last 90 days, in stock only, up to 8. While there is
- *  little order history yet, it is topped up with in-stock products that
- *  have a photo, and titled "Popular picks" instead of "Best sellers". */
-function pickBestSellers(products: Product[], frequent: string[]): { products: Product[]; title: string } {
-  const sellable = products.filter((p) => productAvailability(p).sellable)
-  const picked = sellable.filter(isBestSeller)
-  const byId = new Map(sellable.map((p) => [p.id, p]))
-  for (const id of frequent) {
-    if (picked.length >= BEST_SELLER_COUNT) break
-    const p = byId.get(id)
-    if (p && !picked.includes(p)) picked.push(p)
-  }
-  if (picked.length >= 4) return { products: picked.slice(0, BEST_SELLER_COUNT), title: 'Best sellers' }
-  for (const p of sellable.filter(hasPhoto)) {
-    if (picked.length >= BEST_SELLER_COUNT) break
-    if (!picked.includes(p)) picked.push(p)
-  }
-  return { products: picked, title: 'Popular picks' }
-}
-
 export default async function Home() {
-  const [products, settings, frequent] = await Promise.all([fetchProducts().catch(() => []), fetchShopSettings(), frequentlyBoughtIds()])
+  const [products, settings, frequent] = await Promise.all([getProducts().catch(() => []), fetchShopSettings(), frequentlyBoughtIds()])
+  const picks = pickSignature(products, frequent)
+  const pickIds = new Set(picks.map((p) => p.id))
   return (
     <main>
-      <HeroSection opensAt={settings.shopOpensAt} closesAt={settings.shopClosesAt} />
-      <BestSellersSection {...pickBestSellers(products, frequent)} />
-      <HowToOrderSection />
-      <VisitSection openingHours={settings.openingHours} whatsappNumber={settings.whatsappNumber} />
+      <JsonLd data={graph(storeNode({ opensAt: settings.shopOpensAt, closesAt: settings.shopClosesAt, whatsappNumber: settings.whatsappNumber }), websiteNode())} />
+      <Hero />
+      <SignaturePicks products={picks} />
+      <PantryGrid products={forDisplay(products.filter((p) => !pickIds.has(p.id))).map(lean)} categories={populatedCategories(products)} />
+      <BrandNote opensAt={settings.shopOpensAt} closesAt={settings.shopClosesAt} whatsappNumber={settings.whatsappNumber} />
     </main>
   )
 }

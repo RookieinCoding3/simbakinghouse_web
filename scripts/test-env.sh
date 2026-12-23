@@ -100,6 +100,9 @@ else
     # next build adds "<distDir>/types/**" to tsconfig.json; don't let a test
     # build leave that edit behind in the working tree.
     cp tsconfig.json /tmp/sbh-tsconfig.backup.json
+    # Each suite seeds its own data: drop cached data (unstable_cache, e.g.
+    # the shared catalogue) left by the previous suite's build.
+    rm -rf "$NEXT_DIST_DIR/cache/fetch-cache"
     npx next build > /tmp/sbh-test-build.log 2>&1 || { cp /tmp/sbh-tsconfig.backup.json tsconfig.json; tail -40 /tmp/sbh-test-build.log; exit 1; }
     cp /tmp/sbh-tsconfig.backup.json tsconfig.json
   fi

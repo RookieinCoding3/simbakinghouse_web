@@ -5,7 +5,7 @@ import LegalPage, { type LegalDoc } from '@/components/legal/LegalPage'
 export const metadata: Metadata = pageMetadata({
   path: '/privacy',
   title: 'Privacy Notice | Sim Baking House',
-  description: 'What Sim Baking House collects, why, and your rights over your data.',
+  description: 'What Sim Baking House collects when you order online, why we keep it and for how long, who helps us fulfil your order, and your rights over your data.',
 })
 
 const LAST_UPDATED = '22 December 2026'

@@ -17,10 +17,10 @@ export default function AccountButton() {
     return (
       <Link
         href="/account"
-        className="w-11 h-11 flex items-center justify-center text-ink hover:text-clay transition-colors"
+        className="w-11 h-11 flex items-center justify-center text-espresso hover:text-caramel transition-colors"
         aria-label="Your account"
       >
-        <svg className="w-5 h-5" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" stroke="currentColor">
+        <svg className="w-[19px] h-[19px]" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
           <path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c0-3.5 3.5-6 8-6s8 2.5 8 6" />
         </svg>
       </Link>
@@ -31,10 +31,10 @@ export default function AccountButton() {
     <>
       <button
         onClick={() => setModalOpen(true)}
-        className="w-11 h-11 flex items-center justify-center text-ink hover:text-clay transition-colors"
+        className="w-11 h-11 flex items-center justify-center text-espresso hover:text-caramel transition-colors"
         aria-label="Sign in"
       >
-        <svg className="w-5 h-5" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" stroke="currentColor">
+        <svg className="w-[19px] h-[19px]" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
           <path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c0-3.5 3.5-6 8-6s8 2.5 8 6" />
         </svg>
       </button>

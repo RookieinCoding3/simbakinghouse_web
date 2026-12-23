@@ -2,82 +2,78 @@
 
 import { memo } from 'react'
 import Image from 'next/image'
+import Link from 'next/link'
 import type { Product } from '@/types/product'
 import { cn } from '@/lib/utils/cn'
-import { productAvailability, onlineUnits, priceFrom, isBestSeller } from '@/lib/productView'
+import { productAvailability, onlineUnits, priceFrom, packLabel } from '@/lib/productView'
 import { formatSen } from '@/lib/money'
+import { productPath } from '@/lib/storefront/paths'
 import { PromoBadge, useProductPromo } from '@/components/storefront/Promotions'
 import AddToCart from './AddToCart'
 
-interface ProductCardProps {
-  product: Product
-  /** Opens the product drawer (details, sizes). */
-  onOpen: () => void
-  /** Above-the-fold cards load their photo eagerly. */
-  priority?: boolean
-}
-
-/** Photo, name, size, price, stock, and an add / − + control. */
-function ProductCard({ product, onOpen, priority = false }: ProductCardProps) {
+/** Photo on a studio surface, name, pack size, price; a round + in the
+ *  photo's corner. The card links to the product's own page. */
+function ProductCard({ product, priority = false }: { product: Product; priority?: boolean }) {
   const { sellable, status } = productAvailability(product)
   const units = onlineUnits(product)
   const price = priceFrom(product)
   const { salePriceSen } = useProductPromo(product.id, units.length === 1 ? units[0].priceSen : null)
-  const sizeLabel = units.length === 1 ? units[0].label : `${units.length} sizes`
+  const href = productPath(product)
+  const pack = packLabel(product)
   return (
-    <div className="group flex flex-col h-full" data-testid="product-card" data-product-id={product.id}>
-      <button type="button" onClick={onOpen} className="text-left flex-1 flex flex-col" aria-label={`${product.name}, details`}>
-        <div className="relative aspect-square overflow-hidden bg-white border border-line">
+    <article className="group relative flex flex-col" data-testid="product-card" data-product-id={product.id}>
+      <div className="relative">
+        <Link href={href} prefetch={false} className="block relative aspect-[4/5] overflow-hidden rounded-2xl bg-studio" tabIndex={-1} aria-hidden="true">
           <Image
             src={product.imageUrl || '/images/placeholder-product.jpg'}
             alt=""
             fill
             priority={priority}
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            className={cn('object-cover transition-transform duration-500 group-hover:scale-105', !sellable && 'grayscale opacity-40')}
+            sizes="(max-width: 640px) 46vw, (max-width: 1024px) 30vw, 270px"
+            className={cn('object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]', !sellable && 'opacity-45 grayscale')}
           />
-          {isBestSeller(product) && (
-            <span className="absolute top-2 left-2 bg-clay text-paper text-[10px] font-semibold uppercase px-2 py-1 tracking-widest" data-testid="bestseller">
-              Best seller
-            </span>
-          )}
-          <PromoBadge productId={product.id} className="absolute top-2 right-2" />
+        </Link>
+        <div className="absolute bottom-2 right-2">
+          <AddToCart product={product} />
         </div>
-        <div className="pt-2.5 pb-2 space-y-0.5 flex-1">
-          <h3 className="text-sm leading-snug text-ink line-clamp-2 group-hover:text-clay min-h-[2.5em]">{product.name}</h3>
-          {sizeLabel && <p className="text-xs text-muted">{sizeLabel}</p>}
-          <div className="flex items-baseline justify-between gap-2 pt-0.5">
-            {price &&
-              (salePriceSen !== null ? (
-                <p className="text-base font-semibold whitespace-nowrap" data-testid="sale-price">
-                  <span className="text-[#B42318]">{formatSen(salePriceSen)}</span>{' '}
-                  <span className="text-xs text-ink/40 line-through font-normal">{formatSen(price.priceSen)}</span>
-                </p>
-              ) : (
-                <p className="text-base font-semibold text-ink whitespace-nowrap" data-testid="card-price">
-                  {price.from && <span className="text-xs font-normal text-muted">from </span>}
-                  {formatSen(price.priceSen)}
-                </p>
-              ))}
-            <StockBadge status={sellable ? status : 'out'} />
-          </div>
-          {product.chilled && (
-            <p className="text-[10px] uppercase tracking-wider font-semibold text-[#1F4A63]" data-testid="chilled-tag">
-              ❄ Chilled
-            </p>
-          )}
-        </div>
-      </button>
-      <AddToCart product={product} onChooseSize={onOpen} />
-    </div>
+      </div>
+      <div className="pt-3 space-y-1">
+        <PromoBadge productId={product.id} className="inline-block rounded-full !shadow-none" />
+        <h3 className="text-[15px] leading-snug text-espresso line-clamp-2">
+          <Link href={href} prefetch={false} className="focus-visible:underline outline-none">
+            {product.name}
+          </Link>
+        </h3>
+        {pack && <p className="text-[13px] text-stone">{pack}</p>}
+        {price && (
+          <p className="text-[15px] text-espresso tabular-nums">
+            {salePriceSen !== null ? (
+              <span data-testid="sale-price">
+                <span className="text-caramel font-medium">{formatSen(salePriceSen)}</span>{' '}
+                <span className="text-stone/70 line-through text-[13px]">{formatSen(price.priceSen)}</span>
+              </span>
+            ) : (
+              <span data-testid="card-price">
+                {price.from && <span className="text-stone text-[13px]">From </span>}
+                {formatSen(price.priceSen)}
+              </span>
+            )}
+          </p>
+        )}
+        <StockLine status={sellable ? status : 'out'} chilled={product.chilled === true} />
+      </div>
+    </article>
   )
 }
 
-function StockBadge({ status }: { status: ReturnType<typeof productAvailability>['status'] }) {
-  if (status === 'out') return <span className="text-[10px] uppercase tracking-wider font-semibold text-[#B42318]">Out</span>
-  if (status === 'low') return <span className="text-[10px] uppercase tracking-wider font-semibold text-clay">Low stock</span>
-  if (status === 'in_stock') return <span className="text-[10px] uppercase tracking-wider text-[#1F7A4D]">In stock</span>
-  return null
+/** Quiet text, never a sticker: only what changes a decision. */
+function StockLine({ status, chilled }: { status: ReturnType<typeof productAvailability>['status']; chilled: boolean }) {
+  const parts: React.ReactNode[] = []
+  if (status === 'out') parts.push(<span key="o">Out of stock</span>)
+  else if (status === 'low') parts.push(<span key="l">A few left</span>)
+  if (chilled) parts.push(<span key="c" data-testid="chilled-tag">Kept chilled</span>)
+  if (parts.length === 0) return null
+  return <p className="text-[12px] text-stone flex gap-2">{parts}</p>
 }
 
 export default memo(ProductCard)

@@ -1,32 +1,30 @@
-import { fetchProducts } from '@/lib/firebase/products'
 import ProductsPageClient from '@/components/products/ProductsPageClient'
-import { pageMetadata } from '@/lib/seo'
-import { productListJsonLd } from '@/lib/structuredData'
+import JsonLd from '@/components/seo/JsonLd'
+import { getProducts } from '@/lib/server/catalog'
+import { pageMetadata, PAGE_SEO } from '@/lib/seo'
+import { productPath } from '@/lib/storefront/paths'
+import { graph, breadcrumbNode, itemListNode } from '@/lib/structuredData'
 
-export const metadata = pageMetadata({
-  path: '/products',
-  title: 'Products | Sim Baking House Penang',
-  description:
-    'Baking ingredients, premixes, tools and decorations from Sim Baking House in Bayan Lepas, Penang.',
-})
+export const metadata = pageMetadata({ path: '/products', ...PAGE_SEO.products })
 
-// Regenerate at most every 5 minutes so stock/price edits show up quickly
-// without every visitor hitting Firestore directly.
+// Stock and price edits show within 5 minutes.
 export const revalidate = 300
 
 export default async function ProductsPage() {
-  // Intentionally not caught here: a thrown error propagates to error.tsx
-  // for a first-time/no-cache request, while a background ISR revalidation
-  // that throws leaves the last successfully generated page in place. Either
-  // way a genuinely empty (but successful) fetch must NOT be conflated with
-  // a failure, or a real "no products" state would look like a fetch error.
-  const products = await fetchProducts()
-
+  // Not caught: a failed first read shows error.tsx, while a failed
+  // background refresh keeps the last good page. An empty shop is not an
+  // error and must not look like one.
+  const products = await getProducts()
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productListJsonLd(products)) }}
+      <JsonLd
+        data={graph(
+          breadcrumbNode([
+            { name: 'Home', path: '/' },
+            { name: 'All products', path: '/products' },
+          ]),
+          itemListNode('Baking supplies', products.map((p) => ({ name: p.name, path: productPath(p) }))),
+        )}
       />
       <ProductsPageClient initialProducts={products} />
     </>

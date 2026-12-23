@@ -3,6 +3,7 @@ import { BASE_UNITS } from '@/lib/inventory/units'
 import type { SellUnit, Channel } from '@/lib/inventory/catalog'
 import { Refused } from './http'
 import { readCollections } from '@/lib/storefront/collections'
+import { slugify, isValidSlug } from '@/lib/storefront/slug'
 
 export interface ProductInput {
   name: string
@@ -24,6 +25,11 @@ export interface ProductInput {
   chilled: boolean
   alsoNeed: string
   alsoNeedZh: string
+  /** '' = keep the saved web address (or make one from the name). */
+  slug: string
+  tagline: string
+  isSpotlight: boolean
+  weight: string
 }
 
 function str(v: unknown, max: number): string {
@@ -91,7 +97,19 @@ export function parseProductInput(b: Record<string, unknown>): ProductInput {
     chilled: b.chilled === true,
     alsoNeed: str(b.alsoNeed, 300),
     alsoNeedZh: str(b.alsoNeedZh, 300),
+    slug: readSlugInput(b.slug),
+    tagline: str(b.tagline, 140),
+    isSpotlight: b.isSpotlight === true,
+    weight: str(b.weight, 30),
   }
+}
+
+function readSlugInput(v: unknown): string {
+  const raw = str(v, 120)
+  if (!raw) return ''
+  const slug = slugify(raw)
+  if (!isValidSlug(slug)) throw new Refused('Web address: use letters, numbers and dashes, like "bread-flour".', 400)
+  return slug
 }
 
 /** What goes on the public product doc vs the admin-only private doc. */

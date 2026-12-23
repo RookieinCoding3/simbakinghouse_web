@@ -7,6 +7,7 @@ import { Refused } from './http'
 import { writeAudit } from './audit'
 import type { AdminCaller } from './adminAuth'
 import { SHOP_ID } from './stock'
+import { slugify, isValidSlug, withIdSuffix } from '@/lib/storefront/slug'
 
 /**
  * Creates or updates a product from the editor, in one transaction. Never
@@ -46,6 +47,22 @@ export async function saveProduct(tx: Transaction, caller: AdminCaller, id: stri
     batchSum = bs.docs.reduce((n, d) => n + (Number(d.data().qtyMilli) || 0), 0)
   }
 
+  // Web address: kept once saved, so renaming never breaks a link. A
+  // hand-edited address moves the old one to previousSlugs (it redirects).
+  const savedSlug = isValidSlug(before.slug) ? before.slug : null
+  let slug = input.slug || savedSlug || slugify(input.name) || withIdSuffix('product', id)
+  if (slug !== savedSlug) {
+    const [same, previous] = await Promise.all([
+      tx.get(db.collection('products').where('slug', '==', slug).limit(2)),
+      tx.get(db.collection('products').where('previousSlugs', 'array-contains', slug).limit(2)),
+    ])
+    const clash = [...same.docs, ...previous.docs].find((d) => d.id !== id)
+    if (clash) {
+      if (input.slug) throw new Refused(`The web address "${slug}" is already used by "${clash.data().name ?? clash.id}".`)
+      slug = withIdSuffix(slug, id)
+    }
+  }
+
   // --- writes ---
   const { publicUnits, wholesaleUnits, legacyPriceSen } = splitUnits(input.units)
   const update: Record<string, unknown> = {
@@ -66,6 +83,11 @@ export async function saveProduct(tx: Transaction, caller: AdminCaller, id: stri
     chilled: input.chilled,
     alsoNeed: input.alsoNeed,
     alsoNeedZh: input.alsoNeedZh,
+    slug,
+    ...(savedSlug && slug !== savedSlug && { previousSlugs: FieldValue.arrayUnion(savedSlug) }),
+    tagline: input.tagline || FieldValue.delete(),
+    isSpotlight: input.isSpotlight,
+    weight: input.weight || FieldValue.delete(),
     sellUnits: publicUnits,
     hasWholesale: wholesaleUnits.length > 0,
     // Older readers (and anything not yet on sell units) read `price`.

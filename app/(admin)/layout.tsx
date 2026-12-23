@@ -31,7 +31,7 @@ export const viewport: Viewport = {
 
 export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={sans.variable} style={testModeStyle()}>
+    <html lang="en" className={`${sans.variable} theme-admin`} style={testModeStyle()}>
       {/* Headings use the same sans as body text in admin — one font file, app-like. */}
       <body className="antialiased bg-paper text-ink" style={{ ['--font-heading' as string]: 'var(--font-body)' }}>
         <TestModeBanner />

@@ -6,7 +6,7 @@ import { pageMetadata } from '@/lib/seo'
 export const metadata: Metadata = pageMetadata({
   path: '/about',
   title: 'Our Journey | Sim Baking House, Penang',
-  description: "From a lover of baking to a community mentor. Discover Sim's story.",
+  description: 'The story of Sim Baking House, a baking supplies shop in Sungai Ara, Bayan Lepas since 2017: how it started and what we stock for home bakers in Penang.',
 })
 
 const LABEL = 'text-xs uppercase tracking-[0.25em] font-semibold text-ink'
@@ -124,7 +124,7 @@ export default function AboutPage() {
           <Link href="/products" className={LINK}>
             Start baking today &rarr;
           </Link>
-          <Link href="/location" className={LINK}>
+          <Link href="/visit" className={LINK}>
             Find us in Penang &rarr;
           </Link>
         </div>

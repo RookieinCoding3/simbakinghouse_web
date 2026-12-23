@@ -5,7 +5,7 @@ import LegalPage, { type LegalDoc } from '@/components/legal/LegalPage'
 export const metadata: Metadata = pageMetadata({
   path: '/terms',
   title: 'Terms of Sale | Sim Baking House',
-  description: 'Ordering, payment, collection, and returns at Sim Baking House.',
+  description: 'How ordering works at Sim Baking House: prices, DuitNow QR payment, collecting from our shop in Sungai Ara, and our no returns or refunds policy.',
 })
 
 const LAST_UPDATED = '22 December 2026'

@@ -1,53 +1,47 @@
 'use client'
 
+import Link from 'next/link'
 import type { Product } from '@/types/product'
 import { cartLineKey } from '@/types/cart'
 import { cn } from '@/lib/utils/cn'
 import { useCart } from '@/lib/cart/CartContext'
 import { onlineUnits, productAvailability } from '@/lib/productView'
+import { productPath } from '@/lib/storefront/paths'
 
 /**
- * One-tap add, then a − qty + stepper, right on a product card. Adding here
- * does not open the cart drawer: the header badge and the sticky cart bar
- * show the change, so a customer can keep tapping down the list. Products
- * sold in several sizes open the product drawer to pick one.
+ * One tap adds, then the same spot becomes a − qty + stepper. Adding here
+ * does not open the bag: the header dot and the floating bag bar show the
+ * change, so a customer can keep browsing. Products sold in several sizes
+ * go to their page to pick one.
+ *
+ *   circle  44px round button in a grid card's corner
+ *   pill    "+ Add" pill (Signature Picks, related products)
  */
-export default function AddToCart({
-  product,
-  onChooseSize,
-  className,
-}: {
-  product: Product
-  onChooseSize?: () => void
-  className?: string
-}) {
+export default function AddToCart({ product, variant = 'circle', className }: { product: Product; variant?: 'circle' | 'pill'; className?: string }) {
   const { addItem, setQty, qtyOf } = useCart()
   const { sellable } = productAvailability(product)
   const units = onlineUnits(product)
-  const stop = (e: React.MouseEvent) => e.stopPropagation()
+  const round = variant === 'circle'
 
   if (!sellable || units.length === 0) {
-    return (
-      <span className={cn('flex items-center justify-center h-10 text-[11px] uppercase tracking-widest text-ink/50 border border-line bg-paper', className)}>
-        Out of stock
-      </span>
-    )
+    return round ? null : <span className={cn('inline-flex h-11 items-center text-sm text-stone', className)}>Out of stock</span>
   }
 
   if (units.length > 1) {
-    const inCart = qtyOf(product.id)
     return (
-      <button
-        type="button"
-        onClick={(e) => {
-          stop(e)
-          onChooseSize?.()
-        }}
-        className={cn('w-full h-10 border border-ink text-ink text-xs font-semibold uppercase tracking-[0.14em] hover:bg-sand', className)}
+      <Link
+        href={productPath(product)}
+        prefetch={false}
+        className={cn(
+          'inline-flex items-center justify-center bg-espresso text-canvas hover:bg-caramel transition-colors',
+          round ? 'h-11 rounded-full px-4 text-[13px] font-medium' : 'h-11 rounded-full px-5 text-sm font-medium',
+          className,
+        )}
+        aria-label={`Choose a size of ${product.name}`}
         data-testid="choose-size"
       >
-        {inCart > 0 ? `${inCart} in cart · Sizes` : 'Choose size'}
-      </button>
+        Sizes
+      </Link>
     )
   }
 
@@ -57,39 +51,50 @@ export default function AddToCart({
     return (
       <button
         type="button"
-        onClick={(e) => {
-          stop(e)
-          addItem(product, 1, undefined, { openDrawer: false })
-        }}
-        className={cn('w-full h-10 bg-ink hover:bg-clay text-paper text-xs font-semibold uppercase tracking-[0.14em] transition-colors', className)}
-        aria-label={`Add ${product.name} to cart`}
+        onClick={() => addItem(product, 1, undefined, { openDrawer: false })}
+        className={cn(
+          'inline-flex items-center justify-center bg-espresso text-canvas hover:bg-caramel active:scale-95 transition',
+          round ? 'h-11 w-11 rounded-full' : 'h-11 rounded-full px-5 gap-1.5 text-sm font-medium',
+          className,
+        )}
+        aria-label={`Add ${product.name} to bag`}
         data-testid="quick-add"
       >
-        + Add
+        <PlusIcon />
+        {!round && <span>Add</span>}
       </button>
     )
   }
   return (
-    <div className={cn('flex items-center h-10 border border-ink bg-paper', className)} onClick={stop} data-testid="qty-stepper">
-      <button
-        type="button"
-        onClick={() => setQty(key, qty - 1)}
-        className="w-10 h-full flex items-center justify-center text-lg text-ink hover:bg-sand"
-        aria-label={`Remove one ${product.name}`}
-      >
-        −
+    <div
+      className={cn('inline-flex items-center h-11 rounded-full bg-espresso text-canvas animate-stepper-in', className)}
+      data-testid="qty-stepper"
+    >
+      <button type="button" onClick={() => setQty(key, qty - 1)} className="h-11 w-10 flex items-center justify-center rounded-l-full hover:bg-caramel transition-colors" aria-label={`Remove one ${product.name}`}>
+        <MinusIcon />
       </button>
-      <span className="flex-1 text-center text-sm font-semibold tabular-nums" aria-live="polite" data-testid="qty-value">
+      <span className="min-w-[1.5rem] text-center text-sm font-medium tabular-nums" aria-live="polite" data-testid="qty-value">
         {qty}
       </span>
-      <button
-        type="button"
-        onClick={() => setQty(key, qty + 1)}
-        className="w-10 h-full flex items-center justify-center text-lg text-ink hover:bg-sand"
-        aria-label={`Add one more ${product.name}`}
-      >
-        +
+      <button type="button" onClick={() => setQty(key, qty + 1)} className="h-11 w-10 flex items-center justify-center rounded-r-full hover:bg-caramel transition-colors" aria-label={`Add one more ${product.name}`}>
+        <PlusIcon />
       </button>
     </div>
+  )
+}
+
+function PlusIcon() {
+  return (
+    <svg className="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+      <path d="M8 3v10M3 8h10" />
+    </svg>
+  )
+}
+
+function MinusIcon() {
+  return (
+    <svg className="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+      <path d="M3 8h10" />
+    </svg>
   )
 }

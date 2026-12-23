@@ -2,30 +2,30 @@
 
 import { useCart } from '@/lib/cart/CartContext'
 
+/** The bag. A quiet count dot appears only once something is in it. */
 export default function CartButton() {
   const { itemCount, openDrawer } = useCart()
 
   return (
     <button
+      type="button"
       onClick={openDrawer}
-      // py-3 + pr-6 grow the real clickable box to 44x44 using space that
-      // was already blank (the nav's own right-edge padding, the header's
-      // vertical whitespace) — the icon's own position doesn't move, so
-      // this doesn't change how the header looks at any breakpoint.
-      className="relative text-[11px] sm:text-xs uppercase tracking-widest text-ink hover:text-clay inline-flex items-center gap-1.5 font-medium transition-colors py-3 pr-6 -my-3 -mr-6"
-      aria-label={`Cart, ${itemCount} item${itemCount === 1 ? '' : 's'}`}
+      className="relative w-11 h-11 flex items-center justify-center text-espresso hover:text-caramel transition-colors"
+      aria-label={itemCount > 0 ? `Bag, ${itemCount} item${itemCount === 1 ? '' : 's'}` : 'Bag, empty'}
+      data-testid="header-bag"
     >
-      <span className="relative">
-        <svg className="w-5 h-5" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" stroke="currentColor">
-          <path d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-        </svg>
-        {itemCount > 0 && (
-          <span className="absolute -top-2 -right-2 bg-clay text-paper rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center text-[9px] font-semibold leading-none">
-            {itemCount}
-          </span>
-        )}
-      </span>
-      <span className="hidden sm:inline">Cart</span>
+      <svg className="w-5 h-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
+        <path d="M4 6.5h12l-.9 10.2a1 1 0 0 1-1 .9H5.9a1 1 0 0 1-1-.9L4 6.5z" />
+        <path d="M7.25 8.5V5.75a2.75 2.75 0 0 1 5.5 0V8.5" strokeLinecap="round" />
+      </svg>
+      {itemCount > 0 && (
+        <span
+          className="absolute top-[7px] right-[5px] min-w-[16px] h-4 px-1 rounded-full bg-caramel text-canvas text-[10px] font-medium leading-4 text-center tabular-nums"
+          aria-hidden="true"
+        >
+          {itemCount}
+        </span>
+      )}
     </button>
   )
 }

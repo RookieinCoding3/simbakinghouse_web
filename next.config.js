@@ -129,6 +129,8 @@ const nextConfig = {
         destination: 'https://www.simbakinghouse.com.my/:path*',
         permanent: true,
       },
+      // The shop info page moved; keep old links and rankings (308).
+      { source: '/location', destination: '/visit', permanent: true },
     ]
   },
 }

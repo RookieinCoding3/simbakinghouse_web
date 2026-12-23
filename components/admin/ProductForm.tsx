@@ -95,6 +95,10 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
   const [alsoNeed, setAlsoNeed] = useState(str(initial?.alsoNeed))
   const [isBestSeller, setIsBestSeller] = useState(typeof initial?.isBestSeller === 'boolean' ? initial.isBestSeller : initial?.featured === true)
   const [sortOrder, setSortOrder] = useState(typeof initial?.sortOrder === 'number' ? String(initial.sortOrder) : '')
+  const [tagline, setTagline] = useState(str(initial?.tagline))
+  const [weight, setWeight] = useState(str(initial?.weight))
+  const [isSpotlight, setIsSpotlight] = useState(initial?.isSpotlight === true)
+  const [slug, setSlug] = useState(str(initial?.slug))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -204,6 +208,10 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
         chilled,
         alsoNeed,
         alsoNeedZh: str(initial?.alsoNeedZh),
+        tagline,
+        weight,
+        isSpotlight,
+        slug,
       }
       await adminFetch(productId ? `/api/admin/products/${encodeURIComponent(productId)}` : '/api/admin/products', {
         method: productId ? 'PUT' : 'POST',
@@ -406,6 +414,28 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
           <label htmlFor="sort-order" className={labelCls}>Display order (optional)</label>
           <input id="sort-order" type="text" inputMode="numeric" value={sortOrder} onChange={(e) => setSortOrder(e.target.value.replace(/\D/g, ''))} placeholder="e.g. 1 = first" className={inputCls} />
           <p className="text-xs text-muted mt-1">Lower numbers come first. Empty = after numbered products, A to Z.</p>
+        </div>
+      </section>
+
+      <section className="space-y-4" aria-labelledby="web-title">
+        <h2 id="web-title" className="text-sm font-semibold text-ink">On the website (all optional)</h2>
+        <label className="flex items-center gap-3 text-sm">
+          <input type="checkbox" checked={isSpotlight} onChange={(e) => setIsSpotlight(e.target.checked)} data-testid="spotlight" />
+          Signature Pick (large card near the top of the home page; 2–3 products at most)
+        </label>
+        <div>
+          <label htmlFor="tagline" className={labelCls}>One-line description</label>
+          <input id="tagline" type="text" maxLength={140} value={tagline} onChange={(e) => setTagline(e.target.value)} placeholder="e.g. Mix, add eggs and butter, bake. A soft, golden butter cake." className={inputCls} />
+          <p className="text-xs text-muted mt-1">Shown on Signature Picks and the product page. Keep it true to the product.</p>
+        </div>
+        <div>
+          <label htmlFor="weight" className={labelCls}>Pack size</label>
+          <input id="weight" type="text" maxLength={30} value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="e.g. 1 kg" className={inputCls} />
+        </div>
+        <div>
+          <label htmlFor="slug" className={labelCls}>Web address</label>
+          <input id="slug" type="text" maxLength={80} value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))} placeholder="made from the name when empty" className={inputCls} />
+          <p className="text-xs text-muted mt-1">simbakinghouse.com.my/products/{slug || '…'}. Renaming the product keeps this address. If you change it, the old address still works.</p>
         </div>
       </section>
 

@@ -27,16 +27,20 @@ async function openShop(width) {
   await page.getByRole('heading', { name: 'Rice flour' }).first().waitFor({ timeout: 20000 })
   return page
 }
-const card = (page, name) => page.locator('div.group', { has: page.getByRole('heading', { name, exact: true }) }).first()
-const dialog = (page) => page.locator('[role=radiogroup][aria-label=Size], button:has-text("Add to cart"), button:has-text("Out of stock")').first()
+const card = (page, name) => page.locator('[data-testid=product-card]', { has: page.getByRole('heading', { name, exact: true }) }).first()
+/** A card's name opens the product's own page. */
+async function openProduct(page, name) {
+  await card(page, name).getByRole('link', { name, exact: true }).click()
+  await page.waitForURL(/\/products\/[a-z0-9-]+$/)
+  await page.getByTestId('product-purchase').waitFor()
+}
 
 for (const width of [390, 1440]) {
   const page = await openShop(width)
 
-  await check(`${width}px cards: In stock / Low stock labels on managed products; no label on old products`, async () => {
-    // innerText follows CSS text-transform (uppercase labels), so match case-insensitively.
-    assert(/in stock/i.test(await card(page, 'Rice flour').innerText()), await card(page, 'Rice flour').innerText())
-    assert(/low stock/i.test(await card(page, 'Butter 250g').innerText()), 'butter not low')
+  await check(`${width}px cards: quiet "A few left" on low managed stock only; no label when in stock or on old products`, async () => {
+    assert(!/in stock|a few left/i.test(await card(page, 'Rice flour').innerText()), await card(page, 'Rice flour').innerText())
+    assert(/a few left/i.test(await card(page, 'Butter 250g').innerText()), 'butter not low')
     for (const old of ['Cocoa powder']) {
       const t = await card(page, old).innerText()
       assert(!/in stock|low stock|out of stock/i.test(t), `${old} shows a status: ${t}`)
@@ -49,7 +53,7 @@ for (const width of [390, 1440]) {
   })
 
   await check(`${width}px cards: prices — "from RM 3.50" for sizes, legacy price unchanged; products without a price are not listed`, async () => {
-    assert((await card(page, 'Rice flour').innerText()).replace(/\s+/g, ' ').includes('from RM 3.50'), await card(page, 'Rice flour').innerText())
+    assert((await card(page, 'Rice flour').innerText()).replace(/\s+/g, ' ').toLowerCase().includes('from rm 3.50'), await card(page, 'Rice flour').innerText())
     assert((await card(page, 'Cocoa powder').innerText()).includes('RM 9.90'), 'cocoa')
     assert((await page.getByRole('heading', { name: 'Cake topper custom' }).count()) === 0, 'unpriced topper listed')
     assert(!(await page.content()).includes('Ask for price'), '"Ask for price" shown')
@@ -70,9 +74,8 @@ for (const width of [390, 1440]) {
     await page.screenshot({ path: `${SHOTS}/shop-products-${width}.png`, fullPage: false })
   })
 
-  await check(`${width}px modal (managed, sizes): online sizes only, wholesale note, status, price follows the size`, async () => {
-    await card(page, 'Rice flour').click()
-    await dialog(page).waitFor()
+  await check(`${width}px product page (managed, sizes): online sizes only, wholesale note, status, price follows the size`, async () => {
+    await openProduct(page, 'Rice flour')
     const sizes = await page.getByRole('radiogroup', { name: 'Size' }).getByRole('radio').allInnerTexts()
     assert(sizes.join('|') === '1 kg · RM 6.50|500 g pack · RM 3.50', `sizes: ${sizes}`)
     await page.getByText('Bigger wholesale sizes are sold in the shop').waitFor()
@@ -81,18 +84,16 @@ for (const width of [390, 1440]) {
     await page.getByText('RM 3.50', { exact: true }).first().waitFor()
     assert((await page.getByRole('radio', { name: /500 g pack/ }).getAttribute('aria-checked')) === 'true', 'tapped size not selected')
     await sleep(400) // let the colour transition finish before the screenshot
-    await page.screenshot({ path: `${SHOTS}/shop-modal-${width}.png` })
-    await page.getByRole('button', { name: 'Add to cart' }).click()
-    await sleep(300)
-    await page.keyboard.press('Escape')
+    await page.screenshot({ path: `${SHOTS}/shop-product-${width}.png` })
+    await page.getByTestId('modal-add').click()
+    await page.getByRole('status').filter({ hasText: 'Added' }).waitFor()
   })
 
-  await check(`${width}px modal (managed, out): Add is disabled and says Out of stock`, async () => {
+  await check(`${width}px product page (managed, out): no Add, says Out of stock`, async () => {
     await page.goto(`${BASE_URL}/products`)
-    await card(page, 'Fondant custom colour').click()
-    const b = page.getByRole('button', { name: 'Out of stock' })
-    await b.waitFor()
-    assert(await b.isDisabled(), 'out-of-stock add enabled')
+    await openProduct(page, 'Fondant custom colour')
+    assert((await page.getByTestId('stock-status').innerText()).trim() === 'Out of stock', 'status')
+    assert((await page.getByTestId('modal-add').count()) === 0, 'out-of-stock add shown')
   })
 
   if (width === 390) {

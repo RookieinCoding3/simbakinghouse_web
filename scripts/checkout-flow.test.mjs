@@ -35,14 +35,15 @@ const transition = (orderId, to, extra = {}) =>
 let orderId = null
 let token = null
 
-await check('home: hero, Order now, best sellers with + Add; no placeholders or Chinese toggle', async () => {
+await check('home: hero, Explore essentials, best seller listed with + Add; no placeholders or Chinese toggle', async () => {
   await page.goto(`${BASE_URL}/`)
   await page.getByTestId('hero-order-now').waitFor()
   const text = await page.locator('body').innerText()
   assert(!text.includes('Photo coming soon'), 'placeholder still shown')
   assert(!text.includes('中文'), 'Chinese toggle still shown')
   assert(!/Not sure what to buy/i.test(text), 'duplicate "Not sure what to buy"')
-  assert((await page.getByTestId('best-sellers').getByText('Bread flour 1kg').count()) > 0, 'best seller missing')
+  // A best seller with no photo is not a Signature Pick (big cards need a photo); it is still listed.
+  assert((await page.locator('main').getByText('Bread flour 1kg').count()) > 0, 'best seller missing')
   assert((await page.getByTestId('how-to-order').innerText()).includes('DuitNow QR'), 'how to order not updated')
   await shot('01-home')
 })
@@ -54,9 +55,11 @@ await check('shop: unpriced products hidden, unpriced sizes hidden, best seller 
   assert(names[0] === 'Bread flour 1kg', `first is ${names[0]}`)
   assert(!names.includes('Mystery unpriced item'), 'unpriced product shown')
   await page.locator('[data-product-id="co-sizes"]').getByTestId('choose-size').click()
+  await page.waitForURL(/\/products\/[a-z0-9-]+$/)
   const sizes = await page.getByRole('radio').allInnerTexts()
   assert(sizes.length === 2 && !sizes.some((s) => s.includes('1 kg')), `sizes ${sizes}`)
-  await page.getByRole('button', { name: 'Close' }).click()
+  await page.goBack()
+  await page.getByTestId('product-grid').waitFor()
 })
 
 await check('shop: + Add then − / + stepper; sticky cart bar shows count and subtotal', async () => {
@@ -106,7 +109,7 @@ await check('checkout: pick a slot, agree, place order → order page with token
   // (allow the 150 ms colour transition from the disabled style)
   const bg = await until(async () => {
     const c = await page.getByTestId('place-order').evaluate((el) => getComputedStyle(el).backgroundColor)
-    return c === 'rgb(31, 29, 27)' ? c : null
+    return c === 'rgb(35, 23, 18)' ? c : null // espresso (bg-ink on the shop)
   }, 2000)
   assert(bg, 'Place order still looks disabled with everything filled in')
   await shot('04-checkout-ready')

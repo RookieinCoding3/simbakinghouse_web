@@ -41,6 +41,17 @@ export interface Product {
   sellUnits?: PublicSellUnit[]
   /** Larger wholesale sizes exist — sold in the shop / on WhatsApp only. */
   hasWholesale?: boolean
+  /** Web address: /products/<slug>. Saved by the admin on first save and
+   *  kept when the product is renamed. Missing = made from the name. */
+  slug?: string
+  /** Earlier addresses Sim replaced; they redirect to `slug`. */
+  previousSlugs?: string[]
+  /** One sensory line for the product (Signature Picks, product page). */
+  tagline?: string
+  /** Shown in Signature Picks on the home page (2–3 at most). */
+  isSpotlight?: boolean
+  /** Pack size shown under the name, e.g. "1 kg" or "227 g". */
+  weight?: string
   createdAt?: Date
   updatedAt?: Date
   // Mentor-focused fields (optional for backward compatibility)

@@ -1,4 +1,5 @@
 import { collection, getDocs, query, orderBy, limit, DocumentData } from 'firebase/firestore'
+import { isValidSlug, assignSlugs } from '@/lib/storefront/slug'
 import { db } from './config'
 import type { Product } from '@/types/product'
 import { readPublicSellUnits, isOnline } from '@/lib/inventory/catalog'
@@ -86,6 +87,11 @@ export function mapDocumentToProduct(docId: string, data: DocumentData): Product
     stockStatus: data.stockStatus === 'in_stock' || data.stockStatus === 'low' || data.stockStatus === 'out' ? data.stockStatus : undefined,
     sellUnits: readPublicSellUnits(data).filter(isOnline),
     hasWholesale: data.hasWholesale === true,
+    ...(isValidSlug(data.slug) && { slug: data.slug }),
+    ...(Array.isArray(data.previousSlugs) && { previousSlugs: data.previousSlugs.filter(isValidSlug) }),
+    ...(typeof data.tagline === 'string' && data.tagline.trim() && { tagline: data.tagline.trim() }),
+    ...(data.isSpotlight === true && { isSpotlight: true }),
+    ...(typeof data.weight === 'string' && data.weight.trim() && { weight: data.weight.trim() }),
     createdAt: data.createdAt?.toDate?.(),
     updatedAt: data.updatedAt?.toDate?.(),
     // Mentor-focused fields (flexible naming support)
@@ -133,8 +139,11 @@ export async function fetchProducts(limitCount?: number): Promise<Product[]> {
 
     // Only what can be bought online: a product with no priced online size
     // is not shown (every product sold online has a price).
+    // Each product's web address: the saved slug, else one from its name.
+    const slugs = assignSlugs(products)
     return withAvailability(products, availability)
       .filter((p) => onlineUnits(p).length > 0)
+      .map((p) => ({ ...p, slug: slugs.get(p.id) }))
       .sort(compareForShop)
 
   } catch (error: any) {

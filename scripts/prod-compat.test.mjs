@@ -49,11 +49,11 @@ await check('simulation is real: the emulator runs the production rules (browser
 for (const width of [375, 1440]) {
   const page = await newPage(width)
 
-  await check(`${width}px home: hero, hours and How to order render from old settings; nothing half-finished shown`, async () => {
+  await check(`${width}px home: hero, hours and the closing note render from old settings; nothing half-finished shown`, async () => {
     await page.goto(`${BASE_URL}/`)
     await page.getByTestId('hero').waitFor({ timeout: 20000 })
     await page.getByTestId('how-to-order').waitFor()
-    await page.getByTestId('hours-badge').filter({ hasText: '6:30 AM – 1:00 PM' }).waitFor()
+    await page.getByTestId('hours-badge').filter({ hasText: '6:30 AM to 1:00 PM' }).waitFor()
     const text = await page.locator('body').innerText()
     for (const gone of ['中文', 'Photo coming soon', 'Ask for price']) assert(!text.includes(gone), `shows "${gone}"`)
     await page.screenshot({ path: `${SHOTS}/home-${width}.png`, fullPage: true })

@@ -35,6 +35,17 @@ async function noSidewaysScroll(page) {
   assert(r.sw <= r.w + 1, `sideways scroll: ${r.sw} > ${r.w}`)
 }
 const card = (page, name) => page.locator('[data-testid=product-card]', { has: page.getByRole('heading', { name, exact: true }) }).first()
+/** A card's name opens the product's own page. */
+async function openProduct(page, name) {
+  await card(page, name).getByRole('link', { name, exact: true }).click()
+  await page.waitForURL(/\/products\/[a-z0-9-]+$/)
+  await page.getByTestId('product-purchase').waitFor()
+}
+/** Add from a product page, then open the bag. */
+async function addFromProductPage(page) {
+  await page.getByTestId('modal-add').click()
+  await page.getByRole('status').getByRole('button', { name: 'View bag' }).click()
+}
 const drawer = (page) => page.locator('.fixed.inset-0.z-\\[100\\]')
 
 /** Name, phone, first slot, agree, wait out the 3-second bot check, place. */
@@ -54,13 +65,15 @@ for (const width of [375, 1440]) {
   await page.goto(`${BASE_URL}/`)
   await page.getByTestId('hero').waitFor({ timeout: 20000 })
 
-  await check(`${tag} home: hero with Order now and hours; best sellers; how to order; English only`, async () => {
+  await check(`${tag} home: one h1 hero with Explore essentials; product grid; closing note with hours and three links; English only; no clutter`, async () => {
     await page.getByTestId('hero-order-now').waitFor()
-    await page.getByTestId('hours-badge').filter({ hasText: '6:30 AM – 1:00 PM' }).waitFor()
-    await page.getByTestId('best-sellers').getByTestId('product-card').first().waitFor()
-    assert((await page.getByTestId('how-to-order').locator('li').count()) === 3, 'how to order steps')
+    assert((await page.locator('h1').count()) === 1, 'one h1')
+    await page.getByTestId('hours-badge').filter({ hasText: '6:30 AM to 1:00 PM' }).waitFor()
+    await page.getByTestId('product-grid').getByTestId('product-card').first().waitFor()
+    const links = await page.getByTestId('how-to-order').locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('href')))
+    assert(links[0] === '/visit' && links[1] === '/products' && links[2].startsWith('https://wa.me/'), links.join('|'))
     const text = await page.locator('body').innerText()
-    for (const gone of ['中文', 'Photo coming soon', 'Not sure what to buy', 'Ask for price']) assert(!text.includes(gone), `still shows "${gone}"`)
+    for (const gone of ['中文', 'Photo coming soon', 'Product Image', 'Not sure what to buy', 'Ask for price', 'HOT!', 'LIMITED']) assert(!text.includes(gone), `still shows "${gone}"`)
     await noSidewaysScroll(page)
     await page.screenshot({ path: `${SHOTS}/home-${width}.png`, fullPage: true })
   })
@@ -106,11 +119,11 @@ for (const width of [375, 1440]) {
 
   await check(`${tag} chilled: tag on the card, notice in the product, cart, checkout and order page (text from settings)`, async () => {
     await card(page, 'Butter 250g').getByTestId('chilled-tag').waitFor()
-    await card(page, 'Butter 250g').getByRole('button', { name: /details/ }).click()
-    const notice = page.getByTestId('product-modal').getByTestId('chilled-notice')
+    await openProduct(page, 'Butter 250g')
+    const notice = page.getByTestId('product-purchase').getByTestId('chilled-notice')
     await notice.waitFor()
     assert((await notice.innerText()).includes(CHILLED), await notice.innerText())
-    await page.getByTestId('modal-add').click()
+    await addFromProductPage(page)
     await drawer(page).getByTestId('chilled-notice').waitFor()
     assert((await drawer(page).getByTestId('chilled-notice').innerText()).includes(CHILLED), 'cart notice text')
     assert(/DuitNow QR/.test(await page.getByTestId('cart-how').innerText()), 'cart how-it-works line')
@@ -165,14 +178,15 @@ for (const width of [375, 1440]) {
     assert(/RM\s?8\.91/.test(await card(page, 'Cocoa powder').getByTestId('sale-price').innerText()), 'sale price 10% off 9.90')
     assert((await card(page, 'Rice flour').getByTestId('promo-badge').count()) === 0, 'ended sale not shown')
     // Butter only: the bundle prompt and the "almost there" nudge.
-    await card(page, 'Butter 250g').getByRole('button', { name: /details/ }).click()
-    await page.getByTestId('modal-add').click()
+    await openProduct(page, 'Butter 250g')
+    await addFromProductPage(page)
     await drawer(page).getByTestId('mixmatch-prompt').waitFor()
     assert((await drawer(page).getByTestId('mixmatch-prompt').innerText()).includes('Add 1 more item(s) to get 2 for RM20!'), 'bundle prompt')
     assert(/RM 7\.10 more/.test(await drawer(page).getByTestId('threshold-prompt').innerText()), await drawer(page).getByTestId('threshold-prompt').innerText())
     await drawer(page).getByRole('button', { name: 'Close cart' }).click()
+    await page.goto(`${BASE_URL}/products`)
     await card(page, 'Cocoa powder').getByTestId('quick-add').click()
-    await page.locator('header').getByRole('button', { name: /Cart/ }).click()
+    await page.getByTestId('header-bag').click()
     // 12.90 + 8.91 = 21.81 -> bundle 20.00 (1.81 off) -> spend >= 20: 2.00 off -> 18.00
     await drawer(page).getByTestId('cart-total').waitFor()
     assert(/RM 18\.00/.test(await drawer(page).getByTestId('cart-total').innerText()), await drawer(page).getByTestId('cart-total').innerText())
@@ -189,6 +203,34 @@ for (const width of [375, 1440]) {
     await page.context().close()
   })
 }
+
+await check('SEO: /location 308 → /visit; sitemap lists products and categories; robots keeps private pages out', async () => {
+  const r = await fetch(`${BASE_URL}/location`, { redirect: 'manual' })
+  assert(r.status === 308 && r.headers.get('location').endsWith('/visit'), `${r.status} ${r.headers.get('location')}`)
+  const sitemap = await (await fetch(`${BASE_URL}/sitemap.xml`)).text()
+  assert(/\/products\/[a-z0-9-]+</.test(sitemap) && /\/category\/[a-z0-9-]+</.test(sitemap) && sitemap.includes('/visit<'), sitemap.slice(0, 600))
+  assert(!sitemap.includes('/checkout') && !sitemap.includes('/location<'), 'private or moved page in sitemap')
+  const robots = await (await fetch(`${BASE_URL}/robots.txt`)).text()
+  for (const path of ['/admin', '/api/', '/checkout', '/order/']) assert(robots.includes(`Disallow: ${path}`), `robots: ${path}`)
+  assert((await fetch(`${BASE_URL}/category/no-such-aisle`)).status === 404, 'unknown category not 404')
+})
+
+await check('SEO: product page has Product + Offer (MYR) + breadcrumbs; /visit has Store with the map pin and FAQPage matching the page', async () => {
+  const jsonLd = (html) => [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].flatMap((m) => JSON.parse(m[1])['@graph'] ?? [])
+  const shop = await (await fetch(`${BASE_URL}/products`)).text()
+  const href = shop.match(/href="(\/products\/[a-z0-9-]+)"/)[1]
+  const nodes = jsonLd(await (await fetch(`${BASE_URL}${href}`)).text())
+  const product = nodes.find((n) => n['@type'] === 'Product')
+  assert(product?.offers?.priceCurrency === 'MYR' && /schema\.org\/(InStock|OutOfStock|LimitedAvailability)/.test(product.offers.availability), JSON.stringify(product))
+  assert(nodes.some((n) => n['@type'] === 'BreadcrumbList'), 'breadcrumbs')
+  const visitHtml = await (await fetch(`${BASE_URL}/visit`)).text()
+  const visit = jsonLd(visitHtml)
+  const store = visit.find((n) => [].concat(n['@type']).includes('Store'))
+  assert(store?.geo?.latitude === 5.3236612 && store.address.postalCode === '11900', JSON.stringify(store?.geo))
+  const faq = visit.find((n) => n['@type'] === 'FAQPage')
+  assert(faq?.mainEntity.length >= 6 && faq.mainEntity.some((q) => /kedai bahan kek/.test(q.name)), 'faq')
+  for (const q of faq.mainEntity) assert(visitHtml.includes(q.name.replace(/&/g, '&amp;').replace(/'/g, '&#x27;')), `FAQ question not on the page: ${q.name}`)
+})
 
 await check('no uncaught page errors', async () => {
   assert(pageErrors.length === 0, pageErrors.join(' | '))
