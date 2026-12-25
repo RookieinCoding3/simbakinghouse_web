@@ -371,7 +371,7 @@ function OrderCard({ order, active, showStatus, wide, onPick }: { order: AdminOr
       </div>
       {order.pickupLabel && (
         <p className="mt-2 text-xs font-medium text-ink bg-sand/70 px-2 py-1 inline-block" data-testid="card-pickup">
-          🕒 {order.pickupLabel}
+          Pickup {order.pickupLabel}
           {order.fulfilment === 'courier_pickup' && ' · courier'}
         </p>
       )}

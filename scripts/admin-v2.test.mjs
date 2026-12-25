@@ -141,13 +141,12 @@ async function newPage(viewport, opts = {}) {
 const ipad = await newPage({ width: 1180, height: 820 }, { hasTouch: true })
 await loginAdmin(ipad, sim.email)
 
-await check('iPad: left sidebar (Live Orders, Products, Store Settings; More: Overview, Stock & Batches, Sale Events) with live badges; store status pill', async () => {
+await check('iPad: left sidebar shows every section with live badges; store status pill', async () => {
   await placeOrders([[{ productId: flour, qty: 1 }]]) // a new order to act on
   await ipad.goto(`${BASE_URL}/admin`)
   const bar = ipad.getByTestId('admin-sidebar')
   await bar.waitFor()
-  if (!(await bar.getByTestId('more-menu').count())) await bar.getByTestId('nav-more').click()
-  for (const n of ['Live Orders', 'Products', 'Store Settings', 'Overview', 'Stock & Batches', 'Sale Events', 'View Live Shop']) {
+  for (const n of ['Today', 'Live Orders', 'Products', 'Stock & Batches', 'Expiry Dates', 'Sale Events', 'Sales Report', 'Store Settings', 'View Live Shop']) {
     await bar.getByRole('link', { name: new RegExp(`^${n.replace('&', '\\&')}`) }).first().waitFor()
   }
   await bar.getByRole('button', { name: 'Sign Out' }).waitFor()
@@ -160,9 +159,9 @@ await check('iPad: left sidebar (Live Orders, Products, Store Settings; More: Ov
   assert(links.every((h) => h >= 48), `touch targets ${links.join(',')}`)
 })
 
-await check('iPad overview: 4 stat cards, live queue with the new order, expiring batches, low stock; Confirm order → Verify payment holds stock', async () => {
+await check('iPad Today: what to do, live queue with the new order, sales, expiring batches, low stock; Confirm order → Verify payment holds stock', async () => {
   await ipad.goto(`${BASE_URL}/admin/overview`)
-  for (const id of ['stat-action', 'stat-revenue', 'stat-expiring', 'stat-low', 'fulfilment-queue', 'expiring-list', 'low-list']) await ipad.getByTestId(id).waitFor()
+  for (const id of ['todo-confirm', 'todo-payment', 'todo-pack', 'todo-ready', 'stat-revenue', 'stat-expiring', 'stat-low', 'fulfilment-queue', 'expiring-list', 'low-list']) await ipad.getByTestId(id).waitFor()
   const card = ipad.getByTestId('queue-order').filter({ hasText: 'AP flour 1kg' }).filter({ has: ipad.getByTestId('queue-check-payment') }).first()
   await card.waitFor()
   await ipad.screenshot({ path: `${SHOTS}/dashboard-1180.png`, fullPage: true })
@@ -188,7 +187,7 @@ await check('iPad stock manager: quick filter Expiring, batch pills, + Receive b
   const rows = ipad.getByTestId('stock-row')
   await rows.filter({ hasText: 'Butter cake premix' }).first().waitFor()
   assert(!(await rows.filter({ hasText: 'AP flour 1kg' }).count()), 'flour is not expiring')
-  assert((await rows.filter({ hasText: 'Butter cake premix' }).first().getByTestId('batch-pills').innerText()).includes('⚠️'), 'expiry warning')
+  assert((await rows.filter({ hasText: 'Butter cake premix' }).first().getByTestId('batch-pills').innerText()).includes('Exp:'), 'expiry date')
   await ipad.getByTestId('quick-all').click()
   await rows.filter({ hasText: 'AP flour 1kg' }).first().getByTestId('row-receive').click()
   const dlg = ipad.getByTestId('receive-dialog')
@@ -239,13 +238,90 @@ await check('iPad sale events: create a badge sale from the template, then switc
   assert(doc.promos[0].active === false, 'toggled off')
 })
 
+await check('Today: a paid order is packed with one tap; "Collected" asks first', async () => {
+  const [o] = await placeOrders([[{ productId: flour, qty: 1 }]])
+  const id = o.json.orderId
+  await step(id, 'confirmed', { confirmedTotalSen: 450 })
+  await step(id, 'paid')
+  await ipad.goto(`${BASE_URL}/admin/overview`)
+  await ipad.getByTestId('todo-pack').click()
+  const card = ipad.getByTestId('queue-order').filter({ hasText: id })
+  await card.getByTestId('queue-ready').click()
+  await card.waitFor({ state: 'detached' })
+  assert((await getDoc('orders', id)).status === 'ready', 'not ready')
+  await ipad.getByTestId('todo-ready').click()
+  await card.getByTestId('queue-collected-ask').click()
+  assert((await getDoc('orders', id)).status === 'ready', 'collected without asking')
+  await card.getByTestId('queue-collected').click()
+  await card.waitFor({ state: 'detached' })
+  assert((await getDoc('orders', id)).status === 'collected', 'not collected')
+})
+
+await check('expiry: grouped by date; an offer is added next to the others and ends on the last day; expired stock comes off', async () => {
+  const add = async (productId, qtyMilli, days) => (await api('POST', '/api/admin/inventory/receive', { productId, qtyMilli, unitCostSen: 300, supplierName: 'Old Co', expiryDate: klDay(days) })).json.batchId
+  const old = await add(flour, 2000, -2)
+  await add(butter, 1000, 20)
+  await ipad.goto(`${BASE_URL}/admin/overview`)
+  await ipad.getByTestId('expired-alert').click()
+  await ipad.waitForURL(/\/admin\/expiry$/)
+  const bad = ipad.getByTestId('expiry-expired').getByTestId('expiry-row')
+  await bad.first().waitFor()
+  assert((await bad.count()) === 1 && (await bad.innerText()).includes('AP flour 1kg') && !(await bad.getByTestId('expiry-offer').count()), 'expired group')
+  await ipad.getByTestId('expiry-month').getByText('Anchor butter 227g').waitFor()
+  await ipad.screenshot({ path: `${SHOTS}/expiry-1180.png`, fullPage: true })
+  const before = (await getDoc('settings', 'promotions')).promos.length
+  await ipad.getByTestId('expiry-week').locator(`[data-product="${premix}"]`).getByTestId('expiry-offer').click()
+  const dlg = ipad.getByTestId('offer-dialog')
+  await dlg.getByRole('button', { name: '20%', exact: true }).click()
+  assert((await dlg.getByTestId('offer-price').innerText()).includes('10.32'), 'price after 20% off 12.90')
+  await ipad.screenshot({ path: `${SHOTS}/offer-1180.png` })
+  await dlg.getByTestId('offer-save').click()
+  await ipad.getByText(/is now 20% off until/).waitFor()
+  const { promos } = await getDoc('settings', 'promotions')
+  const p = promos.at(-1)
+  assert(promos.length === before + 1 && p.endDate === klDay(5) && p.badgeConfig.discountPercent === 20 && p.badgeConfig.productIds.join() === premix, JSON.stringify(promos))
+  await bad.getByTestId('expiry-remove').click()
+  await ipad.getByTestId('remove-save').click()
+  await ipad.getByTestId('expiry-expired').waitFor({ state: 'detached' })
+  assert((await getDoc('batches', old)).qtyMilli === 0, 'still in stock')
+  const bare = await api('POST', '/api/admin/promotions', { promo: { ...p, id: 'x', badgeConfig: { ...p.badgeConfig, discountPercent: 95 } } })
+  assert(bare.status === 400, '95% off accepted')
+})
+
+await check('sales report: paid orders counted, waste listed; signed-out callers refused', async () => {
+  const r = await api('GET', '/api/admin/reports?days=7')
+  const paid = (await d.collection('orders').where('status', 'in', ['paid', 'ready', 'collected', 'completed']).get()).docs.map((x) => x.data())
+  assert(r.json.report.orders === paid.length && r.json.report.totalSen === paid.reduce((s, o) => s + (o.confirmedTotalSen ?? o.estimatedTotalSen), 0), JSON.stringify(r.json.report))
+  assert(r.json.wastage.items.some((w) => w.name === 'AP flour 1kg' && w.costSen === 600), JSON.stringify(r.json.wastage))
+  assert((await fetch(`${BASE_URL}/api/admin/reports`)).status === 401, 'open to anyone')
+  assert((await fetch(`${BASE_URL}/api/admin/promotions`, { method: 'POST', body: '{}' })).status === 401, 'offers open to anyone')
+  await ipad.goto(`${BASE_URL}/admin/reports`)
+  await ipad.getByTestId('report-top').getByText('Anchor butter 227g').waitFor()
+  await ipad.getByTestId('day-bars').waitFor()
+  await ipad.screenshot({ path: `${SHOTS}/reports-1180.png`, fullPage: true })
+  await ipad.getByTestId('period-30').click()
+  await ipad.getByText('Sales, last 30 days').waitFor()
+})
+
+await check('phone: Today, expiry, sales report and sale events fit; every button is easy to tap', async () => {
+  const phone = await newPage({ width: 390, height: 844 }, { isMobile: true, hasTouch: true })
+  await loginAdmin(phone, sim.email)
+  for (const [path, id] of [['overview', 'fulfilment-queue'], ['expiry', 'expiry-week'], ['reports', 'day-bars'], ['promos', 'promo-list']]) {
+    await phone.goto(`${BASE_URL}/admin/${path}`)
+    await phone.getByTestId(id).waitFor()
+    const r = await phone.evaluate(() => ({ sw: document.documentElement.scrollWidth, small: [...document.querySelectorAll('main button')].filter((b) => !b.closest('[data-testid=day-bars]') && !b.matches('[role=switch]') && b.offsetParent && b.getBoundingClientRect().height < 44).map((b) => b.textContent) }))
+    assert(r.sw <= 391 && r.small.length === 0, `${path}: ${JSON.stringify(r)}`)
+    await phone.screenshot({ path: `${SHOTS}/${path}-390.png`, fullPage: true })
+  }
+  await phone.context().close()
+})
+
 await check('phone: menu button opens the same sections; no sideways scroll', async () => {
   const phone = await newPage({ width: 390, height: 844 }, { isMobile: true, hasTouch: true })
   await loginAdmin(phone, sim.email)
   await phone.goto(`${BASE_URL}/admin`)
   await phone.getByRole('button', { name: 'Open admin menu' }).click()
   const menu = phone.getByRole('dialog', { name: 'Admin menu' })
-  if (!(await menu.getByTestId('more-menu').count())) await menu.getByTestId('nav-more').click()
   await menu.getByText('Stock & Batches').click()
   await phone.waitForURL(/\/admin\/stock$/)
   const r = await phone.evaluate(() => ({ sw: document.documentElement.scrollWidth, w: document.documentElement.clientWidth }))

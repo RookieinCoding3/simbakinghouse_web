@@ -203,6 +203,8 @@ const SCREENS = [
   ['settings', '/admin/settings', 'Store settings'],
   ['stock', '/admin/stock', 'Stock & batches'],
   ['promos', '/admin/promos', 'Sale events'],
+  ['expiry', '/admin/expiry', 'Expiry dates'],
+  ['reports', '/admin/reports', 'Sales report'],
   ['order-held', `/admin/orders/${held.json.orderId}`, held.json.orderId],
   ['products', '/admin/products', 'Products'],
   ['drafts', '/admin/drafts', 'Complete details'],

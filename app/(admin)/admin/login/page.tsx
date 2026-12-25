@@ -13,7 +13,7 @@ function safeNext(): string {
     // Only ever an admin path on this site — never an open redirect.
     if (next && next.startsWith('/admin') && !next.startsWith('//')) return next
   } catch {}
-  return '/admin/orders'
+  return '/admin/overview'
 }
 
 export default function AdminLoginPage() {

@@ -3,7 +3,7 @@ import { getAdminDb } from '@/lib/firebase/admin'
 import { requireAdmin } from '@/lib/server/adminAuth'
 import { writeAudit } from '@/lib/server/audit'
 import { Refused, handleRouteError, readJson } from '@/lib/server/http'
-import { parsePromotions, PromoError } from '@/lib/promotions/validate'
+import { parsePromo, parsePromotions, PromoError } from '@/lib/promotions/validate'
 
 export const runtime = 'nodejs'
 
@@ -23,6 +23,34 @@ export async function GET(request: NextRequest) {
     })
   } catch (error) {
     return handleRouteError('admin/promotions/get', error)
+  }
+}
+
+/** Add one sale event (or replace the one with the same id); the rest stay. */
+export async function POST(request: NextRequest) {
+  const auth = await requireAdmin(request)
+  if (!auth.ok) return auth.response
+  try {
+    let promo
+    try {
+      promo = parsePromo((await readJson(request)).promo, true)!
+    } catch (e) {
+      throw new Refused(e instanceof PromoError ? e.message : 'Could not read the offer.', 400)
+    }
+    const db = getAdminDb()
+    const ref = db.collection('settings').doc('promotions')
+    const promos = await db.runTransaction(async (tx) => {
+      const before = await tx.get(ref)
+      const kept = parsePromotions(before.exists ? before.data() : undefined).promos.filter((p) => p.id !== promo.id)
+      if (kept.length >= 50) throw new Refused('There are already 50 sale events. Delete an old one first.', 409)
+      const next = [...kept, promo]
+      tx.set(ref, { promos: next, updatedAt: new Date().toISOString(), updatedBy: auth.caller.uid })
+      writeAudit(tx, auth.caller, { action: 'promotions.add', entityType: 'settings', entityId: 'promotions', before: { count: kept.length }, after: { id: promo.id, name: promo.name } })
+      return next
+    })
+    return NextResponse.json({ ok: true, promos })
+  } catch (error) {
+    return handleRouteError('admin/promotions/post', error, 'Could not save. Check your connection and try again.')
   }
 }
 

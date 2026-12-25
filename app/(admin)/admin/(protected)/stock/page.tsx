@@ -31,10 +31,10 @@ interface Row {
 type Quick = 'all' | 'expiring' | 'out' | 'low' | 'chilled'
 const QUICK: { key: Quick; label: string }[] = [
   { key: 'all', label: 'All' },
-  { key: 'expiring', label: '⚠️ Expiring soon' },
-  { key: 'out', label: '🔴 Out of stock' },
-  { key: 'low', label: '🟡 Low stock' },
-  { key: 'chilled', label: '❄️ Chilled' },
+  { key: 'expiring', label: 'Expiring soon' },
+  { key: 'out', label: 'Out of stock' },
+  { key: 'low', label: 'Low stock' },
+  { key: 'chilled', label: 'Chilled' },
 ]
 
 const addDays = (day: string, n: number) => {
@@ -160,8 +160,8 @@ export default function StockPage() {
                 {/* eslint-disable-next-line @next/next/no-img-element -- product thumbnails (Storage or placeholder) */}
                 <img src={r.imageUrl || '/images/placeholder-product.jpg'} alt="" className="w-12 h-12 rounded-lg object-cover border border-line flex-shrink-0" />
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-ink truncate">{r.chilled ? '❄️ ' : ''}{r.name}</p>
-                  <p className="text-xs text-muted truncate">{r.category}{r.code ? ` · ${r.code}` : ''} · counted in {r.unit}</p>
+                  <p className="text-sm font-semibold text-ink truncate">{r.name}</p>
+                  <p className="text-xs text-muted truncate">{[r.category, r.code, r.chilled && 'chilled', `counted in ${r.unit}`].filter(Boolean).join(', ')}</p>
                 </div>
               </div>
               <div>
@@ -177,7 +177,6 @@ export default function StockPage() {
                   return (
                     <span key={b.id} className={cn('text-xs rounded-full px-2.5 py-1 border whitespace-nowrap', warn ? 'bg-[#FFFAEB] border-[#FEC84B] text-[#7A2E0E]' : 'bg-sand border-line text-ink')}>
                       {formatQty(b.qtyMilli, r.unit)} · {b.expiryDate ? `Exp: ${shortDate(b.expiryDate)}` : 'No expiry'}
-                      {warn ? ' ⚠️' : ''}
                     </span>
                   )
                 })}

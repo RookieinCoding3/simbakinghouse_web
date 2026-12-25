@@ -48,7 +48,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
     const uid = auth.currentUser?.uid
     if (!uid) return
     try {
-      if ((await getDoc(doc(db, 'admins', uid))).exists()) router.push('/admin/orders')
+      if ((await getDoc(doc(db, 'admins', uid))).exists()) router.push('/admin/overview')
     } catch {
       // Not an admin (or offline): stay on the shop.
     }

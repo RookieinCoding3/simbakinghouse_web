@@ -45,15 +45,14 @@ async function newPage(viewport, extra = {}) {
 const ipad = await newPage({ width: 1180, height: 820 }, { hasTouch: true })
 await loginAdmin(ipad, owner.email)
 
-await check('/admin opens Live Orders; 3 main tabs, the rest under More', async () => {
+await check('/admin opens Today; every section is in the rail', async () => {
   await ipad.goto(`${BASE_URL}/admin`)
-  await ipad.waitForURL('**/admin/orders')
+  await ipad.waitForURL('**/admin/overview')
   const bar = ipad.getByTestId('admin-sidebar')
-  for (const n of ['Live Orders', 'Products', 'Store Settings']) await bar.getByRole('link', { name: new RegExp(`^${n}`) }).waitFor()
-  assert((await bar.getByTestId('more-menu').count()) === 0, 'More open by default')
-  await bar.getByTestId('nav-more').click()
-  for (const n of ['Overview', 'Stock & Batches', 'Sale Events']) await bar.getByTestId('more-menu').getByRole('link', { name: new RegExp(`^${n.replace('&', '\\&')}`) }).waitFor()
+  for (const n of ['Today', 'Live Orders', 'Products', 'Stock & Batches', 'Expiry Dates', 'Sale Events', 'Sales Report', 'Store Settings']) await bar.getByRole('link', { name: new RegExp(`^${n}`) }).waitFor()
   await bar.getByTestId('scan-button').waitFor()
+  await bar.getByTestId('nav-orders').click()
+  await ipad.waitForURL('**/admin/orders')
 })
 
 await check('Pending pill: cards show code, name, full phone, pickup slot and item count', async () => {
@@ -225,7 +224,7 @@ await check('iPad portrait: list + detail usable', async () => {
 
 const phone = await newPage({ width: 375, height: 812 }, { isMobile: true, hasTouch: true })
 await loginAdmin(phone, owner.email)
-await check('phone: bottom tabs (Orders, Products, Settings, More) and a Scan button', async () => {
+await check('phone: bottom tabs (Today, Orders, Products, Stock, More) and a Scan button', async () => {
   await phone.goto(`${BASE_URL}/admin/orders`)
   await phone.getByTestId('order-card').first().waitFor()
   await phone.getByTestId('scan-button-mobile').waitFor()

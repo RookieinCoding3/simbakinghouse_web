@@ -113,7 +113,7 @@ await check('admin (website admin doc, no role claim) under production rules: or
   const page = await newPage(1440)
   await loginAdmin(page, admin.email)
   await page.goto(`${BASE_URL}/admin`)
-  await page.waitForURL('**/admin/orders')
+  await page.waitForURL('**/admin/overview')
   await page.getByText('Prod Compat').first().waitFor({ timeout: 20000 })
   await page.goto(`${BASE_URL}/admin/products`)
   await page.getByText('All-purpose flour 1kg').first().waitFor({ timeout: 20000 })

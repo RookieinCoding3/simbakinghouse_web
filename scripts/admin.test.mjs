@@ -70,15 +70,15 @@ await check('non-admin: sees "not an admin" with their UID, and is signed out', 
   await page.waitForURL(/\/admin\/login/, { timeout: 15000 })
 })
 
-await check('admin (legacy doc, no role): signs in straight to Live Orders', async () => {
+await check('admin (legacy doc, no role): signs in straight to Today', async () => {
   await login(owner.email)
-  await page.waitForURL(`${BASE_URL}/admin/orders`, { timeout: 15000 })
-  await page.getByTestId('order-list').waitFor({ timeout: 15000 })
+  await page.waitForURL(`${BASE_URL}/admin/overview`, { timeout: 15000 })
+  await page.getByTestId('fulfilment-queue').waitFor({ timeout: 15000 })
 })
 
-await check('already signed in: /admin/login goes straight back to Live Orders', async () => {
+await check('already signed in: /admin/login goes straight back to Today', async () => {
   await page.goto(`${BASE_URL}/admin/login`)
-  await page.waitForURL(`${BASE_URL}/admin/orders`, { timeout: 15000 })
+  await page.waitForURL(`${BASE_URL}/admin/overview`, { timeout: 15000 })
 })
 
 console.log('\n--- Orders: every filter tab, with old-format orders seeded ---')
@@ -137,14 +137,14 @@ await check('a page that throws shows the error boundary; the rest of admin keep
 
 console.log('\n--- Layout, noindex, manifest ---')
 
-await check('admin pages: no customer header/footer/cart; phone bottom tabs Orders/Products/Settings + More', async () => {
+await check('admin pages: no customer header/footer/cart; phone bottom tabs Today/Orders/Products/Stock + More', async () => {
   await page.goto(`${BASE_URL}/admin/orders`)
   await waitForOrdersSettled()
   assert(!(await page.getByText('Sim · Baking · House').count()), 'customer header present')
   assert(!(await page.locator('footer#find-us').count()), 'customer footer present')
   assert(!(await page.locator('[aria-label^="Cart,"]').count()), 'cart present')
   const tabs = await page.getByRole('navigation', { name: 'Admin sections' }).getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label')?.split(',')[0]))
-  assert(JSON.stringify(tabs) === JSON.stringify(['Orders', 'Products', 'Settings']), `tabs: ${tabs}`)
+  assert(JSON.stringify(tabs) === JSON.stringify(['Today', 'Orders', 'Products', 'Stock']), `tabs: ${tabs}`)
   await page.getByTestId('tab-more').waitFor()
   await page.getByRole('button', { name: 'Open admin menu' }).click()
   assert(await page.getByRole('dialog', { name: 'Admin menu' }).getByRole('link', { name: /View Live Shop/ }).count(), 'no View Live Shop link')

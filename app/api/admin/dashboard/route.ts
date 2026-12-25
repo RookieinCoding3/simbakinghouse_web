@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
           items: items.map((i: Record<string, unknown>) => ({ qty: Number(i.qty ?? 0), name: String(i.name ?? 'Item'), size: typeof i.sellUnitLabel === 'string' ? i.sellUnitLabel : null })),
         }
       })
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .sort((a, b) => `${a.collectDate ?? '9999'}${a.collectTime ?? ''}`.localeCompare(`${b.collectDate ?? '9999'}${b.collectTime ?? ''}`) || a.createdAt.localeCompare(b.createdAt))
 
     // Revenue confirmed today: orders whose "confirmed" step happened today.
     let revenueSen = 0
@@ -79,6 +79,7 @@ export async function GET(request: NextRequest) {
         revenueSen,
         revenueOrders,
         expiringBatches: expiring.length,
+        expiredBatches: expiring.filter((b) => b.expiryDate < today).length,
         lowOrOut: low.length,
       },
       queue,

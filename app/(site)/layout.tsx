@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Instrument_Serif, Plus_Jakarta_Sans } from 'next/font/google'
+import localFont from 'next/font/local'
 import { Analytics } from '@vercel/analytics/next'
 import Header from '@/components/layout/Header'
 import Footer from '@/components/layout/Footer'
@@ -19,19 +19,10 @@ import { shopNav } from '@/lib/storefront/nav'
 import { SITE_URL } from '@/lib/site'
 import '../globals.css'
 
-const instrumentSerif = Instrument_Serif({
-  weight: '400',
-  subsets: ['latin'],
-  variable: '--font-heading',
-  display: 'swap',
-})
-
-const plusJakartaSans = Plus_Jakarta_Sans({
-  weight: ['300', '400', '500', '600', '700'],
-  subsets: ['latin'],
-  variable: '--font-body',
-  display: 'swap',
-})
+// Fonts live in the project (app/fonts, open licence), so a build never
+// depends on another server answering.
+const instrumentSerif = localFont({ src: '../fonts/InstrumentSerif.woff2', weight: '400', variable: '--font-heading', display: 'swap', adjustFontFallback: 'Times New Roman' })
+const plusJakartaSans = localFont({ src: '../fonts/PlusJakartaSans.woff2', weight: '200 800', variable: '--font-body', display: 'swap' })
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAdminSession } from '@/lib/admin/AdminSession'
 import { adminFetch, AdminApiError } from '@/lib/admin/api'
@@ -7,7 +8,8 @@ import { parseRMToSen, senToRMString, formatSen } from '@/lib/money'
 import { cn } from '@/lib/utils/cn'
 import { PageSkeleton, notifyAdminChanged } from '@/components/admin/AdminShell'
 import { BADGE_COLORS, type BadgeColor, type PromoType, type SaleEventPromo } from '@/lib/promotions/types'
-import { isLive } from '@/lib/promotions/engine'
+import { isLive, promoUnitPrice } from '@/lib/promotions/engine'
+import { daysLeftText, daysUntil, plusDays, shortDay } from '@/lib/admin/expiry'
 
 interface P {
   id: string
@@ -16,14 +18,34 @@ interface P {
   price: number | null
 }
 
-const TEMPLATES: { type: PromoType; icon: string; title: string; body: string }[] = [
-  { type: 'PRODUCT_BADGE', icon: '🏷️', title: 'Product badge', body: 'A badge on chosen products ("CLEARANCE", "RM 2 OFF"), with optional % off.' },
-  { type: 'MIX_AND_MATCH', icon: '🧺', title: 'Mix & Match', body: 'Any N from a pool for one price, e.g. 3 premixes for RM 25.' },
-  { type: 'SPEND_THRESHOLD', icon: '💰', title: 'Spend & save', body: 'Spend RM 300, get RM 10 off. Shows "almost there" near the target.' },
+const TEMPLATES: { type: PromoType; title: string; body: string }[] = [
+  { type: 'PRODUCT_BADGE', title: 'Percent off', body: 'A lower price and a badge on the products you choose.' },
+  { type: 'MIX_AND_MATCH', title: 'Mix & Match', body: 'Any 3 premixes for RM 25, for example.' },
+  { type: 'SPEND_THRESHOLD', title: 'Spend & save', body: 'Spend RM 300, get RM 10 off, for example.' },
 ]
 
+type State = 'live' | 'coming' | 'off' | 'ended'
+const STATES: { key: State; title: string }[] = [
+  { key: 'live', title: 'On now' },
+  { key: 'coming', title: 'Coming up' },
+  { key: 'off', title: 'Switched off' },
+  { key: 'ended', title: 'Ended' },
+]
+function stateOf(p: SaleEventPromo, today: string): State {
+  if (p.endDate && today > p.endDate) return 'ended'
+  if (!p.active) return 'off'
+  return isLive(p, today) ? 'live' : 'coming'
+}
+function datesText(p: SaleEventPromo, state: State, today: string): string {
+  const { startDate: a, endDate: b } = p
+  if (state === 'ended') return `Ended ${shortDay(b!)}`
+  if (state === 'coming') return `Starts ${shortDay(a!)}${b ? `, ends ${shortDay(b)}` : ''}`
+  if (state === 'live') return b ? (b === today ? 'Last day today' : `Ends ${shortDay(b)}, ${daysLeftText(daysUntil(b, today))}`) : 'No end date'
+  return b ? `Until ${shortDay(b)}` : 'No end date'
+}
+
 const field = 'w-full bg-white border border-line rounded-lg py-3 px-4 text-base min-h-[48px] focus:outline-none focus:border-ink/50'
-const label = 'block text-xs uppercase tracking-widest text-ink/70 mb-1.5'
+const label = 'block text-sm font-medium text-ink mb-1.5'
 const klToday = () => new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10)
 
 function blank(type: PromoType): SaleEventPromo {
@@ -109,73 +131,94 @@ export default function PromosPage() {
     <div className="space-y-6">
       <div>
         <h1 className="font-heading text-ink text-2xl md:text-3xl">Sale events</h1>
-        <p className="text-xs text-muted mt-1">Discounts are worked out by the server at checkout; the cart shows the same numbers.</p>
+        <p className="text-sm text-muted mt-1">Offers customers see in the shop. They start and stop by themselves on the dates you choose.</p>
       </div>
 
       {saved && <p className="text-sm text-[#1F5E3B]" role="status">{saved}</p>}
       {error && <p className="text-sm text-clay" role="alert">{error}</p>}
 
-      <section aria-labelledby="live-title" className="space-y-3">
-        <h2 id="live-title" className="text-sm font-semibold text-ink">Your sale events</h2>
-        {promos.length === 0 && <p className="text-sm text-muted bg-white border border-line rounded-2xl p-5">No sale events yet. Start one from a template below.</p>}
-        <ul className="space-y-3" data-testid="promo-list">
-          {promos.map((p) => {
-            const live = isLive(p, today)
-            return (
-              <li key={p.id} className="bg-white border border-line rounded-2xl p-4 flex items-center gap-4" data-testid="promo-row">
-                <button
-                  role="switch"
-                  aria-checked={p.active}
-                  aria-label={`${p.name}: ${p.active ? 'on' : 'off'}`}
-                  disabled={saving}
-                  onClick={() => save(promos.map((x) => (x.id === p.id ? { ...x, active: !x.active } : x)), `${p.name} is ${p.active ? 'off' : 'on'}.`)}
-                  className={cn('relative w-14 h-8 rounded-full transition-colors flex-shrink-0', p.active ? 'bg-[#1F7A4D]' : 'bg-line')}
-                  data-testid="promo-toggle"
-                >
-                  <span className={cn('absolute top-1 w-6 h-6 rounded-full bg-white shadow transition-all', p.active ? 'left-7' : 'left-1')} />
-                </button>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-ink flex items-center gap-2 flex-wrap">
-                    {p.name}
-                    <span className={cn('text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded', live ? 'bg-emerald-100 text-emerald-900' : 'bg-sand text-muted')}>
-                      {live ? 'Live' : p.active ? 'Scheduled / ended' : 'Off'}
-                    </span>
-                  </p>
-                  <p className="text-xs text-muted truncate">{summary(p, products)}</p>
-                  {(p.startDate || p.endDate) && <p className="text-xs text-muted">{p.startDate ?? '…'} → {p.endDate ?? '…'}</p>}
-                </div>
-                <button onClick={() => setEditing(p)} className="border border-ink rounded-lg px-3 min-h-[44px] text-xs font-semibold">Edit</button>
-                <button
-                  onClick={() => {
-                    if (window.confirm(`Delete "${p.name}"?`)) save(promos.filter((x) => x.id !== p.id), `Deleted "${p.name}".`)
-                  }}
-                  className="text-clay text-xs underline min-h-[44px] px-1"
-                >
-                  Delete
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      </section>
+      {promos.length === 0 && <p className="text-[15px] text-muted bg-white border border-line rounded-2xl p-5">No sale events yet. Choose one below to start.</p>}
+      <div className="space-y-6" data-testid="promo-list">
+        {STATES.map(({ key, title }) => {
+          const list = promos.filter((p) => stateOf(p, today) === key)
+          if (list.length === 0) return null
+          return (
+            <section key={key} aria-labelledby={`promos-${key}`}>
+              <h2 id={`promos-${key}`} className="mb-2 text-base font-semibold text-ink">
+                {title} ({list.length})
+              </h2>
+              <ul className="bg-white border border-line rounded-2xl divide-y divide-line">
+                {list.map((p) => (
+                  <li key={p.id} className="p-4 flex flex-wrap items-center gap-x-4 gap-y-3" data-testid="promo-row">
+                    <div className="flex-1 min-w-[60%] sm:min-w-0">
+                      <p className={cn('text-[15px] font-semibold', key === 'ended' ? 'text-muted' : 'text-ink')}>{p.name}</p>
+                      <p className="text-sm text-muted line-clamp-2">{summary(p, products)}</p>
+                      <p className={cn('text-sm', key === 'live' ? 'text-[#1F5E3B] font-medium' : 'text-muted')}>{datesText(p, key, today)}</p>
+                    </div>
+                    {key !== 'ended' && (
+                      <button
+                        role="switch"
+                        aria-checked={p.active}
+                        aria-label={`${p.name}: ${p.active ? 'on' : 'off'}`}
+                        disabled={saving}
+                        onClick={() => save(promos.map((x) => (x.id === p.id ? { ...x, active: !x.active } : x)), `${p.name} is ${p.active ? 'off' : 'on'}.`)}
+                        className={cn('relative w-14 h-8 rounded-full transition-colors flex-shrink-0', p.active ? 'bg-[#1F7A4D]' : 'bg-line')}
+                        data-testid="promo-toggle"
+                      >
+                        <span className={cn('absolute top-1 w-6 h-6 rounded-full bg-white shadow transition-all', p.active ? 'left-7' : 'left-1')} />
+                      </button>
+                    )}
+                    <div className="flex w-full sm:w-auto gap-2">
+                      {key === 'ended' ? (
+                        <button
+                          onClick={() => setEditing({ ...p, id: `promo_${Date.now().toString(36)}`, active: true, startDate: today, endDate: plusDays(today, 6) })}
+                          className="flex-1 sm:flex-none bg-ink text-paper rounded-xl px-4 min-h-[48px] text-sm font-semibold"
+                          data-testid="promo-again"
+                        >
+                          Run again
+                        </button>
+                      ) : (
+                        <button onClick={() => setEditing(p)} className="flex-1 sm:flex-none border border-ink rounded-xl px-4 min-h-[48px] text-sm font-semibold">
+                          Edit
+                        </button>
+                      )}
+                      <button
+                        onClick={() => {
+                          if (window.confirm(`Delete "${p.name}"?`)) save(promos.filter((x) => x.id !== p.id), `Deleted "${p.name}".`)
+                        }}
+                        className="rounded-xl px-4 min-h-[48px] text-sm text-[#B42318]"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )
+        })}
+      </div>
 
       <section aria-labelledby="tpl-title" className="space-y-3">
-        <h2 id="tpl-title" className="text-sm font-semibold text-ink">Start a new sale</h2>
-        <div className="grid md:grid-cols-3 gap-3">
+        <h2 id="tpl-title" className="text-base font-semibold text-ink">Start a new sale</h2>
+        <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-3">
           {TEMPLATES.map((t) => (
-            <button key={t.type} onClick={() => setEditing(blank(t.type))} className="text-left bg-white border border-line rounded-2xl p-5 hover:border-ink min-h-[128px]" data-testid={`template-${t.type}`}>
-              <span className="text-2xl" aria-hidden="true">{t.icon}</span>
-              <span className="block mt-2 text-sm font-semibold text-ink">{t.title}</span>
-              <span className="block mt-1 text-xs text-muted">{t.body}</span>
+            <button key={t.type} onClick={() => setEditing(blank(t.type))} className="text-left bg-white border border-line rounded-2xl p-5 hover:border-ink min-h-[104px]" data-testid={`template-${t.type}`}>
+              <span className="block text-[15px] font-semibold text-ink">{t.title}</span>
+              <span className="block mt-1 text-sm text-muted">{t.body}</span>
             </button>
           ))}
+          <Link href="/admin/expiry" prefetch={false} className="bg-white border border-line rounded-2xl p-5 hover:border-ink min-h-[104px]" data-testid="template-expiry">
+            <span className="block text-[15px] font-semibold text-ink">Clear stock near its date</span>
+            <span className="block mt-1 text-sm text-muted">See what expires soon and put it on offer in two taps.</span>
+          </Link>
         </div>
       </section>
     </div>
   )
 }
 
-function ProductPicker({ products, value, onChange, testId }: { products: P[]; value: string[]; onChange: (ids: string[]) => void; testId: string }) {
+function ProductPicker({ products, value, onChange, testId, percent }: { percent?: number; products: P[]; value: string[]; onChange: (ids: string[]) => void; testId: string }) {
   const [q, setQ] = useState('')
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase()
@@ -190,7 +233,17 @@ function ProductPicker({ products, value, onChange, testId }: { products: P[]; v
             <label className="flex items-center gap-3 px-4 min-h-[48px] text-sm cursor-pointer hover:bg-sand">
               <input type="checkbox" checked={value.includes(p.id)} onChange={(e) => onChange(e.target.checked ? [...value, p.id] : value.filter((x) => x !== p.id))} />
               <span className="flex-1">{p.name}</span>
-              <span className="text-xs text-muted">{p.price !== null ? `RM ${p.price.toFixed(2)}` : ''}</span>
+              {p.price !== null && (
+                <span className="text-sm text-muted tabular-nums whitespace-nowrap">
+                  {percent && value.includes(p.id) ? (
+                    <>
+                      <span className="line-through">{formatSen(Math.round(p.price * 100))}</span> <strong className="text-ink">{formatSen(promoUnitPrice(Math.round(p.price * 100), percent))}</strong>
+                    </>
+                  ) : (
+                    formatSen(Math.round(p.price * 100))
+                  )}
+                </span>
+              )}
             </label>
           </li>
         ))}
@@ -237,8 +290,8 @@ function PromoEditor({ promo, products, saving, error, onCancel, onSave }: {
   const t = TEMPLATES.find((x) => x.type === p.type)!
   return (
     <div className="space-y-5 max-w-2xl" data-testid="promo-editor">
-      <button onClick={onCancel} className="text-xs text-muted hover:text-ink">&larr; Back to sale events</button>
-      <h1 className="font-heading text-ink text-2xl md:text-3xl">{t.icon} {t.title}</h1>
+      <button onClick={onCancel} className="text-sm underline underline-offset-4 text-ink min-h-[44px]">Back to sale events</button>
+      <h1 className="font-heading text-ink text-2xl md:text-3xl">{t.title}</h1>
 
       <div>
         <label htmlFor="promo-name" className={label}>Sale name</label>
@@ -253,6 +306,21 @@ function PromoEditor({ promo, products, saving, error, onCancel, onSave }: {
           <label htmlFor="promo-end" className={label}>Ends (optional)</label>
           <input id="promo-end" type="date" className={field} value={p.endDate ?? ''} onChange={(e) => setP({ ...p, endDate: e.target.value || undefined })} />
         </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2" role="group" aria-label="How long">
+        {([['3 days', 3], ['1 week', 7], ['2 weeks', 14], ['1 month', 30]] as const).map(([text, n]) => {
+          const start = p.startDate ?? klToday()
+          const on = p.endDate === plusDays(start, n - 1)
+          return (
+            <button key={n} type="button" aria-pressed={on} onClick={() => setP({ ...p, startDate: start, endDate: plusDays(start, n - 1) })} className={cn('px-4 min-h-[44px] rounded-full text-sm border', on ? 'bg-ink text-paper border-ink' : 'bg-white border-line text-ink')}>
+              {text}
+            </button>
+          )
+        })}
+        <button type="button" aria-pressed={!p.endDate} onClick={() => setP({ ...p, endDate: undefined })} className={cn('px-4 min-h-[44px] rounded-full text-sm border', !p.endDate ? 'bg-ink text-paper border-ink' : 'bg-white border-line text-ink')}>
+          No end
+        </button>
       </div>
 
       {p.badgeConfig && (
@@ -290,7 +358,7 @@ function PromoEditor({ promo, products, saving, error, onCancel, onSave }: {
           </div>
           <div>
             <span className={label}>Products</span>
-            <ProductPicker products={products} value={p.badgeConfig.productIds} onChange={(ids) => setP({ ...p, badgeConfig: { ...p.badgeConfig!, productIds: ids } })} testId="badge-products" />
+            <ProductPicker products={products} value={p.badgeConfig.productIds} onChange={(ids) => setP({ ...p, badgeConfig: { ...p.badgeConfig!, productIds: ids } })} testId="badge-products" percent={p.badgeConfig.discountPercent} />
           </div>
         </>
       )}
@@ -346,7 +414,7 @@ function PromoEditor({ promo, products, saving, error, onCancel, onSave }: {
 
       {(local || error) && <p role="alert" className="text-sm text-clay">{local || error}</p>}
       <div className="flex gap-3">
-        <button onClick={submit} disabled={saving} className="flex-1 bg-ink text-paper rounded-lg min-h-[56px] text-sm font-semibold uppercase tracking-[0.15em] disabled:opacity-50">
+        <button onClick={submit} disabled={saving} className="flex-1 bg-ink text-paper rounded-lg min-h-[56px] text-base font-semibold disabled:opacity-50">
           {saving ? 'Saving…' : 'Save sale'}
         </button>
         <button onClick={onCancel} className="px-6 border border-line rounded-lg min-h-[56px] text-sm">Cancel</button>

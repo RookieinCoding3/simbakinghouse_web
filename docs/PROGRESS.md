@@ -23,14 +23,23 @@ Courier collection is hidden for now: `COURIER_PICKUP_ON` in
 
 ## The shop front
 
-Home asks **What are you baking?** (search + `/bake/<slug>` pages), then
-offers, ready-made sets and every aisle in turn. Bakes and sets are matched
-by product name in `lib/storefront/bakes.ts`: renaming a product in the admin
-can drop it from a set. The menu (phones, iPads) lists every page.
+Quiet on purpose: one background, one photo, search, then the shop as one
+grid with aisle tabs. No coloured bands. "What are you baking?" lives in the
+menu and on `/bake/<slug>`; bakes are matched by product name in
+`lib/storefront/bakes.ts`. Fonts are kept in `app/fonts`, so a build never
+waits for Google.
+
+## The admin
+
+Opens on **Today** (to confirm, payment to check, to pack, ready), one next
+step per order. Also: **Expiry Dates** (take off the shelf, or put on an
+offer that ends by itself), **Sale Events** and **Sales Report** (website
+orders, by the day the payment was confirmed). Expiry only knows what is
+entered with "Add stock with a date".
 
 ## Left before launch
 
-- [ ] Sim checks the three ready-made sets and the "Goes well with" lists
+- [ ] Sim checks the "Goes well with" lists
 - [ ] Brighter photos for flour, colours and flavours (now dark grey)
 
 - [ ] Meta Business Verification for the portfolio that owns the WhatsApp account, then submit `otp_verification` (`WHATSAPP_SETUP.md`)

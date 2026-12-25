@@ -24,7 +24,7 @@ export interface PickBatch {
 const field = 'w-full bg-white border border-line rounded-lg py-3 px-4 text-ink text-base focus:outline-none focus:border-ink/50 min-h-[48px]'
 const label = 'block text-xs uppercase tracking-widest text-ink/70 mb-1.5'
 
-function Dialog({ title, onClose, children, testId }: { title: string; onClose: () => void; children: ReactNode; testId: string }) {
+export function Dialog({ title, onClose, children, testId }: { title: string; onClose: () => void; children: ReactNode; testId: string }) {
   return (
     <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={title} data-testid={testId}>
       <div className="absolute inset-0 bg-ink/50" onClick={onClose} />

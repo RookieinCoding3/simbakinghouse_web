@@ -1,7 +1,6 @@
 import { redirect } from 'next/navigation'
 
-// Live Orders is the owner's home screen; the old dashboard is Overview
-// (under More).
+// Today is the home screen: what to do next, then what to watch.
 export default function AdminHome() {
-  redirect('/admin/orders')
+  redirect('/admin/overview')
 }

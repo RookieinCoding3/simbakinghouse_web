@@ -84,7 +84,7 @@ for (const width of [375, 1440]) {
     await page.waitForURL(/\/products\?search=cocoa/)
     await card(page, 'Cocoa powder').waitFor()
     await page.goto(`${BASE_URL}/`)
-    const tab = page.getByTestId('category-tab').nth(1)
+    const tab = page.getByTestId('category-tab').last()
     await tab.click()
     assert((await tab.getAttribute('aria-selected')) === 'true', 'aisle tab not chosen')
     const more = page.getByTestId('hero-order-now')
