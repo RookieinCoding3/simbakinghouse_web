@@ -4,7 +4,7 @@ import { populatedCategories } from './categories'
 
 export interface ShopNav {
   total: number
-  bakes: { label: string; href: string; cover: string }[]
+  bakes: { label: string; href: string }[]
   aisles: { label: string; href: string; count: number }[]
 }
 
@@ -12,7 +12,7 @@ export interface ShopNav {
 export function shopNav(products: Product[]): ShopNav {
   return {
     total: products.length,
-    bakes: bakesFor(products).map((b) => ({ label: b.label, href: `/bake/${b.slug}`, cover: b.cover })),
+    bakes: bakesFor(products).map((b) => ({ label: b.label, href: `/bake/${b.slug}` })),
     aisles: populatedCategories(products).map((c) => ({ label: c.label, href: `/category/${c.slug}`, count: products.filter((p) => p.category === c.name).length })),
   }
 }

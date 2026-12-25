@@ -41,30 +41,14 @@ export default function SiteMenu({ nav }: { nav: ShopNav }) {
             </button>
           </div>
 
-          <Link href="/products" prefetch={false} onClick={close} className="mt-3 flex h-[52px] items-center justify-center rounded-md bg-espresso text-canvas text-[16px] font-medium">
-            Shop all {nav.total} products
-          </Link>
-
-          {nav.bakes.length > 0 && (
-            <>
-              <h2 className="mt-8 mb-2 font-heading text-display-sm">What are you baking?</h2>
-              <ul>
-                {nav.bakes.map((b) => (
-                  <li key={b.href}>
-                    <Link href={b.href} prefetch={false} onClick={close} className={`${row} py-1 text-[17px]`}>
-                      <span className="relative w-12 h-12 shrink-0 overflow-hidden rounded-md bg-studio">
-                        <Image src={b.cover} alt="" fill sizes="48px" className="object-cover" />
-                      </span>
-                      {b.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-
-          <h2 className="mt-8 mb-1 font-heading text-display-sm">Aisles</h2>
+          <h2 className="mt-4 mb-1 font-heading text-display-sm">Shop</h2>
           <ul className="divide-y divide-hairline">
+            <li>
+              <Link href="/products" prefetch={false} onClick={close} className={`${row} justify-between text-[17px]`}>
+                All products
+                <span className="text-[14px] text-stone tabular-nums">{nav.total}</span>
+              </Link>
+            </li>
             {nav.aisles.map((a) => (
               <li key={a.href}>
                 <Link href={a.href} prefetch={false} onClick={close} className={`${row} justify-between text-[17px]`}>
@@ -74,6 +58,21 @@ export default function SiteMenu({ nav }: { nav: ShopNav }) {
               </li>
             ))}
           </ul>
+
+          {nav.bakes.length > 0 && (
+            <>
+              <h2 className="mt-8 mb-1 font-heading text-display-sm">What are you baking?</h2>
+              <ul className="flex flex-wrap gap-x-6">
+                {nav.bakes.map((b) => (
+                  <li key={b.href}>
+                    <Link href={b.href} prefetch={false} onClick={close} className={`${row} text-[17px]`}>
+                      {b.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
 
           <ul className="mt-8 text-[16px]">
             <li>

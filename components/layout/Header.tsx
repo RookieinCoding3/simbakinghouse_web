@@ -10,11 +10,17 @@ import type { ShopNav } from '@/lib/storefront/nav'
 import CartButton from '@/components/cart/CartButton'
 import AccountButton from '@/components/auth/AccountButton'
 
+const LINKS = [
+  { label: 'Shop', href: '/products' },
+  { label: 'Your orders', href: '/orders' },
+  { label: 'Visit & pickup', href: '/visit' },
+  { label: 'About', href: '/about' },
+]
+
 /** 56px, frosted porcelain; a hairline appears once the page scrolls.
- *  The menu (every page) on phones and iPads, the aisles on a wide screen;
+ *  The menu (every page) on phones and iPads, four links on a wide screen;
  *  then search, account and the bag. */
 export default function Header({ nav }: { nav: ShopNav }) {
-  const items = [...nav.aisles.slice(0, 5), { label: 'Visit & pickup', href: '/visit' }]
   const pathname = usePathname()
   const [scrolled, setScrolled] = useState(false)
 
@@ -41,7 +47,7 @@ export default function Header({ nav }: { nav: ShopNav }) {
         </div>
 
         <ul className="hidden lg:flex items-center gap-7 text-[14px]">
-          {items.map((item) => (
+          {LINKS.map((item) => (
             <li key={item.href}>
               <Link
                 href={item.href}

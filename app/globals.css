@@ -12,9 +12,6 @@
   --c-stone: 110 98 91;      /* #6E625B secondary text */
   --c-hairline: 234 231 227; /* rgba(35,23,18,.08) on canvas, as a solid */
   --c-caramel: 140 90 60;    /* #8C5A3C the one accent */
-  --c-cocoa: 46 29 21;       /* #2E1D15 */
-  --c-butter: 240 223 180;   /* #F0DFB4 */
-  --c-pandan: 76 85 55;      /* #4C5537 */
 
   --c-paper: var(--c-canvas);
   --c-ink: var(--c-espresso);

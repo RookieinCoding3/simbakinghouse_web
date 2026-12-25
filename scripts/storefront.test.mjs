@@ -78,14 +78,18 @@ for (const width of [375, 1440]) {
     await page.screenshot({ path: `${SHOTS}/home-${width}.png`, fullPage: true })
   })
 
-  await check(`${tag} home: search box, a bake, a ready-made set, and the menu all lead into the shop`, async () => {
+  await check(`${tag} home: search box, aisle tabs, a bake and the menu all lead into the shop`, async () => {
     await page.getByTestId('home-search').fill('cocoa')
     await page.getByTestId('home-search').press('Enter')
     await page.waitForURL(/\/products\?search=cocoa/)
     await card(page, 'Cocoa powder').waitFor()
     await page.goto(`${BASE_URL}/`)
-    await page.getByTestId('bake-card').filter({ hasText: 'Cakes' }).click()
-    await page.waitForURL(/\/bake\/cakes$/)
+    const tab = page.getByTestId('category-tab').nth(1)
+    await tab.click()
+    assert((await tab.getAttribute('aria-selected')) === 'true', 'aisle tab not chosen')
+    const more = page.getByTestId('hero-order-now')
+    assert(/^\/category\//.test(await more.getAttribute('href')), 'aisle has no page of its own')
+    await page.goto(`${BASE_URL}/bake/cakes`)
     await page.getByTestId('bake-products').getByText('Red Velvet Cake Premix').waitFor()
     await page.getByRole('heading', { name: 'Goes well with' }).waitFor()
     await noSidewaysScroll(page)
@@ -102,13 +106,8 @@ for (const width of [375, 1440]) {
       assert(!(await menu.isVisible()), 'menu still open on the next page')
     } else {
       assert(!(await page.getByTestId('menu-button').isVisible()), 'menu button on a wide screen')
-      assert((await page.locator('header nav ul a').count()) >= 3, 'no aisles in the header')
+      assert((await page.locator('header nav ul a').count()) >= 3, 'no links in the header')
     }
-    await page.goto(`${BASE_URL}/`)
-    await page.getByTestId('add-set').first().click()
-    const text = await drawer(page).innerText()
-    for (const n of ['Fudge Brownie Cake', 'Anchor UHT Whipping Cream 200mL', 'French Vanilla 25mL']) assert(text.includes(n), `set: ${n} not in the bag`)
-    await page.evaluate(() => localStorage.clear())
     await page.goto(`${BASE_URL}/products`)
   })
 

@@ -113,26 +113,3 @@ export function bakesFor(products: Product[]): Bake[] {
 export function bakeOf(products: Product[], product: Product): Bake | undefined {
   return bakesFor(products).find((b) => b.main.some((p) => p.id === product.id))
 }
-
-export interface BakeSet {
-  id: string
-  title: string
-  line: string
-  items: Product[]
-  totalSen: number
-}
-
-const SETS: { id: string; title: string; line: string; items: string[] }[] = [
-  { id: 'brownies', title: 'Brownies, with cream', line: 'Dark fudge brownie, a little vanilla, whipped cream.', items: ['Fudge Brownie Cake', 'Anchor UHT Whipping Cream 200mL', 'French Vanilla'] },
-  { id: 'kuih-tea', title: 'A kuih table', line: 'Three kuih for one long afternoon tea.', items: ['Easy Huat Kuih', 'Yam Kuih', 'Cai Kuih'] },
-  { id: 'sunday-pancakes', title: 'Sunday pancakes', line: 'A tall stack, good butter, cream on top.', items: ['Pancake', 'Golden churn (250g)', 'Emborg Whipping Cream 200mL'] },
-]
-
-/** Ready-made sets, only when every item can be added with one tap. */
-export function setsFor(products: Product[]): BakeSet[] {
-  return SETS.flatMap((s) => {
-    const items = s.items.map((n) => byName(products, n)).filter((p): p is Product => !!p && buyable(p) && hasPhoto(p) && onlineUnits(p).length === 1)
-    if (items.length !== s.items.length) return []
-    return [{ id: s.id, title: s.title, line: s.line, items, totalSen: items.reduce((n, p) => n + onlineUnits(p)[0].priceSen, 0) }]
-  })
-}

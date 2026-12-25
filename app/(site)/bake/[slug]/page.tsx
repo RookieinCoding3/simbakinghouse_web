@@ -43,14 +43,14 @@ export default async function BakePage({ params }: Params) {
           itemListNode(bake.label, bake.main.map((p) => ({ name: p.name, path: productPath(p) }))),
         )}
       />
-      <section className="bg-cocoa text-canvas">
-        <div className="max-w-shop mx-auto md:grid md:grid-cols-2 md:items-center">
-          <div className="relative aspect-[5/4] md:order-2">
+      <section className="px-4 sm:px-6 pt-8 sm:pt-12">
+        <div className="max-w-shop mx-auto md:grid md:grid-cols-2 md:gap-14 md:items-center">
+          <div className="relative aspect-[2/1] md:aspect-[5/4] md:order-2 overflow-hidden rounded-md bg-studio">
             <Image src={bake.cover} alt="" fill priority sizes="(max-width: 768px) 100vw, 576px" className="object-cover" />
           </div>
-          <div className="px-4 sm:px-6 py-8 md:py-16">
-            <h1 className="font-heading text-display-lg sm:text-display-xl">{bake.label}</h1>
-            <p className="mt-3 max-w-[40ch] text-[17px] leading-relaxed text-canvas/85">{bake.intro}</p>
+          <div className="pt-7 md:pt-0">
+            <h1 className="font-heading text-espresso text-display-lg sm:text-display-xl">{bake.label}</h1>
+            <p className="mt-3 max-w-[40ch] text-[17px] leading-relaxed text-stone">{bake.intro}</p>
           </div>
         </div>
       </section>
@@ -67,7 +67,7 @@ export default async function BakePage({ params }: Params) {
       </section>
 
       {bake.pantry.length > 0 && (
-        <section className="bg-studio px-4 sm:px-6 py-12 sm:py-16">
+        <section className="px-4 sm:px-6 pb-12 sm:pb-16">
           <div className="max-w-shop mx-auto">
             <ProductRail title="Goes well with" products={bake.pantry.map(lean)} />
           </div>

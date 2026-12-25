@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Young_Serif, Plus_Jakarta_Sans } from 'next/font/google'
+import { Instrument_Serif, Plus_Jakarta_Sans } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import Header from '@/components/layout/Header'
 import Footer from '@/components/layout/Footer'
@@ -19,7 +19,7 @@ import { shopNav } from '@/lib/storefront/nav'
 import { SITE_URL } from '@/lib/site'
 import '../globals.css'
 
-const youngSerif = Young_Serif({
+const instrumentSerif = Instrument_Serif({
   weight: '400',
   subsets: ['latin'],
   variable: '--font-heading',
@@ -116,7 +116,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={`${youngSerif.variable} ${plusJakartaSans.variable}`}
+      className={`${instrumentSerif.variable} ${plusJakartaSans.variable}`}
     >
       <body className="antialiased bg-canvas text-espresso">
         <AppCheckInit />

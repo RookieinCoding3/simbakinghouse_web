@@ -11,7 +11,8 @@ import { productPath } from '@/lib/storefront/paths'
 import { PromoBadge, useProductPromo } from '@/components/storefront/Promotions'
 import AddToCart from './AddToCart'
 
-/** Photo on a studio surface, name, pack size, price; a round + in the
+/** Photo on a studio surface (multiplied, so white-background pack shots
+ *  and kitchen photos sit on the same soft tile), name, pack size, price; a round + in the
  *  photo's corner. The card links to the product's own page. */
 function ProductCard({ product, priority = false }: { product: Product; priority?: boolean }) {
   const { sellable, status } = productAvailability(product)
@@ -31,7 +32,7 @@ function ProductCard({ product, priority = false }: { product: Product; priority
             fill
             priority={priority}
             sizes="(max-width: 640px) 46vw, (max-width: 1024px) 30vw, 270px"
-            className={cn('object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]', !sellable && 'opacity-45 grayscale')}
+            className={cn('object-cover mix-blend-multiply', !sellable && 'opacity-45 grayscale')}
           />
         </Link>
         <div className="absolute bottom-2 right-2">

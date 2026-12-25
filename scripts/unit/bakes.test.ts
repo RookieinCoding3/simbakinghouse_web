@@ -1,6 +1,6 @@
-// The live catalogue's own names (Dec 2026) land in the right bakes and sets.
-import { bakesFor, setsFor, bakeOf } from '../../lib/storefront/bakes'
-import { favourites } from '../../lib/storefront/picks'
+// The live catalogue's own names (Dec 2026) land in the right bakes.
+import { bakesFor, bakeOf } from '../../lib/storefront/bakes'
+import { acrossAisles, favourites } from '../../lib/storefront/picks'
 import type { Product } from '../../types/product'
 import { test, eq, ok, done } from './harness'
 
@@ -29,14 +29,15 @@ test('nothing in stock: the bake is not shown; out-of-stock extras are left out'
   eq(bakeOf(all, all.find((x) => x.name === 'Pau Flour')!)?.slug, 'bread-pau')
 })
 
-test('sets: shown whole or not at all, with the real total', () => {
-  eq(setsFor(all).map((s) => [s.id, s.items.length, s.totalSen]), [['brownies', 3, 1500], ['kuih-tea', 3, 1500], ['sunday-pancakes', 3, 1500]])
-  eq(setsFor(all.map((x) => (x.name === 'Yam Kuih' ? { ...x, inStock: false } : x))).map((s) => s.id), ['brownies', 'sunday-pancakes'])
-})
-
 test('favourites are only real ones', () => {
   eq(favourites(all, []), [])
   eq(favourites(all.map((x) => (x.name === 'Pancake' ? { ...x, isBestSeller: true } : x)), ['Yam Kuih', 'gone']).map((x) => x.name), ['Pancake', 'Yam Kuih'])
+})
+
+test('the first products show every aisle, and none is lost', () => {
+  const list = acrossAisles(all)
+  eq(new Set(list.slice(0, 4).map((x) => x.category)).size, 4)
+  eq(list.map((x) => x.id).sort(), all.map((x) => x.id).sort())
 })
 
 test('search copy fits: titles up to 60, descriptions 145–155', () => {

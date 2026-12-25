@@ -96,7 +96,7 @@ export default async function ProductPage({ params }: Params) {
 
         <div className="mt-4 grid gap-8 md:grid-cols-2 md:gap-12">
           <div className="relative aspect-[4/5] overflow-hidden rounded-md bg-studio">
-            <Image src={product.imageUrl} alt={product.name} fill priority sizes="(max-width: 768px) 92vw, 560px" className="object-cover" />
+            <Image src={product.imageUrl} alt={product.name} fill priority sizes="(max-width: 768px) 92vw, 560px" className="object-cover mix-blend-multiply" />
           </div>
 
           <div className="md:pt-6">
