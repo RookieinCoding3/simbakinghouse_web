@@ -2,10 +2,12 @@ import { unstable_cache } from 'next/cache'
 import { getAdminDb } from '@/lib/firebase/admin'
 
 const DAYS = 90
+// Fewer orders than this is a few tests or one regular, not a favourite.
+const MIN_ORDERS = 5
 
 /**
  * Product ids by how many times they were ordered online in the last 90
- * days (cancelled orders left out), most first. Cached for 6 hours so the
+ * days (cancelled orders left out), most first, from MIN_ORDERS up. Cached for 6 hours so the
  * home page's regular refresh doesn't re-read the orders each time. Never
  * throws: without Admin credentials (local dev) it is simply empty, and the
  * home page shows Sim's flagged best sellers only.
@@ -25,12 +27,12 @@ export const frequentlyBoughtIds = unstable_cache(
           count.set(id, (count.get(id) ?? 0) + 1)
         }
       }
-      return [...count.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id)
+      return [...count.entries()].filter(([, n]) => n >= MIN_ORDERS).sort((a, b) => b[1] - a[1]).map(([id]) => id)
     } catch {
       return []
     }
   },
-  ['frequently-bought-v1'],
+  ['frequently-bought-v2'],
   { revalidate: 6 * 3600 },
 )
 
