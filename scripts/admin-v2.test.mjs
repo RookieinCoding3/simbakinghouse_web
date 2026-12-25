@@ -160,7 +160,7 @@ await check('iPad: left sidebar (Live Orders, Products, Store Settings; More: Ov
   assert(links.every((h) => h >= 48), `touch targets ${links.join(',')}`)
 })
 
-await check('iPad overview: 4 stat cards, live queue with the new order, expiring batches, low stock; Check payment → Verify payment holds stock', async () => {
+await check('iPad overview: 4 stat cards, live queue with the new order, expiring batches, low stock; Confirm order → Verify payment holds stock', async () => {
   await ipad.goto(`${BASE_URL}/admin/overview`)
   for (const id of ['stat-action', 'stat-revenue', 'stat-expiring', 'stat-low', 'fulfilment-queue', 'expiring-list', 'low-list']) await ipad.getByTestId(id).waitFor()
   const card = ipad.getByTestId('queue-order').filter({ hasText: 'AP flour 1kg' }).filter({ has: ipad.getByTestId('queue-check-payment') }).first()
@@ -168,6 +168,7 @@ await check('iPad overview: 4 stat cards, live queue with the new order, expirin
   await ipad.screenshot({ path: `${SHOTS}/dashboard-1180.png`, fullPage: true })
   const orderId = (await card.locator('a').first().innerText()).trim()
   await card.getByTestId('queue-check-payment').click()
+  await ipad.getByTestId('confirm-order').click()
   await ipad.getByTestId('verify-payment').click()
   let o
   for (let i = 0; i < 40; i++) {

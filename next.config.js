@@ -44,6 +44,10 @@ const securityHeaders = [
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
+  // Enforced now: nothing here is used by any page (no plugins, no <base>,
+  // no framing, no forms posting elsewhere). The full policy above is still
+  // report-only.
+  { key: 'Content-Security-Policy', value: "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" },
   { key: 'Content-Security-Policy-Report-Only', value: cspDirectives },
 ]
 

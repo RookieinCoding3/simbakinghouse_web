@@ -7,6 +7,7 @@ import { doc, onSnapshot } from 'firebase/firestore'
 import { db } from '@/lib/firebase/config'
 import { auth } from '@/lib/firebase/auth'
 import { buildAdminWhatsAppLink } from '@/lib/waLinks'
+import { manualOrderText, type OrderMessage } from '@/lib/orderMessages'
 import { useAdminSession } from '@/lib/admin/AdminSession'
 import { recordReads } from '@/lib/admin/readMetrics'
 import { adminFetch, AdminApiError } from '@/lib/admin/api'
@@ -53,6 +54,7 @@ const big = 'w-full min-h-[56px] font-semibold text-sm uppercase tracking-[0.12e
 export default function OrderDetail({ docId, embedded = false }: { docId: string; embedded?: boolean }) {
   const { user } = useAdminSession()
   const [order, setOrder] = useState<AdminOrder | null>(null)
+  const [raw, setRaw] = useState<Record<string, unknown>>({})
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
   const [confirmedTotalInput, setConfirmedTotalInput] = useState('')
@@ -73,6 +75,7 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
       (snap) => {
         recordReads(1)
         if (!snap.exists()) return setLoadState('missing')
+        setRaw({ orderId: snap.id, ...snap.data() })
         setOrder(normalizeOrder(snap.id, snap.data()))
         setLoadState('ready')
       },
@@ -185,7 +188,10 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
   const pending = order.status === 'new' || order.status === 'confirmed' || order.status === 'awaiting_payment'
   const legacyAccept = order.status === 'new' && order.priceToConfirm && order.confirmedTotal === null
   const total = order.confirmedTotal ?? order.estimatedTotal
-  const lastMessage = order.status === 'cancelled' ? 'order_cancelled' : order.status === 'ready' ? 'order_ready' : order.status === 'paid' ? 'payment_verified' : pending ? 'order_confirmed' : null
+  const toConfirm = order.status === 'new' && !legacyAccept
+  const lastMessage: OrderMessage | null = order.status === 'cancelled' ? 'order_cancelled' : order.status === 'ready' ? 'order_ready' : order.status === 'paid' ? 'payment_verified' : pending && order.status !== 'new' ? 'order_confirmed' : null
+  // "mock" = automatic sending isn't switched on: nothing really went out.
+  const reallySent = !!lastMessage && order.notifications.some((n) => n.key === lastMessage && n.ok && n.mode !== 'mock')
 
   return (
     <div className="space-y-6 max-w-2xl" data-testid="order-detail">
@@ -313,7 +319,16 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
         </div>
       )}
 
-      {pending && !legacyAccept && (
+      {toConfirm && (
+        <section className="space-y-2" aria-label="Confirm">
+          <button onClick={() => updateStatus('confirmed', {}, 'Confirmed. The customer can now pay.')} disabled={busy} className={cn(big, 'bg-[#1F7A4D] hover:bg-[#186640] text-white')} data-testid="confirm-order">
+            ✓ Confirm order
+          </button>
+          <p className="text-sm text-muted">Check the items are on the shelf first. The customer is then asked to pay {formatRM(total)}. If something is missing, cancel below with the reason.</p>
+        </section>
+      )}
+
+      {pending && !legacyAccept && (!toConfirm || order.receiptPath) && (
         <section className="space-y-3" aria-label="Payment">
           {order.receiptPath ? (
             <div className="border border-line bg-white p-3 space-y-2" data-testid="receipt-panel">
@@ -335,7 +350,7 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
             <p className="text-sm text-muted border border-dashed border-line px-3 py-2">No receipt uploaded yet. Verify only if you have seen the payment (e.g. paid at the counter).</p>
           )}
           <button
-            onClick={() => updateStatus('paid', {}, 'Payment verified. The customer was told on WhatsApp.')}
+            onClick={() => updateStatus('paid', {}, 'Payment verified. Now pack the order.')}
             disabled={busy}
             className={cn(big, order.receiptPath ? 'bg-[#1F7A4D] hover:bg-[#186640] text-white' : 'border border-ink text-ink')}
             data-testid="verify-payment"
@@ -346,7 +361,7 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
       )}
 
       {order.status === 'paid' && (
-        <button onClick={() => updateStatus('ready', {}, 'Marked ready. The customer got the pickup message and QR.')} disabled={busy} className={cn(big, 'bg-ink hover:bg-clay text-paper')} data-testid="mark-ready">
+        <button onClick={() => updateStatus('ready', {}, 'Marked ready. The pickup QR is on the customer’s order page.')} disabled={busy} className={cn(big, 'bg-ink hover:bg-clay text-paper')} data-testid="mark-ready">
           Mark ready &amp; notify
         </button>
       )}
@@ -359,7 +374,7 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
           <div className="flex items-center gap-4 border border-line bg-white p-3">
             <PickupQr orderId={order.orderId} size={96} />
             <div className="text-sm space-y-2">
-              <p className="text-ink">Bag tag: the customer&apos;s pickup QR.</p>
+              <p className="text-ink">Bag tag: scan it to open this order.</p>
               <button onClick={printTag} className="border border-ink px-4 min-h-[40px] text-xs font-semibold uppercase tracking-widest" data-testid="print-tag">
                 Print bag tag
               </button>
@@ -380,11 +395,23 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
           <ul className="text-xs space-y-1" data-testid="notifications">
             {order.notifications.map((n, i) => (
               <li key={i} className={n.ok ? 'text-ink/80' : 'text-[#B42318]'}>
-                {n.ok ? '✓' : '✕'} {MESSAGE_LABEL[n.key] ?? n.key} · {formatCreatedAt(new Date(n.at))}
+                {n.ok ? (n.mode === 'mock' ? '○' : '✓') : '✕'} {MESSAGE_LABEL[n.key] ?? n.key}
+                {n.ok && n.mode === 'mock' && ' (test mode, not really sent)'} · {formatCreatedAt(new Date(n.at))}
                 {!n.ok && n.error && ` · ${n.error}`}
               </li>
             ))}
           </ul>
+        )}
+        {lastMessage && order.customerPhone && !reallySent && (
+          <a
+            href={buildAdminWhatsAppLink(order.customerPhone, manualOrderText(lastMessage, raw, window.location.origin))}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(big, 'flex items-center justify-center border border-[#1F7A4D] text-[#1F5E3B]')}
+            data-testid="send-manually"
+          >
+            Send “{MESSAGE_LABEL[lastMessage]}” myself
+          </a>
         )}
         <div className="flex flex-wrap gap-3 text-xs">
           {lastMessage && order.customerPhone && (
@@ -421,7 +448,7 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
                 <button
                   onClick={async () => {
                     if (!cancelReason.trim()) return setError('Enter a reason')
-                    if (await updateStatus('cancelled', { cancelReason: cancelReason.trim() }, 'Cancelled. The customer got the reason and a reorder link.')) setShowCancelForm(false)
+                    if (await updateStatus('cancelled', { cancelReason: cancelReason.trim() }, 'Cancelled. The reason and a reorder button are on the customer’s order page.')) setShowCancelForm(false)
                   }}
                   disabled={busy}
                   className="flex-1 bg-clay text-paper min-h-[48px] font-medium text-xs uppercase tracking-[0.2em] disabled:opacity-50"

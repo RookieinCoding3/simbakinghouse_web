@@ -12,7 +12,7 @@ import type { PublicOrderView, OrderStatus } from '@/types/order'
 type MyOrder = PublicOrderView & { accessToken: string | null }
 
 const STATUS_LABEL: Record<OrderStatus, string> = {
-  new: 'Waiting for payment',
+  new: 'Waiting for us to confirm',
   confirmed: 'Awaiting payment',
   awaiting_payment: 'Awaiting payment',
   paid: 'Packing your order',

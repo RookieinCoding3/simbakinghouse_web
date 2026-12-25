@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { readShopSettingsAdmin } from '@/lib/server/shopSettings'
 import { loadOrderForCustomer } from '@/lib/server/orderAccess'
 import { toPublicOrderView } from '@/lib/orderPublicView'
+import { pickupCodeFor } from '@/lib/server/pickupCode'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       order.receiptPath && order.accessToken
         ? `/api/orders/${encodeURIComponent(order.orderId)}/receipt?t=${encodeURIComponent(order.accessToken)}&v=${encodeURIComponent(order.receiptUploadedAt ?? '')}`
         : undefined
-    return NextResponse.json(toPublicOrderView(order, { qrAvailable: !!settings.duitNowQrPath, receiptUrl }), {
+    return NextResponse.json(toPublicOrderView(order, { qrAvailable: !!settings.duitNowQrPath, receiptUrl, pickupCode: pickupCodeFor(order.orderId, order.accessToken) ?? undefined }), {
       headers: { 'Cache-Control': 'no-store' },
     })
   } catch (error) {

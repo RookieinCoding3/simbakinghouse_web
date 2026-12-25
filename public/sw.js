@@ -2,7 +2,7 @@
 // fallback and speeds up repeat visits by caching static assets. Deliberately
 // does NOT cache anything under /api/ — orders, order status, settings and
 // analytics must always hit the network, never serve stale or cached data.
-const CACHE_NAME = 'sbh-static-v2'
+const CACHE_NAME = 'sbh-static-v3'
 const OFFLINE_URL = '/offline.html'
 
 const PRECACHE_URLS = [
@@ -59,4 +59,40 @@ self.addEventListener('fetch', (event) => {
       })
     )
   }
+})
+
+// Order alerts for the shop's staff (lib/server/ownerPush.ts). Customers are
+// never signed up for these.
+self.addEventListener('push', (event) => {
+  let m = {}
+  try {
+    m = event.data ? event.data.json() : {}
+  } catch {}
+  event.waitUntil(
+    self.registration.showNotification(m.title || 'Sim Baking House', {
+      body: m.body || '',
+      tag: m.tag,
+      renotify: !!m.tag,
+      icon: '/admin-icon-192.png',
+      data: { path: m.path },
+    })
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const wanted = event.notification.data && event.notification.data.path
+  const path = typeof wanted === 'string' && wanted.startsWith('/admin') ? wanted : '/admin/orders'
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (list) => {
+      const open = list.find((c) => new URL(c.url).pathname.startsWith('/admin'))
+      if (open) {
+        await open.focus()
+        try {
+          return await open.navigate(path)
+        } catch {}
+      }
+      return self.clients.openWindow(path)
+    })
+  )
 })

@@ -201,6 +201,16 @@ export default function LiveOrdersPage() {
     }
   }
 
+  // Search results are a snapshot: after an order moves, look again so its
+  // card doesn't keep the old status. (No dependency list: always the
+  // latest runSearch.)
+  useEffect(() => {
+    if (!results) return
+    const again = () => void runSearch(results.q)
+    window.addEventListener('sbh-admin-changed', again)
+    return () => window.removeEventListener('sbh-admin-changed', again)
+  })
+
   const shown = results ? results.orders : orders
   const hasMore = !results && !fromCache && (more ? more.full : livePage.full)
   if (testFault('render-orders')) throw new Error('test fault: orders render')

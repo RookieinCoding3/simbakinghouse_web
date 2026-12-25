@@ -28,5 +28,6 @@ export function PaymentChip({ order }: { order: AdminOrder }) {
         Receipt to check
       </span>
     )
-  return <span className="text-[10px] uppercase tracking-wide font-semibold px-1.5 py-0.5 rounded border border-line text-muted">Unpaid</span>
+  if (order.status === 'new') return <span className="text-[10px] uppercase tracking-wide font-semibold px-1.5 py-0.5 rounded bg-[#B42318] text-white">To confirm</span>
+  return <span className="text-[10px] uppercase tracking-wide font-semibold px-1.5 py-0.5 rounded border border-line text-muted">Waiting for payment</span>
 }

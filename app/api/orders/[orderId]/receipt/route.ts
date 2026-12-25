@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { FieldValue } from 'firebase-admin/firestore'
 import { getAdminStorage } from '@/lib/firebase/admin'
 import { loadOrderForCustomer } from '@/lib/server/orderAccess'
@@ -6,6 +6,7 @@ import { paymentDue } from '@/lib/orderPublicView'
 import { sniffImage, storageFileResponse } from '@/lib/server/images'
 import { hitRateLimit } from '@/lib/server/rateLimit'
 import { getClientIp, hashIp } from '@/lib/clientIp'
+import { pushToOwners } from '@/lib/server/ownerPush'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -38,7 +39,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (!found) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const { order, ref } = found
     if (!paymentDue(order)) {
-      return NextResponse.json({ error: order.status === 'cancelled' ? 'This order was cancelled.' : 'Payment for this order is already verified.' }, { status: 409 })
+      return NextResponse.json({ error: order.status === 'cancelled' ? 'This order was cancelled.' : order.status === 'new' ? 'Please wait for us to confirm this order before paying.' : 'Payment for this order is already verified.' }, { status: 409 })
     }
 
     const limit = await hitRateLimit(`rcpt_${hashIp(getClientIp(request)).slice(0, 40)}`, 30, 3600_000)
@@ -67,6 +68,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     // The replaced receipt isn't needed any more.
     if (order.receiptPath && order.receiptPath !== path) await bucket.file(order.receiptPath).delete().catch(() => {})
 
+    after(() => pushToOwners({ title: `Receipt for ${orderId}`, body: 'Check the payment, then verify it.', path: `/admin/orders/${orderId}`, tag: `${orderId}:receipt` }))
     return NextResponse.json({ ok: true, receiptUploadedAt: now.toISOString() })
   } catch (error) {
     console.error('[orders/receipt] upload failed:', error)

@@ -129,6 +129,10 @@ export interface PublicOrderView {
   discounts: { name: string; discountSen: number }[]
   /** Older orders with "Ask for price" lines, waiting for Sim's total. */
   awaitingTotal: boolean
+  /** Placed; Sim hasn't confirmed it yet, so there is nothing to pay. */
+  awaitingConfirmation: boolean
+  /** The secret half of the pickup QR (only while the order is ready). */
+  pickupCode?: string
   /** Payment is still to be made (QR + receipt upload shown). */
   paymentDue: boolean
   /** A DuitNow QR is set up in Store Settings. */

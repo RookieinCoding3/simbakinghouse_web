@@ -38,17 +38,17 @@ comment in `firestore.rules`), so this can only be done from the Console:
 
 ## 3. Firebase App Check (Phase 5.3)
 
-Defends `/api/orders` (order creation) and every direct client Firestore/
-Storage read or write against scripted abuse. Optional until set up — the
+Defends every direct browser Firestore/Storage read or write against
+scripted abuse. (`/api/orders` does not check App Check tokens; it has its
+own rate limits, checkout timing check and WhatsApp code.) Optional until set up — the
 site works identically without it, just without this extra layer.
 
 1. Firebase Console → App Check → register this web app → provider:
    **reCAPTCHA v3** → create/paste a reCAPTCHA v3 site key (from
    [Google's reCAPTCHA admin console](https://www.google.com/recaptcha/admin)).
 2. Set `NEXT_PUBLIC_RECAPTCHA_SITE_KEY` in the deployment's environment
-   variables to that site key. This alone makes the client start attaching
-   tokens (`lib/firebase/appCheck.ts`) and makes `/api/orders` start
-   requiring a valid one (`app/api/orders/route.ts`).
+   variables to that site key. This makes the browser start attaching
+   tokens (`lib/firebase/appCheck.ts`).
 3. Firebase Console → App Check → Firestore, and → Storage → **Enforce**.
    Do this only after step 2 is live and working, or legitimate requests
    from a not-yet-updated deployment will start failing.
@@ -118,3 +118,16 @@ to it plus Firestore export permission.
   `lib/firebase/admin.ts`, which is never imported from a Client Component
   — confirmed nothing under `'use client'` imports it, so these secrets
   never reach the browser bundle.
+
+## 7. Protections in the order flow
+
+- **Pickup QR**: the customer's QR holds a code derived (HMAC) from the order
+  and the server secret. It is given out only while the order is `ready`, and
+  only a signed-in admin can use it. A wrong code never completes an order.
+  The bag tag QR has no code, so scanning it only opens the order.
+- **Payment**: the DuitNow QR and receipt upload stay closed until the order
+  is confirmed in the admin.
+- **Order alerts** (`pushSubscriptions`): readable by the server only. The
+  server calls only Apple, Google, Mozilla and Microsoft push addresses, and
+  a device stops getting alerts once its owner is no longer an admin.
+- **Packages**: run `npm audit --omit=dev` before each release.

@@ -29,7 +29,7 @@ const order = (id, over) => ({
   estimatedTotal: 25.9, estimatedTotalSen: 2590, priceToConfirm: false, confirmedTotal: null, createdAt: now, updatedAt: now, statusHistory: [{ status: 'new', at: now }],
   ...over,
 })
-await d.collection('orders').doc('SBH-0101').set(order('SBH-0101', { customerName: 'Mei Ling', customerPhone: '60123456789', phoneLast4: '6789', paymentStatus: 'receipt_uploaded', receiptPath: 'private/receipt_SBH-0101_1.png', receiptUploadedAt: now }))
+await d.collection('orders').doc('SBH-0101').set(order('SBH-0101', { status: 'confirmed', confirmedTotal: 25.9, confirmedTotalSen: 2590, customerName: 'Mei Ling', customerPhone: '60123456789', phoneLast4: '6789', paymentStatus: 'receipt_uploaded', receiptPath: 'private/receipt_SBH-0101_1.png', receiptUploadedAt: now }))
 await d.collection('orders').doc('SBH-0102').set(order('SBH-0102', { customerName: 'Ahmad Faiz', customerPhone: '60193456789', phoneLast4: '6789' }))
 await d.collection('orders').doc('SBH-0103').set(order('SBH-0103', { customerName: 'Priya', customerPhone: '60161112222', phoneLast4: '2222', status: 'paid', paymentStatus: 'verified', confirmedTotal: 25.9 }))
 
@@ -76,6 +76,37 @@ await check('search by last 4 digits lists both customers who share them, distin
   await ipad.screenshot({ path: `${OUT}/02-ipad-search-6789.png` })
 })
 
+await check('new order: Confirm first (no Verify payment yet); then a ready-typed WhatsApp message to send', async () => {
+  await ipad.locator('[data-order-id="SBH-0102"]').click()
+  const detail = ipad.getByTestId('order-split-detail')
+  await detail.getByTestId('confirm-order').waitFor()
+  assert((await detail.getByTestId('verify-payment').count()) === 0, 'Verify payment offered before Confirm')
+  await ipad.screenshot({ path: `${OUT}/02b-ipad-confirm.png` })
+  await detail.getByTestId('confirm-order').click()
+  await waitForDoc('orders', 'SBH-0102', (o) => o.status === 'confirmed' && o.confirmedTotalSen === 2590)
+  await waitForDoc('orders', 'SBH-0102', (o) => (o.notifications ?? []).some((n) => n.key === 'order_confirmed'))
+  const href = decodeURIComponent(await detail.getByTestId('send-manually').getAttribute('href'))
+  assert(href.startsWith('https://wa.me/60193456789?text=') && href.includes('SBH-0102') && href.includes('RM 25.90') && href.includes('/order/SBH-0102?t=tok-SBH-0102'), href)
+  await ipad.locator('[data-order-id="SBH-0102"]').getByText('Waiting for payment').waitFor() // the search result card too
+  await ipad.screenshot({ path: `${OUT}/02c-ipad-confirmed.png` })
+})
+
+await check('order alerts: admins only; only real push services accepted; saved and removed', async () => {
+  const call = (method, body, headers = { Authorization: `Bearer ${owner.idToken}` }) =>
+    fetch(`${BASE_URL}/api/admin/push`, { method, headers: { 'Content-Type': 'application/json', ...headers }, ...(body && { body: JSON.stringify(body) }) })
+  assert((await call('GET', null, {})).status === 401, 'key given without sign-in')
+  const { publicKey } = await (await call('GET')).json()
+  assert(Buffer.from(publicKey, 'base64url').length === 65, `key ${publicKey}`)
+  const keys = { p256dh: publicKey, auth: 'AAAAAAAAAAAAAAAAAAAAAA' }
+  for (const endpoint of ['http://fcm.googleapis.com/x', 'https://evil.example/x', 'https://fcm.googleapis.com.evil.example/x', 'https://127.0.0.1/x']) {
+    assert((await call('POST', { subscription: { endpoint, keys } })).status === 400, `accepted ${endpoint}`)
+  }
+  const endpoint = 'https://fcm.googleapis.com/fcm/send/test-device'
+  assert((await call('POST', { subscription: { endpoint, keys } })).ok, 'real device refused')
+  assert((await d.collection('pushSubscriptions').get()).size === 1, 'device not saved')
+  assert((await call('DELETE', { endpoint })).ok && (await d.collection('pushSubscriptions').get()).size === 0, 'device not removed')
+})
+
 await check('receipt shown; Verify payment → paid, customer messaged', async () => {
   await ipad.locator('[data-order-id="SBH-0101"]').click()
   const detail = ipad.getByTestId('order-split-detail')
@@ -94,6 +125,30 @@ await check('Mark ready & notify → ready, bag-tag QR, order_ready message', as
   await ipad.getByTestId('mark-ready').click()
   await waitForDoc('orders', 'SBH-0101', (o) => o.status === 'ready')
   await waitForDoc('orders', 'SBH-0101', (o) => (o.notifications ?? []).some((n) => n.key === 'order_ready'))
+})
+
+await check('scanning the customer\'s pickup QR completes the order by itself; again → warning; not ready → warning', async () => {
+  const ready = order('SBH-0110', { status: 'ready', paymentStatus: 'verified', customerName: 'Scan Me', customerPhone: '60161113333', phoneLast4: '3333', confirmedTotal: 25.9 })
+  await d.collection('orders').doc('SBH-0110').set(ready)
+  const view = await (await fetch(`${BASE_URL}/api/orders/SBH-0110?t=${ready.accessToken}`)).json()
+  await ipad.getByTestId('scan-button').click()
+  const modal = ipad.getByTestId('scan-modal')
+  const scan = async (text) => {
+    await modal.getByTestId('scan-manual').fill(text) // same path as the camera
+    await modal.getByRole('button', { name: 'Open' }).click()
+  }
+  await scan(`SBH-0110.${view.pickupCode}`)
+  await modal.getByText('✓ Done, marked collected').waitFor()
+  await waitForDoc('orders', 'SBH-0110', (o) => o.status === 'collected')
+  await ipad.screenshot({ path: `${OUT}/04b-ipad-scan-done.png` })
+  await modal.getByRole('button', { name: 'Scan another' }).click()
+  await scan(`SBH-0110.${view.pickupCode}`)
+  await modal.getByText('Already collected').waitFor()
+  await modal.getByRole('button', { name: 'Scan another' }).click()
+  await scan('SBH-0103.00000000000000000000')
+  await modal.getByText('Not completed').waitFor()
+  assert((await d.collection('orders').doc('SBH-0103').get()).data().status === 'paid', 'unready order moved')
+  await modal.getByRole('button', { name: 'Close scanner' }).click()
 })
 
 await check('Scan Order QR → that order, Mark collected', async () => {

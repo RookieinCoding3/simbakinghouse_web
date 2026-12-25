@@ -56,7 +56,7 @@ await check(ON ? 'checkout works end to end with the on-page code' : 'checkout f
     await page.waitForTimeout(3200)
     await page.getByTestId('place-order').click()
     await page.waitForURL(/\/order\/SBH-\d+\?t=/, { timeout: 20000 })
-    await page.getByTestId('pay-block').waitFor()
+    await page.getByText('Waiting for Sim to confirm').waitFor()
     await page.screenshot({ path: `${OUT}/order-test-mode.png` })
   } else {
     await page.getByText(/can't send verification codes right now/).waitFor()

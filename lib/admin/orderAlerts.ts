@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { collection, onSnapshot, orderBy, query, where } from 'firebase/firestore'
 import { db } from '@/lib/firebase/config'
+import { turnOffPush, turnOnPush, type PushState } from './devicePush'
 
-// New-order and new-receipt alerts for the admin: a live Firestore listener
-// on orders changed since this page opened, a short chime (Web Audio, no
-// sound file) and a browser notification. Off until Sim switches it on —
+// New-order and new-receipt alerts for the admin. Open: a live Firestore
+// listener on orders changed since this page opened, and a short chime (Web
+// Audio, no sound file). Closed or in the background: a push notification
+// to this device (devicePush.ts). Off until Sim switches it on —
 // browsers only allow sound and notifications after a tap anyway.
 const PREF_KEY = 'sbh-admin-alerts'
 
@@ -57,6 +59,12 @@ export function useOrderAlerts(signedIn: boolean) {
   const [alerts, setAlerts] = useState<OrderAlert[]>([])
   const seenReceipts = useRef(new Map<string, string>())
   const enabledRef = useRef(false)
+  const [push, setPush] = useState<PushState | null>(null)
+  const pushRef = useRef<PushState | null>(null)
+  const showPush = useCallback((s: PushState | null) => {
+    pushRef.current = s
+    setPush(s)
+  }, [])
 
   useEffect(() => {
     const on = readPref()
@@ -68,16 +76,23 @@ export function useOrderAlerts(signedIn: boolean) {
     const next = !enabledRef.current
     if (next) {
       playChime() // this tap unlocks audio for later alerts
-      if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
-        await Notification.requestPermission().catch(() => 'denied')
-      }
     }
     enabledRef.current = next
     setEnabled(next)
     try {
       localStorage.setItem(PREF_KEY, next ? '1' : '0')
     } catch {}
-  }, [])
+    if (next) showPush(await turnOnPush({ ask: true, hello: true }))
+    else {
+      showPush(null)
+      await turnOffPush()
+    }
+  }, [showPush])
+
+  // Keeps this device signed up (browsers renew or drop subscriptions).
+  useEffect(() => {
+    if (signedIn && readPref()) turnOnPush({ ask: false, hello: false }).then(showPush)
+  }, [signedIn, showPush])
 
   const dismiss = useCallback((id: string) => setAlerts((a) => a.filter((x) => x.id !== id)), [])
 
@@ -110,7 +125,8 @@ export function useOrderAlerts(signedIn: boolean) {
         setAlerts((a) => [...fresh, ...a].slice(0, 5))
         if (!enabledRef.current) return
         playChime()
-        if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
+        // With push on, the server's notification is already on its way.
+        if (pushRef.current !== 'on' && typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
           for (const f of fresh) {
             try {
               new Notification(f.kind === 'new-order' ? 'New order' : 'Payment receipt', { body: f.text, tag: f.id })
@@ -125,5 +141,5 @@ export function useOrderAlerts(signedIn: boolean) {
     )
   }, [signedIn])
 
-  return { enabled, toggle, alerts, dismiss }
+  return { enabled, toggle, alerts, dismiss, push }
 }

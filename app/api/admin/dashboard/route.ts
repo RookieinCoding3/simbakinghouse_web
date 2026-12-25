@@ -40,6 +40,7 @@ export async function GET(request: NextRequest) {
           estimatedTotalSen: typeof o.estimatedTotalSen === 'number' ? o.estimatedTotalSen : Math.round(Number(o.estimatedTotal ?? 0) * 100),
           confirmedTotalSen: typeof o.confirmedTotalSen === 'number' ? o.confirmedTotalSen : typeof o.confirmedTotal === 'number' ? Math.round(o.confirmedTotal * 100) : null,
           priceToConfirm: o.priceToConfirm === true,
+          receiptToCheck: o.paymentStatus === 'receipt_uploaded',
           createdAt: typeof o.createdAt === 'string' ? o.createdAt : '',
           items: items.map((i: Record<string, unknown>) => ({ qty: Number(i.qty ?? 0), name: String(i.name ?? 'Item'), size: typeof i.sellUnitLabel === 'string' ? i.sellUnitLabel : null })),
         }
@@ -74,7 +75,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       today,
       stats: {
-        actionNeeded: queue.filter((o) => o.status === 'new' || o.status === 'paid').length,
+        actionNeeded: queue.filter((o) => o.status === 'new' || o.status === 'paid' || (o.receiptToCheck && o.status !== 'ready')).length,
         revenueSen,
         revenueOrders,
         expiringBatches: expiring.length,

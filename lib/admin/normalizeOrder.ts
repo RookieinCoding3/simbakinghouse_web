@@ -47,7 +47,7 @@ export interface AdminOrder {
   receiptUploadedAt: Date | null
   /** For the customer's order link (null on older orders). */
   accessToken: string | null
-  notifications: { key: string; at: string; ok: boolean; error?: string }[]
+  notifications: { key: string; at: string; ok: boolean; mode: string; error?: string }[]
   items: AdminOrderItem[]
   itemCount: number
   estimatedTotal: number | null
@@ -175,7 +175,7 @@ export function normalizeOrder(docId: string, raw: unknown): AdminOrder {
     notifications: Array.isArray(d.notifications)
       ? d.notifications
           .filter((n): n is Record<string, unknown> => !!n && typeof n === 'object')
-          .map((n) => ({ key: str(n.key), at: str(n.at), ok: n.ok === true, ...(typeof n.error === 'string' && { error: n.error }) }))
+          .map((n) => ({ key: str(n.key), at: str(n.at), ok: n.ok === true, mode: str(n.mode), ...(typeof n.error === 'string' && { error: n.error }) }))
       : [],
     items,
     itemCount: items.reduce((n, i) => n + i.qty, 0),

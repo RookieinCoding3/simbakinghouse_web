@@ -82,6 +82,9 @@ It reads `YCLOUD_API_KEY` and `YCLOUD_WABA_ID` from the environment or
 - Sample: `{{1}}` = `123456`
 
 ### `order_confirmed` — category **Utility**
+Sent when Sim taps **Confirm order** (not when the order is placed): it is
+the "please pay now" message.
+
 ```
 Hi {{1}}, we have received your order {{2}}.
 
@@ -158,9 +161,11 @@ PHONE_VERIFICATION=off      # until otp_verification is approved
 ```
 
 Redeploy the preview. Place an order with **your own WhatsApp number**:
-you should get "order received" (once `order_confirmed` is approved). In
-the admin: Verify payment → Mark ready → cancel another order, and check
-each message. The admin order page lists every send (✓ / ✕ with the
+nothing is sent yet. In the admin: Confirm order (you get the "pay now"
+message) → Verify payment → Mark ready → scan the customer's QR (the order
+completes by itself) → cancel another order, and check each message. While
+automatic sending is off or a send fails, the order page in the admin has a
+*Send … myself* button that opens WhatsApp with the message typed. The admin order page lists every send (✓ / ✕ with the
 error) and has *Resend*. When `otp_verification` is approved, remove
 `PHONE_VERIFICATION` (unset = code required with `ycloud`) and check the
 code step too.

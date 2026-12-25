@@ -9,6 +9,7 @@ import { adminFetch } from '@/lib/admin/api'
 import { fetchShopSettings } from '@/lib/firebase/settings'
 import { storeStatus } from '@/lib/admin/storeStatus'
 import { useOrderAlerts } from '@/lib/admin/orderAlerts'
+import { PUSH_HELP } from '@/lib/admin/devicePush'
 import ScanOrder from './ScanOrder'
 
 type BadgeKey = 'orders' | 'stock' | 'drafts' | 'promos'
@@ -154,6 +155,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
           <span aria-hidden="true">⌗</span> Scan Order QR
         </button>
         <AlertsToggle enabled={alerts.enabled} onToggle={alerts.toggle} />
+        {alerts.enabled && alerts.push && <p className="px-1 text-xs text-muted" data-testid="push-state">{PUSH_HELP[alerts.push]}</p>}
       </div>
       <nav aria-label="Admin sections" className="flex-1 overflow-y-auto px-2 py-3 space-y-1">
         {NAV.map(navLink)}

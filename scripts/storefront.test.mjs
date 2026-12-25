@@ -132,8 +132,8 @@ for (const width of [375, 1440]) {
     await page.locator('main').getByTestId('chilled-notice').waitFor()
     if (width === 375) {
       await placeOrder(page, '012-345 6789')
-      await page.getByTestId('pay-block').waitFor()
-      assert(/RM\s?12\.90/.test(await page.getByTestId('pay-total').innerText()), 'total to pay')
+      await page.getByText('Waiting for Sim to confirm').waitFor()
+      assert(/RM\s?12\.90/.test(await page.getByTestId('order-total').innerText()), 'order total')
       await noSidewaysScroll(page)
       await page.screenshot({ path: `${SHOTS}/order-${width}.png`, fullPage: true })
     }
@@ -198,8 +198,8 @@ for (const width of [375, 1440]) {
     assert(/RM 18\.00/.test(await page.getByTestId('checkout-total').innerText()), 'checkout total')
     // Its own number: this suite already ordered from 012-345 6789 (rate limit).
     await placeOrder(page, width === 375 ? '013-555 0101' : '013-555 0202')
-    await page.getByTestId('pay-total').waitFor()
-    assert(/RM\s?18\.00/.test(await page.getByTestId('pay-total').innerText()), 'order page total = server total')
+    await page.getByTestId('order-total').waitFor()
+    assert(/RM\s?18\.00/.test(await page.getByTestId('order-total').innerText()), 'order page total = server total')
     await page.context().close()
   })
 }

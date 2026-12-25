@@ -8,13 +8,14 @@ import { MILLI, formatQty } from '@/lib/inventory/units'
 import { KNOWN_STATUSES } from '@/lib/admin/normalizeOrder'
 import type { OrderStatus, OrderStock } from '@/types/order'
 import { notifyOrder, publicBaseUrl, type OrderMessage } from '@/lib/server/orderNotifications'
+import { pickupCodeMatches } from '@/lib/server/pickupCode'
 import { collectOrderOp, confirmOrderOp, readBatch, readHold, releaseOrderOp, writeInvOp, type InvBatch, type InvHold } from '@/lib/server/invStock'
 
 export const runtime = 'nodejs'
 
-// new → paid is "Verify payment" (in-site payment: the customer paid the
-// order total straight away). new → confirmed is the older Accept step,
-// still used for orders that have "Ask for price" lines.
+// new → confirmed is Sim's "Confirm order": it holds the stock, fixes the
+// total and tells the customer to pay. new → paid stays for a customer who
+// paid at the counter (and orders paid before Confirm existed).
 const NEXT: Partial<Record<OrderStatus, OrderStatus[]>> = {
   new: ['confirmed', 'paid', 'cancelled'],
   confirmed: ['paid', 'cancelled'],
@@ -82,7 +83,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!KNOWN_STATUSES.includes(to)) return NextResponse.json({ error: 'Unknown status.' }, { status: 400 })
   const confirmedTotalSen = typeof body?.confirmedTotalSen === 'number' && Number.isInteger(body.confirmedTotalSen) && body.confirmedTotalSen >= 0 ? body.confirmedTotalSen : null
   const cancelReason = typeof body?.cancelReason === 'string' ? body.cancelReason.trim().slice(0, 300) : ''
-  if (to === 'confirmed' && confirmedTotalSen === null) return NextResponse.json({ error: 'Enter a valid total.' }, { status: 400 })
+  // Sent by the scanner: the customer's pickup QR must be the real one.
+  const pickupCode = typeof body?.pickupCode === 'string' ? body.pickupCode : null
+  if (pickupCode !== null && to !== 'collected') return NextResponse.json({ error: 'Unknown status.' }, { status: 400 })
   if (to === 'cancelled' && !cancelReason) return NextResponse.json({ error: 'Enter a reason.' }, { status: 400 })
 
   const db = getAdminDb()
@@ -93,6 +96,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       if (!snap.exists) throw new Refused('Order not found.', 404)
       const order = snap.data() as Record<string, unknown>
       const current = (typeof order.status === 'string' ? order.status.toLowerCase() : '') as OrderStatus
+      if (pickupCode !== null && !pickupCodeMatches(orderId, order.accessToken, pickupCode)) {
+        throw new Refused("This QR code doesn't match the order. Check the customer's order page before handing anything over.", 403)
+      }
       if (current === to) return { unchanged: true }
       if (!NEXT[current]?.includes(to)) {
         throw new Refused(`This order is ${current || 'in an unknown state'}; it can't be marked ${to}.`)
@@ -102,6 +108,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       // stock and fix the total (the order total the customer paid).
       const confirming = to === 'confirmed' || (to === 'paid' && current === 'new')
       let paidTotalSen: number | null = null
+      let fixedTotalSen = confirmedTotalSen
+      if (to === 'confirmed' && fixedTotalSen === null) {
+        // Fully priced order: the total the customer already saw.
+        const known = typeof order.estimatedTotalSen === 'number' ? order.estimatedTotalSen : Math.round(Number(order.estimatedTotal) * 100)
+        if (order.priceToConfirm === true || !Number.isInteger(known) || known < 0) throw new Refused('Enter a valid total.', 400)
+        fixedTotalSen = known
+      }
       if (to === 'paid' && current === 'new') {
         if (order.priceToConfirm === true && order.confirmedTotal == null) {
           throw new Refused('This older order has items without a price. Set the final total with Accept first.')
@@ -211,7 +224,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         status: to,
         updatedAt: nowIso,
         statusHistory: [...history, { status: to, at: nowIso }],
-        ...(to === 'confirmed' && { confirmedTotal: confirmedTotalSen! / 100, confirmedTotalSen }),
+        ...(to === 'confirmed' && { confirmedTotal: fixedTotalSen! / 100, confirmedTotalSen: fixedTotalSen }),
         ...(paidTotalSen !== null && { confirmedTotal: paidTotalSen / 100, confirmedTotalSen: paidTotalSen }),
         ...(to === 'paid' && { paymentStatus: 'verified', paymentVerifiedAt: nowIso }),
         ...(to === 'cancelled' && { cancelReason }),

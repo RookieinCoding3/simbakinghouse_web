@@ -56,6 +56,7 @@ await check('shop: unpriced products hidden, unpriced sizes hidden, best seller 
   assert(!names.includes('Mystery unpriced item'), 'unpriced product shown')
   await page.locator('[data-product-id="co-sizes"]').getByTestId('choose-size').click()
   await page.waitForURL(/\/products\/[a-z0-9-]+$/)
+  await page.getByRole('radio').first().waitFor() // (the URL changes while the loading screen is still up)
   const sizes = await page.getByRole('radio').allInnerTexts()
   assert(sizes.length === 2 && !sizes.some((s) => s.includes('1 kg')), `sizes ${sizes}`)
   await page.goBack()
@@ -113,12 +114,37 @@ await check('checkout: pick a slot, agree, place order → order page with token
   }, 2000)
   assert(bg, 'Place order still looks disabled with everything filled in')
   await shot('04-checkout-ready')
+  const sent = page.waitForResponse((r) => r.url().endsWith('/api/orders') && r.request().method() === 'POST')
   await page.getByTestId('place-order').click()
+  const res = await sent
+  const age = Date.now() - res.request().postDataJSON().formIssuedAt
+  console.log(`      (checkout form was ${age} ms old; under 3000 is refused as a bot)`)
+  assert(res.status() === 201, `order refused ${res.status()} ${await res.text()} (form ${age} ms old)`)
   await page.waitForURL(/\/order\/SBH-\d+\?t=/)
   const url = new URL(page.url())
   orderId = url.pathname.split('/').pop()
   token = url.searchParams.get('t')
   assert(token && token.length >= 20, 'no token')
+})
+
+await check('order: nothing to pay until Sim confirms (no QR, receipt refused, no message yet)', async () => {
+  await page.getByText('Waiting for Sim to confirm').waitFor()
+  assert((await page.getByTestId('pay-block').count()) === 0, 'asked to pay before confirming')
+  assert((await fetch(`${BASE_URL}/api/orders/${orderId}/qr?t=${token}`)).status === 404, 'QR served before confirming')
+  const form = new FormData()
+  form.set('t', token)
+  form.set('file', new Blob([tinyPng(40, 40, [1, 2, 3])], { type: 'image/png' }), 'r.png')
+  assert((await fetch(`${BASE_URL}/api/orders/${orderId}/receipt`, { method: 'POST', body: form })).status === 409, 'receipt accepted before confirming')
+  assert(!((await d.collection('orders').doc(orderId).get()).data().notifications ?? []).length, 'customer messaged before Sim confirmed')
+  await shot('05-order-waiting')
+})
+
+await check('Sim confirms → the open order page turns into the payment page by itself', async () => {
+  const res = await transition(orderId, 'confirmed')
+  assert(res.ok, `confirm ${res.status} ${await res.text()}`)
+  const o = (await d.collection('orders').doc(orderId).get()).data()
+  assert(o.status === 'confirmed' && o.confirmedTotalSen === 2590, JSON.stringify({ s: o.status, t: o.confirmedTotalSen }))
+  await page.getByTestId('pay-block').waitFor({ timeout: 25000 }) // the page's own 15 s refresh
 })
 
 await check('order: QR and exact total shown; receipt upload marks receipt_uploaded', async () => {
@@ -167,6 +193,17 @@ await check('Mark ready → pickup QR on the order page', async () => {
   await page.getByTestId('ready-block').waitFor()
   assert(await until(() => page.getByTestId('pickup-qr').isVisible()), 'pickup QR not shown')
   await shot('07-order-ready')
+})
+
+await check('pickup QR: a wrong code is refused, the real one completes the order, twice is reported', async () => {
+  const { pickupCode } = await (await fetch(`${BASE_URL}/api/orders/${orderId}?t=${token}`)).json()
+  assert(/^[0-9a-f]{20}$/.test(pickupCode), `code ${pickupCode}`)
+  assert((await transition(orderId, 'collected', { pickupCode: '0'.repeat(20) })).status === 403, 'forged code accepted')
+  assert((await d.collection('orders').doc(orderId).get()).data().status === 'ready', 'forged code moved the order')
+  assert((await transition(orderId, 'collected', { pickupCode })).ok, 'real code refused')
+  assert((await (await transition(orderId, 'collected', { pickupCode })).json()).unchanged === true, 'second scan not reported')
+  const after = await (await fetch(`${BASE_URL}/api/orders/${orderId}?t=${token}`)).json()
+  assert(after.status === 'collected' && !after.pickupCode, 'code still given out after collection')
 })
 
 await check('a cancelled order: reason + one-tap reorder (out-of-stock flagged)', async () => {

@@ -29,7 +29,7 @@ export function visitFaqs({ opensAt, closesAt, pickup }: { opensAt: string; clos
     },
     {
       q: 'How does ordering and pickup work?',
-      a: 'Add what you need to your bag, choose a pickup time, and pay by DuitNow QR on your order page, uploading the receipt there. Your order page shows when your order is ready. Show its pickup QR code at the counter.',
+      a: 'Add what you need to your bag, choose a pickup time and place your order. Once we confirm it, pay by DuitNow QR on your order page and upload the receipt there. The same page shows when your order is ready. Show its pickup QR code at the counter.',
     },
     {
       q: 'How soon can I collect my order?',

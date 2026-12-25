@@ -15,7 +15,7 @@ const en: LegalDoc = {
   sections: [
     {
       heading: 'Orders',
-      body: 'You place an order on this website by choosing your items and a pickup time, verifying your WhatsApp number, and paying. We may cancel an order if stock runs out, a price is clearly wrong, or the payment cannot be verified. If we cancel, we tell you why on WhatsApp and on your order page.',
+      body: 'You place an order on this website by choosing your items and a pickup time and verifying your WhatsApp number. We check stock and confirm it, and you then pay on your order page. We may cancel an order if stock runs out, a price is clearly wrong, or the payment cannot be verified. If we cancel, we tell you why on WhatsApp and on your order page.',
     },
     {
       heading: 'Prices',

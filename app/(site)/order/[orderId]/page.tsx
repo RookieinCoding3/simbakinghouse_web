@@ -125,11 +125,12 @@ export default function OrderStatusPage() {
   )
 }
 
-const STEPS = ['Placed', 'Paid', 'Ready', 'Collected'] as const
+const STEPS = ['Placed', 'Confirmed', 'Paid', 'Ready', 'Collected'] as const
 function stepIndex(o: PublicOrderView): number {
-  if (o.status === 'collected') return 3
-  if (o.status === 'ready') return 2
-  if (o.status === 'paid' || o.paymentStatus === 'verified') return 1
+  if (o.status === 'collected') return 4
+  if (o.status === 'ready') return 3
+  if (o.status === 'paid' || o.paymentStatus === 'verified') return 2
+  if (o.status === 'confirmed' || o.status === 'awaiting_payment') return 1
   return 0
 }
 
@@ -142,22 +143,22 @@ function OrderView({ order, token, onChanged, justPlaced, reorderParam }: { orde
         <CancelledBlock order={order} highlight={reorderParam} />
       ) : (
         <>
-          <ol className="grid grid-cols-4 gap-1" aria-label="Order progress" data-testid="order-progress">
+          <ol className="grid grid-cols-5 gap-1" aria-label="Order progress" data-testid="order-progress">
             {STEPS.map((s, i) => {
               const done = i <= stepIndex(order)
               return (
                 <li key={s} className="text-center">
                   <span className={cn('block h-1.5 rounded-full mb-1.5', done ? 'bg-[#1F7A4D]' : 'bg-line')} />
-                  <span className={cn('text-[11px] uppercase tracking-wider', done ? 'text-ink font-semibold' : 'text-muted')} aria-current={i === stepIndex(order) ? 'step' : undefined}>
+                  <span className={cn('text-[10px] sm:text-[11px] uppercase sm:tracking-wider', done ? 'text-ink font-semibold' : 'text-muted')} aria-current={i === stepIndex(order) ? 'step' : undefined}>
                     {s}
                   </span>
                 </li>
               )
             })}
           </ol>
-          {justPlaced && order.paymentDue && (
+          {justPlaced && order.awaitingConfirmation && (
             <p className="text-sm text-ink" data-testid="order-placed">
-              Thanks{name ? `, ${name}` : ''}! Your order is saved. One last step: pay below.
+              Thanks{name ? `, ${name}` : ''}! We have your order.
             </p>
           )}
           <StatusBlock order={order} token={token} onChanged={onChanged} />
@@ -225,6 +226,13 @@ function StatusBlock({ order, token, onChanged }: { order: PublicOrderView; toke
   if (order.awaitingTotal) {
     return <Notice tone="amber" title="We're confirming your total">This order has items whose price we set by hand. We&apos;ll update the total here, then you can pay.</Notice>
   }
+  if (order.awaitingConfirmation) {
+    return (
+      <Notice tone="amber" title="Waiting for Sim to confirm">
+        Please don&apos;t pay yet. Sim is checking that everything is in stock. This page updates by itself, and the payment QR shows here once your order is confirmed. Keep this page open or bookmark it.
+      </Notice>
+    )
+  }
   if (order.paymentDue && token) return <PayBlock order={order} token={token} onChanged={onChanged} />
   if (order.paymentDue) {
     return <Notice tone="amber" title="Payment pending">Open this order from your WhatsApp link to pay and upload your receipt.</Notice>
@@ -241,7 +249,7 @@ function StatusBlock({ order, token, onChanged }: { order: PublicOrderView; toke
         <section id="pickup-qr" className="border-2 border-[#1F7A4D] bg-[#EEF7F1] p-5 text-center space-y-3 scroll-mt-20" data-testid="ready-block">
           <h2 className="text-lg font-semibold text-ink">Ready for pickup</h2>
           <p className="text-sm text-ink/80">Show this QR code at the counter.</p>
-          <PickupQr orderId={order.orderId} size={220} className="mx-auto bg-white p-2 border border-line" />
+          <PickupQr orderId={order.orderId} pickupCode={order.pickupCode} size={220} className="mx-auto bg-white p-2 border border-line" />
           <p className="font-heading text-3xl text-ink">{order.orderId}</p>
           <p className="text-sm text-ink">{order.pickup.label}</p>
         </section>
@@ -309,7 +317,7 @@ function PayBlock({ order, token, onChanged }: { order: PublicOrderView; token: 
     <section className="border-2 border-ink bg-white p-5 space-y-5" aria-labelledby="pay-h" data-testid="pay-block">
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="pay-h" className="text-lg font-semibold text-ink">
-          {hasReceipt ? 'Receipt received' : 'Pay by DuitNow QR'}
+          {hasReceipt ? 'Receipt received' : 'Confirmed. Pay by DuitNow QR'}
         </h2>
         <p className="text-2xl font-semibold text-ink" data-testid="pay-total">
           RM {order.total.toFixed(2)}

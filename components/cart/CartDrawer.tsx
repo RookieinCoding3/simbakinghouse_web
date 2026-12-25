@@ -112,7 +112,7 @@ export default function CartDrawer() {
                 </div>
               )}
               <p className="text-[13px] text-stone" data-testid="cart-how">
-                Pay by DuitNow QR on the next page, then collect at the shop.
+                We confirm your order, you pay by DuitNow QR, then collect at the shop.
               </p>
               {hasChilled && <ChilledNotice className="rounded-xl" title="Chilled items in your bag" />}
               <button onClick={handleContinue} className="mt-2 w-full h-12 rounded-full bg-espresso text-canvas text-[15px] font-medium hover:bg-caramel transition-colors">

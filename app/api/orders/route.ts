@@ -17,7 +17,7 @@ import type { Order, OrderItem } from '@/types/order'
 import { isPhoneVerified } from '@/lib/server/phoneVerification'
 import { phoneVerificationRequired } from '@/lib/whatsapp'
 import { newAccessToken } from '@/lib/server/orderAccess'
-import { notifyOrder, publicBaseUrl } from '@/lib/server/orderNotifications'
+import { pushToOwners } from '@/lib/server/ownerPush'
 
 // Orders are written here via the Admin SDK, not from the client through
 // Firestore rules — same pattern as app/api/analytics/route.ts. That keeps
@@ -197,10 +197,9 @@ export async function POST(request: NextRequest) {
     }
     const { orderId, total, accessToken } = placed
 
-    // "Order confirmed" on WhatsApp, after the response (never delays or
-    // fails the order itself).
-    const baseUrl = publicBaseUrl(request.nextUrl.origin)
-    after(() => notifyOrder(orderId, 'order_confirmed', baseUrl))
+    // Tell Sim, after the response (never delays or fails the order). The
+    // customer's "pay now" message goes out when she confirms.
+    after(() => pushToOwners({ title: `New order ${orderId}`, body: `RM ${total.toFixed(2)} · ${data.pickupSlot.date}, ${data.pickupSlot.label}. Tap to confirm.`, path: `/admin/orders/${orderId}`, tag: `${orderId}:new` }))
 
     return NextResponse.json({ orderId, total, accessToken }, { status: 201 })
   } catch (error) {

@@ -124,7 +124,7 @@ export default function AdminDashboard() {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-        {card('Action needed', String(stats.actionNeeded), 'new + paid, ready to pack', '/admin/orders', stats.actionNeeded ? 'bg-[#FEF3F2] border-[#FDA29B] text-[#7A271A]' : 'bg-white border-line text-ink', 'stat-action')}
+        {card('Action needed', String(stats.actionNeeded), 'to confirm, check or pack', '/admin/orders', stats.actionNeeded ? 'bg-[#FEF3F2] border-[#FDA29B] text-[#7A271A]' : 'bg-white border-line text-ink', 'stat-action')}
         {card("Today's confirmed", formatSen(stats.revenueSen), `${stats.revenueOrders} order${stats.revenueOrders === 1 ? '' : 's'}`, '/admin/orders', 'bg-white border-line text-ink', 'stat-revenue')}
         {card('Expiring ≤ 14 days', String(stats.expiringBatches), 'batches · tap to review', '/admin/stock?filter=expiring', stats.expiringBatches ? 'bg-[#FFFAEB] border-[#FEC84B] text-[#7A2E0E]' : 'bg-white border-line text-ink', 'stat-expiring')}
         {card('Out / low stock', String(stats.lowOrOut), 'products below their level', '/admin/stock?filter=low', stats.lowOrOut ? 'bg-[#FFFAEB] border-[#FEC84B] text-[#7A2E0E]' : 'bg-white border-line text-ink', 'stat-low')}
@@ -169,7 +169,7 @@ export default function AdminDashboard() {
               <div className="flex flex-wrap gap-2">
                 {(o.status === 'new' || o.status === 'confirmed' || o.status === 'awaiting_payment') && (
                   <Link href={`/admin/orders/${encodeURIComponent(o.docId)}`} className="bg-[#1F7A4D] text-white rounded-lg px-4 min-h-[48px] inline-flex items-center text-sm font-semibold" data-testid="queue-check-payment">
-                    {o.priceToConfirm && o.confirmedTotalSen === null ? 'Price & accept' : 'Check payment'}
+                    {o.priceToConfirm && o.confirmedTotalSen === null ? 'Price & accept' : o.status === 'new' ? 'Confirm order' : 'Check payment'}
                   </Link>
                 )}
                 {o.status === 'paid' && (

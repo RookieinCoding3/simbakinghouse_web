@@ -517,7 +517,7 @@ export default function CheckoutPage() {
           <section className="space-y-4">
             <h2 className="text-sm font-semibold text-ink">3. Pay</h2>
             <p className="text-sm text-ink/80">
-              After you place the order, you&apos;ll see our <strong>DuitNow QR</strong> and the exact total. Pay in your banking app, then upload the receipt on the same page.
+              Don&apos;t pay yet. We check your items first. Once we confirm, your order page shows our <strong>DuitNow QR</strong>: pay in your banking app, then upload the receipt there.
             </p>
             <p className="text-sm font-semibold text-ink border border-ink/20 bg-sand/60 px-3 py-2" data-testid="checkout-no-refunds">
               {NO_REFUNDS_TEXT}

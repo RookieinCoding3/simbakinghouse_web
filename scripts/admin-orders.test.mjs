@@ -52,13 +52,15 @@ async function openOrder(id) {
 }
 const tap = (name) => page.getByRole('button', { name }).first().click()
 
-await check('managed order: the line shows its size; Verify payment holds the stock (reserved 2 kg) at the order total', async () => {
+await check('managed order: the line shows its size; Confirm order holds the stock (reserved 2 kg) at the order total, then Verify payment', async () => {
   const id = managed.json.orderId
   await openOrder(id)
   assert(/2 ×\s*Rice flour/.test(await page.getByTestId('order-detail').innerText()), 'line missing')
   assert(await page.getByText('· 1 kg').count(), 'size label missing')
-  await tap('Verify payment')
+  await tap('Confirm order')
   await page.getByTestId('stock-state').filter({ hasText: 'held' }).waitFor({ timeout: 10000 })
+  await tap('Verify payment')
+  await waitForDoc('orders', id, (x) => x.status === 'paid')
   const o = await getDoc('orders', id)
   assert(o.status === 'paid' && o.paymentStatus === 'verified' && o.confirmedTotalSen === 1300 && o.confirmedTotal === 13, JSON.stringify(o))
   const i = await getDoc('inventory', rice)
@@ -79,8 +81,11 @@ await check('managed order: Mark ready & notify → Mark collected deducts the s
 await check('paid managed order: Cancel releases the hold', async () => {
   const id = toCancel.json.orderId
   await openOrder(id)
-  await tap('Verify payment')
+  await tap('Confirm order')
   await waitForDoc('inventory', rice, (i) => i.reservedMilli === 3000)
+  await page.getByTestId('verify-payment').waitFor()
+  await tap('Verify payment')
+  await waitForDoc('orders', id, (x) => x.status === 'paid')
   await page.getByRole('button', { name: 'Cancel order' }).click()
   await page.getByLabel(/Reason/).fill('Customer changed mind')
   await tap('Cancel & notify')
@@ -90,11 +95,11 @@ await check('paid managed order: Cancel releases the hold', async () => {
   assert(i.reservedMilli === 0 && i.onHandMilli === 8000, JSON.stringify(i))
 })
 
-await check('short stock: Verify payment shows the server message and the short list; the order stays new', async () => {
+await check('short stock: Confirm order shows the server message and the short list; the order stays new', async () => {
   const id = toShort.json.orderId
   await api('POST', '/api/admin/stock/adjust', { opId: opId(), productId: rice, reason: 'damaged', qtyMilli: 5000, note: 'wet' })
   await openOrder(id)
-  await tap('Verify payment')
+  await tap('Confirm order')
   await page.getByTestId('short-list').waitFor({ timeout: 10000 })
   const text = await page.getByTestId('short-list').innerText()
   assert(/Rice flour: need 4 kg, only 3 kg available/.test(text), text)
@@ -106,6 +111,8 @@ await check('old (unmanaged) order: full flow works; legacy stockCount still goe
   const id = legacy.json.orderId
   await openOrder(id)
   assert((await page.getByTestId('detail-total').innerText()).includes('RM 13.00'), 'total')
+  await tap('Confirm order')
+  await page.getByTestId('verify-payment').waitFor()
   await tap('Verify payment')
   await page.getByRole('button', { name: 'Mark ready & notify' }).waitFor()
   await tap('Mark ready & notify')
@@ -138,6 +145,8 @@ await check('the page never writes the order from the browser (no Firestore Writ
   })
   const [r] = await placeOrders([[{ productId: 'legacy', qty: 1 }]])
   await openOrder(r.json.orderId)
+  await tap('Confirm order')
+  await page.getByTestId('verify-payment').waitFor()
   await tap('Verify payment')
   await waitForDoc('orders', r.json.orderId, (o) => o.status === 'paid')
   assert(writes.length === 0, `browser wrote to Firestore: ${writes[0]}`)

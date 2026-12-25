@@ -82,7 +82,7 @@ for (const width of [375, 1440]) {
     await page.getByTestId('product-search').fill('')
   })
 
-  await check(`${width}px checkout with no invSettings / no pickup settings: both ways of collecting, default slots; order saved; order page shows payment`, async () => {
+  await check(`${width}px checkout with no invSettings / no pickup settings: both ways of collecting, default slots; order saved; order page waits for Sim`, async () => {
     await page.goto(`${BASE_URL}/products`)
     await page.locator('[data-testid=product-card]', { has: page.getByRole('heading', { name: 'All-purpose flour 1kg', exact: true }) }).first().getByTestId('quick-add').click()
     await page.goto(`${BASE_URL}/checkout`)
@@ -98,7 +98,7 @@ for (const width of [375, 1440]) {
     await page.getByTestId('place-order').click()
     await page.waitForURL(/\/order\/SBH-/, { timeout: 20000 })
     const orderId = new URL(page.url()).pathname.split('/order/')[1]
-    await page.getByTestId('pay-block').waitFor()
+    await page.getByText('Waiting for Sim to confirm').waitFor()
     const o = await waitForDoc('orders', orderId, () => true)
     assert(o.status === 'new' && o.items?.[0]?.productId === 'legacy-ap', JSON.stringify(o))
     await page.screenshot({ path: `${SHOTS}/order-${width}.png`, fullPage: true })
