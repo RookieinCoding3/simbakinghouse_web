@@ -33,6 +33,11 @@ await d.collection('products').doc('shop-tin').set({ name: 'Old cake tin', price
 await d.collection('products').doc('shop-topper').set({ name: 'Cake topper custom', category: 'Decorations', inStock: true, description: 'Ask us.' })
 await d.collection('products').doc('shop-cocoa').set({ name: 'Cocoa powder', price: 9.9, category: 'Baking', inStock: true, description: 'Dutch.' })
 
+// "What are you baking?" and a ready-made set need products with a photo.
+const PHOTO = '/brand/og.png'
+for (const [id, name, price] of [['bake-brownie', 'Fudge Brownie Cake', 12.2], ['bake-cream', 'Anchor UHT Whipping Cream 200mL', 8.5], ['bake-vanilla', 'French Vanilla 25mL', 7], ['bake-velvet', 'Red Velvet Cake Premix', 13.5]])
+  await d.collection('products').doc(id).set({ name, price, category: id === 'bake-cream' ? 'Dairy Products' : id === 'bake-vanilla' ? 'Food Additives' : 'Premix', inStock: true, imageUrl: PHOTO, description: 'Seeded.' })
+
 // Quick-added on the iPad, details not filled in yet: must never show.
 await d.collection('products').doc('shop-draft').set({ name: 'Draft secret item', code: 'SHELF-DRAFT', category: '', status: 'draft', isActive: false, sellPrice: 450, price: 4.5, inStock: true, description: '' })
 

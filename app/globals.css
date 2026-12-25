@@ -12,6 +12,9 @@
   --c-stone: 110 98 91;      /* #6E625B secondary text */
   --c-hairline: 234 231 227; /* rgba(35,23,18,.08) on canvas, as a solid */
   --c-caramel: 140 90 60;    /* #8C5A3C the one accent */
+  --c-cocoa: 46 29 21;       /* #2E1D15 */
+  --c-butter: 240 223 180;   /* #F0DFB4 */
+  --c-pandan: 76 85 55;      /* #4C5537 */
 
   --c-paper: var(--c-canvas);
   --c-ink: var(--c-espresso);
@@ -46,6 +49,24 @@
     position: relative;
     background-image:
       url("data:image/svg+xml,%3Csvg width='100' height='100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' /%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.05' /%3E%3C/svg%3E");
+  }
+}
+
+@layer components {
+  .site-menu::backdrop {
+    background: rgb(var(--c-espresso) / 0.45);
+  }
+  .site-menu[open] {
+    animation: menuIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes menuIn {
+    from { transform: translateX(-100%); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .site-menu[open] { animation: none; }
+  }
+  body:has(.site-menu[open]) {
+    overflow: hidden;
   }
 }
 

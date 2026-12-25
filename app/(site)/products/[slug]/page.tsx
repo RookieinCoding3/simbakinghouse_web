@@ -10,6 +10,8 @@ import { fetchShopSettings } from '@/lib/firebase/settings'
 import { pageMetadata } from '@/lib/seo'
 import { categoryInfo } from '@/lib/storefront/categories'
 import { productPath, categoryPath } from '@/lib/storefront/paths'
+import { bakeOf } from '@/lib/storefront/bakes'
+import ProductRail from '@/components/home/ProductRail'
 import { productTitle, productDescription } from '@/lib/storefront/productSeo'
 import { hasPhoto, lean } from '@/lib/storefront/picks'
 import { compareForShop, productAvailability, packLabel } from '@/lib/productView'
@@ -61,6 +63,7 @@ export default async function ProductPage({ params }: Params) {
     .sort(compareForShop)
     .slice(0, 4)
   const pack = packLabel(product)
+  const goesWith = bakeOf(products, product)?.pantry ?? []
 
   return (
     <main className="px-4 sm:px-6 pt-4 pb-20">
@@ -92,7 +95,7 @@ export default async function ProductPage({ params }: Params) {
         </nav>
 
         <div className="mt-4 grid gap-8 md:grid-cols-2 md:gap-12">
-          <div className="relative aspect-[4/5] overflow-hidden rounded-3xl bg-studio">
+          <div className="relative aspect-[4/5] overflow-hidden rounded-md bg-studio">
             <Image src={product.imageUrl} alt={product.name} fill priority sizes="(max-width: 768px) 92vw, 560px" className="object-cover" />
           </div>
 
@@ -132,6 +135,12 @@ export default async function ProductPage({ params }: Params) {
           </div>
         </div>
       </article>
+
+      {goesWith.length > 0 && (
+        <section className="max-w-shop mx-auto mt-16" data-testid="goes-with">
+          <ProductRail title="Goes well with" products={goesWith.map(lean)} />
+        </section>
+      )}
 
       {related.length > 0 && (
         <section className="max-w-shop mx-auto mt-20" aria-labelledby="related-title">

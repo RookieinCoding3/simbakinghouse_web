@@ -72,6 +72,7 @@ cleanup() {
 trap cleanup EXIT
 
 echo "[test-env] starting emulators (firestore, auth, storage) for $PROJECT..."
+: > /tmp/sbh-test-emulators.log # the previous run's "ready" must not count
 npx firebase emulators:start --only firestore,auth,storage --project "$PROJECT" \
   > /tmp/sbh-test-emulators.log 2>&1 &
 EMULATOR_PID=$!

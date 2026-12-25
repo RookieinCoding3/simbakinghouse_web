@@ -5,21 +5,16 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils/cn'
+import SiteMenu from './SiteMenu'
+import type { ShopNav } from '@/lib/storefront/nav'
 import CartButton from '@/components/cart/CartButton'
 import AccountButton from '@/components/auth/AccountButton'
 
-// Desktop only; on phones the same places are in the closing band and the
-// footer, so the header stays to the logo and three icons.
-const NAV_ITEMS = [
-  { label: 'Shop', path: '/products' },
-  { label: 'Visit & pickup', path: '/visit' },
-  { label: 'About', path: '/about' },
-]
-
 /** 56px, frosted porcelain; a hairline appears once the page scrolls.
- *  Search, account (sign-in, your orders, and Sim's way into the admin)
- *  and the bag. */
-export default function Header() {
+ *  The menu (every page) on phones and iPads, the aisles on a wide screen;
+ *  then search, account and the bag. */
+export default function Header({ nav }: { nav: ShopNav }) {
+  const items = [...nav.aisles.slice(0, 5), { label: 'Visit & pickup', href: '/visit' }]
   const pathname = usePathname()
   const [scrolled, setScrolled] = useState(false)
 
@@ -33,23 +28,26 @@ export default function Header() {
   return (
     <header
       className={cn(
-        'sticky top-0 z-50 h-14 w-full bg-canvas/85 backdrop-blur-md transition-[border-color] duration-300 border-b',
+        'sticky top-0 z-50 h-14 w-full px-4 sm:px-6 bg-canvas/85 backdrop-blur-md transition-[border-color] duration-300 border-b',
         scrolled ? 'border-hairline' : 'border-transparent',
       )}
     >
-      <nav className="h-full max-w-shop mx-auto px-4 sm:px-6 flex items-center justify-between gap-6" aria-label="Main">
+      <nav className="h-full max-w-shop mx-auto flex items-center justify-between gap-6" aria-label="Main">
+        <div className="flex items-center shrink-0">
+        <SiteMenu nav={nav} />
         <Link href="/" prefetch={false} className="shrink-0 -my-1 py-1" aria-label="Sim Baking House, home">
           <Image src="/brand/logo-lockup.png" alt="" width={86} height={30} priority className="h-[30px] w-auto" />
         </Link>
+        </div>
 
-        <ul className="hidden md:flex items-center gap-8 text-[14px]">
-          {NAV_ITEMS.map((item) => (
-            <li key={item.path}>
+        <ul className="hidden lg:flex items-center gap-7 text-[14px]">
+          {items.map((item) => (
+            <li key={item.href}>
               <Link
-                href={item.path}
+                href={item.href}
                 prefetch={false}
-                className={cn('transition-colors', pathname === item.path ? 'text-espresso' : 'text-stone hover:text-espresso')}
-                aria-current={pathname === item.path ? 'page' : undefined}
+                className={cn('transition-colors', pathname === item.href ? 'text-espresso' : 'text-stone hover:text-espresso')}
+                aria-current={pathname === item.href ? 'page' : undefined}
               >
                 {item.label}
               </Link>

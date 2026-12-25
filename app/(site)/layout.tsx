@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Instrument_Serif, Plus_Jakarta_Sans } from 'next/font/google'
+import { Young_Serif, Plus_Jakarta_Sans } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import Header from '@/components/layout/Header'
 import Footer from '@/components/layout/Footer'
@@ -14,12 +14,13 @@ import MobileCartBar from '@/components/storefront/MobileCartBar'
 import { fetchShopSettings } from '@/lib/firebase/settings'
 import { fetchPromotions } from '@/lib/firebase/promotions'
 import { PromotionsProvider } from '@/components/storefront/Promotions'
+import { getProducts } from '@/lib/server/catalog'
+import { shopNav } from '@/lib/storefront/nav'
 import { SITE_URL } from '@/lib/site'
 import '../globals.css'
 
-const instrumentSerif = Instrument_Serif({
+const youngSerif = Young_Serif({
   weight: '400',
-  style: ['normal', 'italic'],
   subsets: ['latin'],
   variable: '--font-heading',
   display: 'swap',
@@ -106,7 +107,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  const [settings, promotions] = await Promise.all([fetchShopSettings(), fetchPromotions()])
+  const [settings, promotions, products] = await Promise.all([fetchShopSettings(), fetchPromotions(), getProducts().catch(() => [])])
   const storefront = {
     whatsappNumber: settings.whatsappNumber,
     openingHours: settings.openingHours,
@@ -115,7 +116,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={`${instrumentSerif.variable} ${plusJakartaSans.variable}`}
+      className={`${youngSerif.variable} ${plusJakartaSans.variable}`}
     >
       <body className="antialiased bg-canvas text-espresso">
         <AppCheckInit />
@@ -124,7 +125,7 @@ export default async function RootLayout({
             <PromotionsProvider promos={promotions.promos}>
             <AuthProvider>
               <CartProvider>
-                <Header />
+                <Header nav={shopNav(products)} />
                 <OpenOrderStrip />
                 {children}
                 <Footer />

@@ -19,11 +19,12 @@ function ProductCard({ product, priority = false }: { product: Product; priority
   const price = priceFrom(product)
   const { salePriceSen } = useProductPromo(product.id, units.length === 1 ? units[0].priceSen : null)
   const href = productPath(product)
-  const pack = packLabel(product)
+  const label = packLabel(product)
+  const pack = label === '1 pc' ? '' : label // says nothing on a card
   return (
     <article className="group relative flex flex-col" data-testid="product-card" data-product-id={product.id}>
       <div className="relative">
-        <Link href={href} prefetch={false} className="block relative aspect-[4/5] overflow-hidden rounded-2xl bg-studio" tabIndex={-1} aria-hidden="true">
+        <Link href={href} prefetch={false} className="block relative aspect-[4/5] overflow-hidden rounded-md bg-studio" tabIndex={-1} aria-hidden="true">
           <Image
             src={product.imageUrl || '/images/placeholder-product.jpg'}
             alt=""

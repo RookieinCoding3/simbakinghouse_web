@@ -21,6 +21,10 @@ export default {
         espresso: 'rgb(var(--c-espresso) / <alpha-value>)',
         stone: 'rgb(var(--c-stone) / <alpha-value>)',
         hairline: 'rgb(var(--c-hairline) / <alpha-value>)',
+        // Section tones, from the shelf: cocoa, butter, pandan leaf.
+        cocoa: 'rgb(var(--c-cocoa) / <alpha-value>)',
+        butter: 'rgb(var(--c-butter) / <alpha-value>)',
+        pandan: 'rgb(var(--c-pandan) / <alpha-value>)',
         caramel: 'rgb(var(--c-caramel) / <alpha-value>)',
         // Older names, still used by checkout, order and admin screens. On
         // the shop they resolve to the same values as the tokens above.

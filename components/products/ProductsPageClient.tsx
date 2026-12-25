@@ -9,6 +9,7 @@ import { matchesSearch } from '@/lib/storefront/search'
 import { COLLECTIONS, readCollections } from '@/lib/storefront/collections'
 import { isBestSeller } from '@/lib/productView'
 import { populatedCategories } from '@/lib/storefront/categories'
+import { forDisplay } from '@/lib/storefront/picks'
 import { productPath } from '@/lib/storefront/paths'
 import { cn } from '@/lib/utils/cn'
 import { useStorefrontSettings, waLink } from '@/components/storefront/StorefrontSettings'
@@ -73,8 +74,18 @@ export default function ProductsPageClient({ initialProducts: products }: { init
     else if (tab?.startsWith('cat:')) result = result.filter((p) => p.category === tab.slice(4))
     else if (tab?.startsWith('col:')) result = result.filter((p) => p.collections?.includes(tab.slice(4)))
     if (searchQuery.trim()) result = result.filter((p) => matchesSearch(p, searchQuery))
+    else result = forDisplay(result)
     return result
   }, [products, tab, searchQuery])
+
+  // Everything, laid out like the shop: aisle after aisle.
+  const aisles = useMemo(() => {
+    if (tab || searchQuery.trim()) return null
+    const named = categories.map((c) => ({ id: c.slug, heading: c.heading, items: filtered.filter((p) => p.category === c.name) }))
+    const known = new Set(categories.map((c) => c.name))
+    const rest = filtered.filter((p) => !known.has(p.category))
+    return rest.length ? [...named, { id: 'more', heading: 'More', items: rest }] : named
+  }, [tab, searchQuery, categories, filtered])
 
   const selectTab = useCallback((id: string | null) => {
     setTab(id)
@@ -106,7 +117,7 @@ export default function ProductsPageClient({ initialProducts: products }: { init
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search butter, flour, premix"
               data-testid="product-search"
-              className="w-full h-11 rounded-full bg-studio pl-10 pr-11 text-base text-espresso placeholder:text-stone/80 outline-none focus:ring-2 focus:ring-caramel/40"
+              className="w-full h-11 rounded-md bg-studio pl-10 pr-11 text-base text-espresso placeholder:text-stone/80 outline-none focus:ring-2 focus:ring-caramel/40"
             />
             {searchQuery && (
               <button
@@ -180,9 +191,16 @@ export default function ProductsPageClient({ initialProducts: products }: { init
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-8 sm:gap-x-5" data-testid="product-grid">
-            {filtered.map((product, i) => (
-              <ProductCard key={product.id} product={product} priority={i < 2} />
+          <div className="space-y-14" data-testid="product-grid">
+            {(aisles ?? [{ id: 'list', heading: '', items: filtered }]).map((a, n) => (
+              <section key={a.id} aria-label={a.heading || undefined}>
+                {a.heading && <h2 className="font-heading text-espresso text-display-sm mb-5">{a.heading}</h2>}
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-3 gap-y-8 sm:gap-x-5">
+                  {a.items.map((product, i) => (
+                    <ProductCard key={product.id} product={product} priority={n === 0 && i < 2} />
+                  ))}
+                </div>
+              </section>
             ))}
           </div>
         )}

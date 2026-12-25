@@ -21,7 +21,17 @@ links are kept in their own browser.
 Courier collection is hidden for now: `COURIER_PICKUP_ON` in
 `lib/server/orderTypes.ts` (put the Terms sentence back with it).
 
+## The shop front
+
+Home asks **What are you baking?** (search + `/bake/<slug>` pages), then
+offers, ready-made sets and every aisle in turn. Bakes and sets are matched
+by product name in `lib/storefront/bakes.ts`: renaming a product in the admin
+can drop it from a set. The menu (phones, iPads) lists every page.
+
 ## Left before launch
+
+- [ ] Sim checks the three ready-made sets and the "Goes well with" lists
+- [ ] Brighter photos for flour, colours and flavours (now dark grey)
 
 - [ ] Meta Business Verification for the portfolio that owns the WhatsApp account, then submit `otp_verification` (`WHATSAPP_SETUP.md`)
 - [ ] YCloud settings in Vercel Production, balance topped up, then remove `ALLOW_PROD_MOCK`. **Test mode is still on, and since 25 Dec 2026 no banner says so:** no WhatsApp is really sent and the checkout code shows on the page

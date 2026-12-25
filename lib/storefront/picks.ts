@@ -27,6 +27,14 @@ export function pickSignature(products: Product[], frequentIds: string[], max = 
   return out
 }
 
+/** Real favourites only: Sim's picks, her best sellers, then what customers
+ *  order most. Never filled up with anything else. */
+export function favourites(products: Product[], frequentIds: string[], max = 8): Product[] {
+  const byId = new Map(products.map((p) => [p.id, p]))
+  const all = [...products.filter((p) => p.isSpotlight), ...products.filter(isBestSeller), ...frequentIds.map((id) => byId.get(id))]
+  return [...new Set(all)].filter((p): p is Product => !!p && productAvailability(p).sellable && hasPhoto(p)).slice(0, max)
+}
+
 /** Browsing order for grids: what can be bought first, products with a
  *  photo before those without, then the shop's own order. */
 export function forDisplay(products: Product[]): Product[] {

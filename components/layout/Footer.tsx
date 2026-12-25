@@ -12,8 +12,8 @@ const LINKS = [
 
 export default function Footer() {
   return (
-    <footer className="border-t border-hairline">
-      <div className="max-w-shop mx-auto px-4 sm:px-6 py-10 space-y-6 text-[13px] text-stone">
+    <footer className="border-t border-hairline px-4 sm:px-6">
+      <div className="max-w-shop mx-auto py-10 space-y-6 text-[13px] text-stone">
         <ul className="flex flex-wrap gap-x-5 gap-y-2">
           {LINKS.map((l) => (
             <li key={l.href}>

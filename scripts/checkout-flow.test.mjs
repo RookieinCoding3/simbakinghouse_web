@@ -35,7 +35,7 @@ const transition = (orderId, to, extra = {}) =>
 let orderId = null
 let token = null
 
-await check('home: hero, Explore essentials, best seller listed with + Add; no placeholders or Chinese toggle', async () => {
+await check('home: hero, best seller listed with + Add; no placeholders or Chinese toggle', async () => {
   await page.goto(`${BASE_URL}/`)
   await page.getByTestId('hero-order-now').waitFor()
   const text = await page.locator('body').innerText()
@@ -48,11 +48,13 @@ await check('home: hero, Explore essentials, best seller listed with + Add; no p
   await shot('01-home')
 })
 
-await check('shop: unpriced products hidden, unpriced sizes hidden, best seller first', async () => {
+await check('shop: unpriced products hidden, unpriced sizes hidden, one heading per aisle', async () => {
   await page.goto(`${BASE_URL}/products`)
   await page.getByTestId('product-grid').waitFor()
   const names = await page.getByTestId('product-card').locator('h3').allInnerTexts()
-  assert(names[0] === 'Bread flour 1kg', `first is ${names[0]}`)
+  assert(names.includes('Bread flour 1kg'), names.join('|'))
+  const aisles = await page.getByTestId('product-grid').locator('h2').allInnerTexts()
+  assert(aisles.join('|') === 'Baking|Dairy|Decor|Flour', `aisles ${aisles}`)
   assert(!names.includes('Mystery unpriced item'), 'unpriced product shown')
   await page.locator('[data-product-id="co-sizes"]').getByTestId('choose-size').click()
   await page.waitForURL(/\/products\/[a-z0-9-]+$/)

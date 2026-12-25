@@ -65,7 +65,7 @@ for (const width of [375, 1440]) {
   await page.goto(`${BASE_URL}/`)
   await page.getByTestId('hero').waitFor({ timeout: 20000 })
 
-  await check(`${tag} home: one h1 hero with Explore essentials; product grid; closing note with hours and three links; English only; no clutter`, async () => {
+  await check(`${tag} home: one h1 hero; product rows; closing note with hours and three links; English only; no clutter`, async () => {
     await page.getByTestId('hero-order-now').waitFor()
     assert((await page.locator('h1').count()) === 1, 'one h1')
     await page.getByTestId('hours-badge').filter({ hasText: '6:30 AM to 1:00 PM' }).waitFor()
@@ -76,6 +76,40 @@ for (const width of [375, 1440]) {
     for (const gone of ['中文', 'Photo coming soon', 'Product Image', 'Not sure what to buy', 'Ask for price', 'HOT!', 'LIMITED']) assert(!text.includes(gone), `still shows "${gone}"`)
     await noSidewaysScroll(page)
     await page.screenshot({ path: `${SHOTS}/home-${width}.png`, fullPage: true })
+  })
+
+  await check(`${tag} home: search box, a bake, a ready-made set, and the menu all lead into the shop`, async () => {
+    await page.getByTestId('home-search').fill('cocoa')
+    await page.getByTestId('home-search').press('Enter')
+    await page.waitForURL(/\/products\?search=cocoa/)
+    await card(page, 'Cocoa powder').waitFor()
+    await page.goto(`${BASE_URL}/`)
+    await page.getByTestId('bake-card').filter({ hasText: 'Cakes' }).click()
+    await page.waitForURL(/\/bake\/cakes$/)
+    await page.getByTestId('bake-products').getByText('Red Velvet Cake Premix').waitFor()
+    await page.getByRole('heading', { name: 'Goes well with' }).waitFor()
+    await noSidewaysScroll(page)
+    await page.screenshot({ path: `${SHOTS}/bake-${width}.png`, fullPage: true })
+    if (width < 800) {
+      await page.getByTestId('menu-button').click()
+      const menu = page.getByTestId('site-menu')
+      for (const name of ['Your orders', 'Visit & pickup', 'About Sim Baking House', 'Cakes']) await menu.getByRole('link', { name, exact: true }).waitFor()
+      await page.keyboard.press('Escape')
+      assert(!(await menu.isVisible()), 'Escape does not close the menu')
+      await page.getByTestId('menu-button').click()
+      await menu.getByRole('link', { name: /^Dairy Products/ }).or(menu.getByRole('link', { name: /^Butter & cream/ })).first().click()
+      await page.waitForURL(/\/category\//)
+      assert(!(await menu.isVisible()), 'menu still open on the next page')
+    } else {
+      assert(!(await page.getByTestId('menu-button').isVisible()), 'menu button on a wide screen')
+      assert((await page.locator('header nav ul a').count()) >= 3, 'no aisles in the header')
+    }
+    await page.goto(`${BASE_URL}/`)
+    await page.getByTestId('add-set').first().click()
+    const text = await drawer(page).innerText()
+    for (const n of ['Fudge Brownie Cake', 'Anchor UHT Whipping Cream 200mL', 'French Vanilla 25mL']) assert(text.includes(n), `set: ${n} not in the bag`)
+    await page.evaluate(() => localStorage.clear())
+    await page.goto(`${BASE_URL}/products`)
   })
 
   await check(`${tag} live search: English, Chinese product name, code and typos`, async () => {
@@ -212,6 +246,8 @@ await check('SEO: /location 308 → /visit; sitemap lists products and categorie
   assert(!sitemap.includes('/checkout') && !sitemap.includes('/location<'), 'private or moved page in sitemap')
   const robots = await (await fetch(`${BASE_URL}/robots.txt`)).text()
   for (const path of ['/admin', '/api/', '/checkout', '/order/']) assert(robots.includes(`Disallow: ${path}`), `robots: ${path}`)
+  assert(sitemap.includes('/bake/cakes<'), 'bake page not in sitemap')
+  assert((await fetch(`${BASE_URL}/bake/no-such-bake`)).status === 404, 'unknown bake not 404')
   assert((await fetch(`${BASE_URL}/category/no-such-aisle`)).status === 404, 'unknown category not 404')
 })
 
