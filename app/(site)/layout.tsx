@@ -9,6 +9,7 @@ import CartDrawer from '@/components/cart/CartDrawer'
 import AppCheckInit from '@/components/AppCheckInit'
 import PWAInit from '@/components/PWAInit'
 import { StorefrontSettingsProvider } from '@/components/storefront/StorefrontSettings'
+import OpenOrderStrip from '@/components/storefront/OpenOrderStrip'
 import MobileCartBar from '@/components/storefront/MobileCartBar'
 import { fetchShopSettings } from '@/lib/firebase/settings'
 import { fetchPromotions } from '@/lib/firebase/promotions'
@@ -127,6 +128,7 @@ export default async function RootLayout({
             <AuthProvider>
               <CartProvider>
                 <Header />
+                <OpenOrderStrip />
                 {children}
                 <Footer />
                 <MobileCartBar />

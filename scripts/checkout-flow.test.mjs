@@ -98,6 +98,27 @@ await check('checkout: WhatsApp code verifies the number', async () => {
   await page.getByTestId('verified').waitFor()
 })
 
+await check('pickup picker: a few times at once; closed days and past times greyed out and not selectable', async () => {
+  // A second page whose clock says 9:10 AM today (the page follows the server's clock).
+  const p = await ctx.newPage()
+  const today = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10)
+  const at = Date.parse(`${today}T09:10:00+08:00`)
+  await p.route('**/api/checkout/token', (r) => r.fulfill({ json: { issuedAt: at, token: 'x' } }))
+  await p.goto(`${BASE_URL}/checkout`)
+  await p.getByRole('radio', { name: /^Today/ }).click()
+  assert((await p.getByTestId('pickup-part').first().isDisabled()), 'Early still selectable at 9:10')
+  const off = p.getByTestId('pickup-slot-off')
+  assert((await off.count()) > 0 && (await off.evaluateAll((els) => els.every((e) => e.disabled))), 'past times selectable')
+  assert((await off.first().getAttribute('data-start')) === '09:00', 'first greyed time')
+  assert((await p.getByTestId('pickup-slot').first().getAttribute('data-start')) === '10:30', 'first open time')
+  assert((await p.getByTestId('pickup-slot').count()) + (await off.count()) <= 6, 'too many times at once')
+  await p.getByRole('radiogroup', { name: 'Pickup day' }).evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 140))
+  await p.screenshot({ path: `${OUT}/04a-pickup-picker.png` })
+  await p.getByTestId('pickup-slot').first().click()
+  assert((await p.getByTestId('pickup-chosen').innerText()).includes('Pickup Today, 10:30'), 'choice not confirmed')
+  await p.close()
+})
+
 await check('checkout: pick a slot, agree, place order → order page with token', async () => {
   const days = await page.getByTestId('pickup-day').allInnerTexts()
   assert(days.length >= 7, `only ${days.length} days`)
@@ -114,6 +135,7 @@ await check('checkout: pick a slot, agree, place order → order page with token
   }, 2000)
   assert(bg, 'Place order still looks disabled with everything filled in')
   await shot('04-checkout-ready')
+  await page.waitForTimeout(3100) // a form sent under 3 s after opening is refused as a bot
   const sent = page.waitForResponse((r) => r.url().endsWith('/api/orders') && r.request().method() === 'POST')
   await page.getByTestId('place-order').click()
   const res = await sent
@@ -139,11 +161,51 @@ await check('order: nothing to pay until Sim confirms (no QR, receipt refused, n
   await shot('05-order-waiting')
 })
 
+await check('left the order page by accident: the strip, the footer and the sign-in window all lead back', async () => {
+  await page.goto(`${BASE_URL}/`)
+  const strip = page.getByTestId('open-order-strip')
+  await strip.waitFor()
+  assert((await strip.innerText()).includes('Waiting for Sim to confirm') && (await strip.innerText()).includes(orderId), await strip.innerText())
+  await shot('05a-home-open-order')
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Your orders' }).click()
+  await page.waitForURL('**/orders')
+  await page.getByTestId('saved-order').filter({ hasText: orderId }).waitFor()
+  assert((await strip.count()) === 0, 'strip repeated on Your orders')
+  await shot('05b-your-orders')
+  await page.goto(`${BASE_URL}/products`)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByTestId('signin-your-orders').waitFor()
+  await page.waitForTimeout(400) // fade-in
+  await page.screenshot({ path: `${OUT}/05c-sign-in.png` })
+  await page.getByTestId('signin-your-orders').click()
+  await page.waitForURL('**/orders')
+  // A mistyped link must not replace the good one saved here.
+  await page.goto(`${BASE_URL}/order/${orderId}?t=wrong-token-000000000000`)
+  await page.getByText('Older orders: enter').waitFor()
+  await page.goto(`${BASE_URL}/`)
+  await strip.getByRole('link').first().click()
+  await page.waitForURL(new RegExp(`/order/${orderId}\\?t=`))
+  await page.getByText('Waiting for Sim to confirm').waitFor()
+})
+
+await check('another browser sees no orders', async () => {
+  const other = await browser.newContext()
+  const p = await other.newPage()
+  await p.goto(`${BASE_URL}/orders`)
+  await p.getByTestId('no-saved-orders').waitFor()
+  assert((await p.getByTestId('open-order-strip').count()) === 0, 'strip shown to a stranger')
+  await other.close()
+})
+
 await check('Sim confirms → the open order page turns into the payment page by itself', async () => {
   const res = await transition(orderId, 'confirmed')
   assert(res.ok, `confirm ${res.status} ${await res.text()}`)
   const o = (await d.collection('orders').doc(orderId).get()).data()
   assert(o.status === 'confirmed' && o.confirmedTotalSen === 2590, JSON.stringify({ s: o.status, t: o.confirmedTotalSen }))
+  const home = await ctx.newPage()
+  await home.goto(`${BASE_URL}/`)
+  assert((await home.getByTestId('open-order-strip').innerText()).includes('Pay now'), 'strip does not ask for payment')
+  await home.close()
   await page.getByTestId('pay-block').waitFor({ timeout: 25000 }) // the page's own 15 s refresh
 })
 
@@ -204,6 +266,11 @@ await check('pickup QR: a wrong code is refused, the real one completes the orde
   assert((await (await transition(orderId, 'collected', { pickupCode })).json()).unchanged === true, 'second scan not reported')
   const after = await (await fetch(`${BASE_URL}/api/orders/${orderId}?t=${token}`)).json()
   assert(after.status === 'collected' && !after.pickupCode, 'code still given out after collection')
+  const checked = page.waitForResponse((r) => r.url().includes(`/api/orders/${orderId}?t=`))
+  await page.goto(`${BASE_URL}/products`)
+  await checked
+  await page.waitForTimeout(500)
+  assert((await page.getByTestId('open-order-strip').count()) === 0, 'strip still shown after collection')
 })
 
 await check('a cancelled order: reason + one-tap reorder (out-of-stock flagged)', async () => {

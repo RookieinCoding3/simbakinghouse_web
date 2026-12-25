@@ -14,6 +14,13 @@ Updated 25 Dec 2026.
 Customer messages go by WhatsApp when automatic sending is on. Until then
 the admin has a *Send … myself* button with the message typed.
 
+A customer who leaves the order page gets back to it from the strip under
+the header, or **Your orders** (footer, or the person icon). No account: the
+links are kept in their own browser.
+
+Courier collection is hidden for now: `COURIER_PICKUP_ON` in
+`lib/server/orderTypes.ts` (put the Terms sentence back with it).
+
 ## Left before launch
 
 - [ ] Meta Business Verification for the portfolio that owns the WhatsApp account, then submit `otp_verification` (`WHATSAPP_SETUP.md`)

@@ -1,5 +1,10 @@
 import { getAdminDb } from '@/lib/firebase/admin'
-import { DEFAULT_ORDER_TYPES, type OrderTypes } from '@/lib/orderValidation'
+import { type OrderTypes } from '@/lib/orderValidation'
+
+/** "My courier collects" (Grab / Lalamove) is hidden until self pickup runs
+ *  smoothly. true = offer it again, subject to the iPad setting below; also
+ *  put it back in the Terms (Pickup). */
+const COURIER_PICKUP_ON = false
 
 /**
  * Which order types the shop has switched on, set on the SBH Inventory iPad
@@ -13,9 +18,9 @@ export async function fetchOrderTypes(): Promise<OrderTypes> {
     const t = snap.data()?.orderTypes as Partial<OrderTypes> | undefined
     return {
       pickup: t?.pickup !== false,
-      courierPickup: t?.courierPickup !== false,
+      courierPickup: COURIER_PICKUP_ON && t?.courierPickup !== false,
     }
   } catch {
-    return DEFAULT_ORDER_TYPES
+    return { pickup: true, courierPickup: COURIER_PICKUP_ON }
   }
 }

@@ -76,12 +76,18 @@ npx firebase emulators:start --only firestore,auth,storage --project "$PROJECT" 
   > /tmp/sbh-test-emulators.log 2>&1 &
 EMULATOR_PID=$!
 
-for port in 8080 9099 9199; do
-  for _ in $(seq 1 60); do
-    curl -s -o /dev/null "http://127.0.0.1:$port" && break
-    sleep 1
-  done
+# Its own "ready" line, not an answering port: while starting, it opens each
+# port for a moment just to see that it's free.
+for _ in $(seq 1 90); do
+  grep -q "All emulators ready" /tmp/sbh-test-emulators.log && break
+  kill -0 "$EMULATOR_PID" 2>/dev/null || break
+  sleep 1
 done
+if ! grep -q "All emulators ready" /tmp/sbh-test-emulators.log; then
+  echo "[test-env] emulators did not start:" >&2
+  tail -20 /tmp/sbh-test-emulators.log >&2
+  exit 1
+fi
 echo "[test-env] emulators ready."
 
 if [ "${DEV:-}" = "1" ]; then

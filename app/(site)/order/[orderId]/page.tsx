@@ -29,10 +29,8 @@ export default function OrderStatusPage() {
   // The link's ?t= wins; else the token this browser saved at checkout.
   useEffect(() => {
     const t = search.get('t') || savedOrderToken(orderId)
-    if (t) {
-      setToken(t)
-      saveOrderToken(orderId, t)
-    } else setState('need-link')
+    if (t) setToken(t)
+    else setState('need-link')
   }, [orderId, search])
 
   const load = useCallback(
@@ -51,6 +49,8 @@ export default function OrderStatusPage() {
         if (!res.ok) throw new Error()
         setOrder(await res.json())
         setState('ready')
+        // Only a link that worked is kept: a mistyped one never replaces it.
+        if (token) saveOrderToken(orderId, token)
       } catch {
         if (!quiet) setState('error')
       }
@@ -209,11 +209,16 @@ function OrderView({ order, token, onChanged, justPlaced, reorderParam }: { orde
 
       <div className="space-y-2 text-xs text-muted">
         <p>{NO_REFUNDS_TEXT}</p>
+        {token && (
+          <Link href="/orders" className="inline-block underline text-ink text-sm py-2" data-testid="to-your-orders">
+            Your orders
+          </Link>
+        )}
         <a
           href={waLink(whatsappNumber, `Hi, I have a question about order ${order.orderId}.`)}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 text-[#1F7A4D] font-semibold"
+          className="flex w-fit items-center gap-2 text-[#1F7A4D] font-semibold"
         >
           <WhatsAppIcon className="w-4 h-4" /> Questions about this order? WhatsApp us
         </a>
@@ -229,7 +234,7 @@ function StatusBlock({ order, token, onChanged }: { order: PublicOrderView; toke
   if (order.awaitingConfirmation) {
     return (
       <Notice tone="amber" title="Waiting for Sim to confirm">
-        Please don&apos;t pay yet. Sim is checking that everything is in stock. This page updates by itself, and the payment QR shows here once your order is confirmed. Keep this page open or bookmark it.
+        Please don&apos;t pay yet. Sim is checking that everything is in stock. This page updates by itself, and the payment QR shows here once your order is confirmed. You can keep shopping: this order stays under Your orders on this phone or computer.
       </Notice>
     )
   }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from 'next/server'
 import { getAdminDb } from '@/lib/firebase/admin'
 import { requireAdmin } from '@/lib/server/adminAuth'
+import { withContentionRetry } from '@/lib/server/contention'
 import { writeAudit } from '@/lib/server/audit'
 import { StockSession } from '@/lib/server/stock'
 import { reserve, release, deduct } from '@/lib/inventory/engine'
@@ -91,7 +92,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const db = getAdminDb()
   const ref = db.collection('orders').doc(orderId)
   try {
-    const result = await db.runTransaction(async (tx) => {
+    // Two taps (or two phones) at the same moment: the one that loses the
+    // race runs again and finds the step already done.
+    const result = await withContentionRetry(() => db.runTransaction(async (tx) => {
       const snap = await tx.get(ref)
       if (!snap.exists) throw new Refused('Order not found.', 404)
       const order = snap.data() as Record<string, unknown>
@@ -241,7 +244,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         after: { status: to, ...(newStock && { stock: newStock.state }), ...(newHold && { inv: newHold.state }) },
       })
       return { unchanged: false }
-    })
+    }))
     const message = MESSAGE_FOR[to]
     if (!result.unchanged && message) {
       const baseUrl = publicBaseUrl(request.nextUrl.origin)

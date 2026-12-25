@@ -82,12 +82,13 @@ for (const width of [375, 1440]) {
     await page.getByTestId('product-search').fill('')
   })
 
-  await check(`${width}px checkout with no invSettings / no pickup settings: both ways of collecting, default slots; order saved; order page waits for Sim`, async () => {
+  await check(`${width}px checkout with no invSettings / no pickup settings: pickup only (courier hidden), default slots; order saved; order page waits for Sim`, async () => {
     await page.goto(`${BASE_URL}/products`)
     await page.locator('[data-testid=product-card]', { has: page.getByRole('heading', { name: 'All-purpose flour 1kg', exact: true }) }).first().getByTestId('quick-add').click()
     await page.goto(`${BASE_URL}/checkout`)
-    await page.getByRole('radio', { name: 'I’ll collect' }).waitFor()
-    await page.getByRole('radio', { name: 'My courier collects' }).waitFor()
+    await page.getByTestId('pickup-slot').first().waitFor()
+    assert((await (await fetch(`${BASE_URL}/api/order-options`)).json()).courierPickup === false, 'server still offers courier')
+    assert((await page.getByText(/courier/i).count()) === 0, 'courier still offered')
     await page.locator('#name').fill('Prod Compat')
     await page.locator('#phone').fill(width === 375 ? '012-345 6789' : '012-345 6790')
     const first = await page.getByTestId('pickup-slot').first().innerText()

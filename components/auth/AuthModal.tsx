@@ -202,6 +202,21 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
           {mode === 'forgot' && "We'll email you a link to set a new password."}
         </p>
 
+        {mode === 'signin' && (
+          <Link
+            href="/orders"
+            prefetch={false}
+            onClick={onClose}
+            className="-mt-2 mb-5 min-h-[48px] px-4 flex items-center justify-between gap-3 border border-line text-sm text-ink hover:border-ink transition-colors"
+            data-testid="signin-your-orders"
+          >
+            <span>
+              <span className="font-medium">Your orders</span> on this device
+            </span>
+            <span className="text-ink/60">No sign-in needed</span>
+          </Link>
+        )}
+
         {mode === 'forgot' && resetSent ? (
           <p className="text-sm text-ink">
             If an account exists for <span className="font-medium">{email}</span>, a reset link is

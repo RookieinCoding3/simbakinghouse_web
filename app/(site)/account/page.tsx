@@ -7,19 +7,10 @@ import { useAuth } from '@/lib/auth/AuthContext'
 import { useIsAdmin } from '@/lib/admin/useIsAdmin'
 import { longDate } from '@/lib/pickup'
 import { orderPath } from '@/lib/orderLinks'
-import type { PublicOrderView, OrderStatus } from '@/types/order'
+import { orderProgress } from '@/lib/orderProgress'
+import type { PublicOrderView } from '@/types/order'
 
 type MyOrder = PublicOrderView & { accessToken: string | null }
-
-const STATUS_LABEL: Record<OrderStatus, string> = {
-  new: 'Waiting for us to confirm',
-  confirmed: 'Awaiting payment',
-  awaiting_payment: 'Awaiting payment',
-  paid: 'Packing your order',
-  ready: 'Ready for collection',
-  collected: 'Collected',
-  cancelled: 'Cancelled',
-}
 
 export default function AccountPage() {
   const { user, loading, signOutUser } = useAuth()
@@ -109,7 +100,7 @@ export default function AccountPage() {
                   {order.orderId}
                 </Link>
                 <span className="text-xs uppercase tracking-wide text-ink/50">
-                  {order.status === 'new' && order.paymentStatus === 'receipt_uploaded' ? 'Checking payment' : STATUS_LABEL[order.status]}
+                  {orderProgress(order).label}
                 </span>
               </div>
               <p className="text-xs text-ink/50">{longDate(order.createdAt.slice(0, 10))} · Pickup {order.pickup.label}</p>

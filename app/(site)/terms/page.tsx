@@ -27,7 +27,7 @@ const en: LegalDoc = {
     },
     {
       heading: 'Collection',
-      body: 'Collect during the pickup slot you chose, at the shop, or send your own courier (e.g. Grab or Lalamove) to collect. We message you on WhatsApp when the order is ready; show the pickup QR on your order page at the counter. Orders not collected within 2 days of the chosen slot may be cancelled. We do not deliver.',
+      body: 'Collect during the pickup slot you chose at our shop. We message you on WhatsApp when the order is ready; show the pickup QR on your order page at the counter. Orders not collected within 2 days of the chosen slot may be cancelled. We do not deliver.',
     },
     {
       heading: 'No Returns / No Refunds',

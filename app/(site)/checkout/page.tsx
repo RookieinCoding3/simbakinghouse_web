@@ -10,7 +10,8 @@ import { cartLineKey } from '@/types/cart'
 import { useAuth } from '@/lib/auth/AuthContext'
 import { normalizeMyPhone, phoneProblem, formatMyPhone } from '@/lib/phone'
 import { fetchShopSettings, DEFAULT_SETTINGS } from '@/lib/firebase/settings'
-import { availableDays, dayLabel, klNow, type PickupDay } from '@/lib/pickup'
+import { availableDays, calendarDays, klNow, type PickupDay } from '@/lib/pickup'
+import PickupPicker from '@/components/checkout/PickupPicker'
 import { getAppCheckToken } from '@/lib/firebase/appCheck'
 import { saveOrderToken, orderPath } from '@/lib/orderLinks'
 import { takeReorderNotice, type ReorderNotice } from '@/lib/cart/reorder'
@@ -48,7 +49,7 @@ export default function CheckoutPage() {
   const phoneError = phoneProblem(phone)
   const [fulfilment, setFulfilment] = useState<Fulfilment>('pickup')
   const [courierNote, setCourierNote] = useState('')
-  const [orderTypes, setOrderTypes] = useState({ pickup: true, courierPickup: true })
+  const [orderTypes, setOrderTypes] = useState({ pickup: true, courierPickup: false })
   const [date, setDate] = useState<string | null>(null)
   const [slot, setSlot] = useState<string | null>(null)
   const [notes, setNotes] = useState('')
@@ -153,6 +154,7 @@ export default function CheckoutPage() {
 
   // ---- pickup slots ----
   const days: PickupDay[] = useMemo(() => availableDays(settings.pickup, now + skewMs), [settings.pickup, now, skewMs])
+  const calendar = useMemo(() => calendarDays(settings.pickup, now + skewMs), [settings.pickup, now, skewMs])
   const today = klNow(now + skewMs).date
   // Keep a valid choice: first open day by default; drop a slot that has
   // just gone past the buffer.
@@ -451,59 +453,17 @@ export default function CheckoutPage() {
             ) : days.length === 0 ? (
               <p className="text-sm text-[#B42318]">No pickup times are open right now. Please check back later or message us on WhatsApp.</p>
             ) : (
-              <>
-                <div>
-                  <span className={label}>Day</span>
-                  <div className="-mx-4 px-4 overflow-x-auto no-scrollbar">
-                    <div className="flex gap-2 w-max" role="radiogroup" aria-label="Pickup day">
-                      {days.map((d) => (
-                        <button
-                          key={d.date}
-                          type="button"
-                          role="radio"
-                          aria-checked={date === d.date}
-                          onClick={() => {
-                            setDate(d.date)
-                            setSlot(null)
-                          }}
-                          className={cn('px-4 min-h-[44px] border text-sm whitespace-nowrap', date === d.date ? 'border-ink bg-ink text-paper' : 'border-line bg-white text-ink')}
-                          data-testid="pickup-day"
-                        >
-                          {dayLabel(d.date, today)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-                <div>
-                  <span className={label}>Time</span>
-                  {(['morning', 'afternoon'] as const).map((session) => {
-                    const list = dayOptions.filter((s) => s.session === session)
-                    if (!list.length) return null
-                    return (
-                      <div key={session} className="mb-3">
-                        {dayOptions.some((s) => s.session === 'afternoon') && <p className="text-xs text-muted mb-1.5 capitalize">{session}</p>}
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2" role="radiogroup" aria-label={`${session} pickup times`}>
-                          {list.map((s) => (
-                            <button
-                              key={s.start}
-                              type="button"
-                              role="radio"
-                              aria-checked={slot === s.start}
-                              onClick={() => setSlot(s.start)}
-                              className={cn('min-h-[44px] border text-sm', slot === s.start ? 'border-ink bg-ink text-paper' : 'border-line bg-white text-ink hover:border-ink')}
-                              data-testid="pickup-slot"
-                              data-start={s.start}
-                            >
-                              {s.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              </>
+              <PickupPicker
+                days={calendar}
+                today={today}
+                date={date}
+                slot={slot}
+                onDate={(d) => {
+                  setDate(d)
+                  setSlot(null)
+                }}
+                onSlot={setSlot}
+              />
             )}
           </section>
 

@@ -8,7 +8,7 @@ export const metadata: Metadata = pageMetadata({
   description: 'What Sim Baking House collects when you order online, why we keep it and for how long, who helps us fulfil your order, and your rights over your data.',
 })
 
-const LAST_UPDATED = '22 December 2026'
+const LAST_UPDATED = '25 December 2026'
 
 const en: LegalDoc = {
   title: 'Privacy Notice',
@@ -19,7 +19,7 @@ const en: LegalDoc = {
     },
     {
       heading: 'What we collect',
-      body: 'Order details (name, phone number, items, pickup time, notes) and the payment receipt image you upload. Account details, only if you create an account: email, name, saved cart and order history. If you sign in with Google, we receive your name and email from Google. We never see your Google password. Basic site usage data (pages visited, device type) through analytics.',
+      body: 'Order details (name, phone number, items, pickup time, notes) and the payment receipt image you upload. Account details, only if you create an account: email, name, saved cart and order history. If you sign in with Google, we receive your name and email from Google. We never see your Google password. Basic site usage data (pages visited, device type) through analytics. Your own browser also keeps your cart and the links to your orders, so you can open them again without an account; anyone using the same browser can open them too. Clearing this site’s data in your browser removes them.',
     },
     {
       heading: 'Why we collect it',
@@ -61,7 +61,7 @@ const bm: LegalDoc = {
     },
     {
       heading: 'Apa yang kami kumpul',
-      body: 'Butiran pesanan (nama, nombor telefon, barangan, masa ambil, nota) dan gambar resit pembayaran yang anda muat naik. Butiran akaun, hanya jika anda membuat akaun: e-mel, nama, troli tersimpan dan sejarah pesanan. Jika anda log masuk dengan Google, kami menerima nama dan e-mel anda daripada Google. Kami tidak akan nampak kata laluan Google anda. Data penggunaan laman asas (halaman dilawati, jenis peranti) melalui analitik.',
+      body: 'Butiran pesanan (nama, nombor telefon, barangan, masa ambil, nota) dan gambar resit pembayaran yang anda muat naik. Butiran akaun, hanya jika anda membuat akaun: e-mel, nama, troli tersimpan dan sejarah pesanan. Jika anda log masuk dengan Google, kami menerima nama dan e-mel anda daripada Google. Kami tidak akan nampak kata laluan Google anda. Data penggunaan laman asas (halaman dilawati, jenis peranti) melalui analitik. Pelayar anda sendiri juga menyimpan troli dan pautan pesanan anda supaya anda boleh membukanya semula tanpa akaun; sesiapa yang menggunakan pelayar yang sama juga boleh membukanya. Memadam data laman ini dalam pelayar anda akan membuangnya.',
     },
     {
       heading: 'Kenapa kami mengumpulnya',

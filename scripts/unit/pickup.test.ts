@@ -1,6 +1,6 @@
 // Pickup slots (lib/pickup.ts): what the checkout offers and what the
 // order API accepts. All times are Malaysian (UTC+8).
-import { DEFAULT_PICKUP, availableDays, checkSlot, readPickupSettings, slotsForDate, slotLabel, sessionSlots, addDays, type PickupSettings } from '../../lib/pickup'
+import { DEFAULT_PICKUP, availableDays, checkSlot, readPickupSettings, slotsForDate, slotLabel, sessionSlots, addDays, type PickupSettings, calendarDays, dayPart } from '../../lib/pickup'
 import { test, eq, ok, done } from './harness'
 
 /** An instant at a Malaysian wall-clock time. */
@@ -82,6 +82,17 @@ test('reading settings: defaults, bad values, and hours saved before slots exist
   eq(r.morning, DEFAULT_PICKUP.morning)
   eq(r.closedDates, ['2026-12-25'])
   eq(readPickupSettings(undefined, { opensAt: '7:00 AM', closesAt: '12:00 PM' }).morning, { start: '07:00', end: '12:00', everyDay: true })
+})
+
+test('calendar keeps closed days and past times, marked as not bookable, and agrees with availableDays', () => {
+  const now = kl(D, '09:10')
+  const set = s({ closedDates: [addDays(D, 1)] })
+  const cal = calendarDays(set, now)
+  eq(cal.length, set.daysAhead)
+  eq(cal[0].slots.filter((x) => !x.open).map((x) => x.start), ['06:30', '07:00', '07:30', '08:00', '08:30', '09:00', '09:30', '10:00'])
+  eq(cal[1].slots.length, 0)
+  eq(cal.map((d) => d.slots.filter((x) => x.open).map((x) => x.start)).filter((x) => x.length), availableDays(set, now).map((d) => d.slots.map((x) => x.start)))
+  eq(['06:30', '09:00', '11:00', '15:00'].map(dayPart), ['early', 'late', 'midday', 'afternoon'])
 })
 
 done()

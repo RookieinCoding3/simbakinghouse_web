@@ -219,6 +219,37 @@ export function availableDays(s: PickupSettings, now: number = Date.now()): Pick
   return days
 }
 
+export interface CalendarDay {
+  date: string
+  /** open: can be booked now (the same rule as availableDays). */
+  slots: (PickupSlot & { open: boolean })[]
+}
+
+/** Every day the checkout shows, including what can't be booked any more
+ *  (greyed out there): closed days have no slots, past times are not open. */
+export function calendarDays(s: PickupSettings, now: number = Date.now()): CalendarDay[] {
+  const { date: today } = klNow(now)
+  const open = new Map(availableDays(s, now).map((d) => [d.date, new Set(d.slots.map((x) => x.start))]))
+  return Array.from({ length: s.daysAhead }, (_, i) => {
+    const date = addDays(today, i)
+    return { date, slots: slotsForDate(s, date).map((x) => ({ ...x, open: !!open.get(date)?.has(x.start) })) }
+  })
+}
+
+export const DAY_PARTS = [
+  { id: 'early', name: 'Early' },
+  { id: 'late', name: 'Late morning' },
+  { id: 'midday', name: 'Midday' },
+  { id: 'afternoon', name: 'Afternoon' },
+] as const
+export type DayPart = (typeof DAY_PARTS)[number]['id']
+
+/** Splits a day so only a few times show at once. */
+export function dayPart(start: string): DayPart {
+  const m = toMinutes(start)
+  return m < 9 * 60 ? 'early' : m < 11 * 60 ? 'late' : m < 14 * 60 ? 'midday' : 'afternoon'
+}
+
 /**
  * Server check for a submitted pickup: the slot must exist on that date and
  * still be offered. `graceMinutes` forgives the minutes a customer spends

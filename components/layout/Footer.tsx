@@ -3,6 +3,7 @@ import { NO_REFUNDS_TEXT } from '@/lib/site'
 
 const LINKS = [
   { label: 'Shop', href: '/products' },
+  { label: 'Your orders', href: '/orders' },
   { label: 'Visit & pickup', href: '/visit' },
   { label: 'About', href: '/about' },
   { label: 'Terms of Sale', href: '/terms' },
