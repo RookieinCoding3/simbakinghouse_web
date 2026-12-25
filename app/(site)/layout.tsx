@@ -15,7 +15,6 @@ import { fetchShopSettings } from '@/lib/firebase/settings'
 import { fetchPromotions } from '@/lib/firebase/promotions'
 import { PromotionsProvider } from '@/components/storefront/Promotions'
 import { SITE_URL } from '@/lib/site'
-import TestModeBanner, { testModeStyle } from '@/components/TestModeBanner'
 import '../globals.css'
 
 const instrumentSerif = Instrument_Serif({
@@ -115,12 +114,10 @@ export default async function RootLayout({
   }
   return (
     <html
-      style={testModeStyle()}
       lang="en"
       className={`${instrumentSerif.variable} ${plusJakartaSans.variable}`}
     >
       <body className="antialiased bg-canvas text-espresso">
-        <TestModeBanner />
         <AppCheckInit />
         <PWAInit />
           <StorefrontSettingsProvider value={storefront}>

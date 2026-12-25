@@ -186,12 +186,12 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-paper">
       {/* Tablet / desktop: fixed left rail. */}
-      <aside className="hidden md:block fixed top-[var(--test-banner-h,0px)] bottom-0 left-0 w-[220px] bg-white border-r border-line z-40" data-testid="admin-sidebar">
+      <aside className="hidden md:block fixed top-0 bottom-0 left-0 w-[220px] bg-white border-r border-line z-40" data-testid="admin-sidebar">
         {rail}
       </aside>
 
       {/* Phone: top bar + slide-in menu. */}
-      <header className="md:hidden sticky top-[var(--test-banner-h,0px)] z-40 bg-paper/95 backdrop-blur border-b border-line h-14 flex items-center justify-between px-4">
+      <header className="md:hidden sticky top-0 z-40 bg-paper/95 backdrop-blur border-b border-line h-14 flex items-center justify-between px-4">
         <button onClick={() => setMenuOpen(true)} aria-label="Open admin menu" aria-expanded={menuOpen} className="-ml-2 w-11 h-11 flex items-center justify-center text-ink relative">
           <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
             <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h16" />

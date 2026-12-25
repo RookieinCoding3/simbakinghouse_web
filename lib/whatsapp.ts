@@ -31,18 +31,13 @@ export function isLiveSite(): boolean {
 /**
  * TEMPORARY pre-launch testing switch: ALLOW_PROD_MOCK=true (exactly) on
  * Vercel Production lets mock WhatsApp work there — messages are only
- * logged and the code check follows PHONE_VERIFICATION like on a preview —
- * and puts a "TEST MODE" banner on the shop and the admin. Unset or any
+ * logged and the code check follows PHONE_VERIFICATION like on a preview.
+ * Nothing on the shop says so (the owner had the banner removed). Unset or any
  * other value: the live site fails closed. Delete it from Vercel once
  * YCloud sending works (WHATSAPP_MODE=ycloud).
  */
 export function prodMockAllowed(): boolean {
   return isLiveSite() && process.env.ALLOW_PROD_MOCK === 'true'
-}
-
-/** Show the TEST MODE banner (the override is on, on the live site). */
-export function testModeBannerOn(): boolean {
-  return prodMockAllowed()
 }
 
 /**

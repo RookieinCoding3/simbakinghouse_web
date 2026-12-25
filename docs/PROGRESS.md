@@ -24,7 +24,7 @@ Courier collection is hidden for now: `COURIER_PICKUP_ON` in
 ## Left before launch
 
 - [ ] Meta Business Verification for the portfolio that owns the WhatsApp account, then submit `otp_verification` (`WHATSAPP_SETUP.md`)
-- [ ] YCloud settings in Vercel Production, balance topped up, then remove `ALLOW_PROD_MOCK`
+- [ ] YCloud settings in Vercel Production, balance topped up, then remove `ALLOW_PROD_MOCK`. **Test mode is still on, and since 25 Dec 2026 no banner says so:** no WhatsApp is really sent and the checkout code shows on the page
 - [ ] Store Settings in the live admin: DuitNow QR, hours, WhatsApp number
 - [ ] Sim turns on order alerts on each device (iPhone/iPad: Add to Home Screen first)
 - [ ] One full test order on the live site with a real phone

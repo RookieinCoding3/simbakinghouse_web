@@ -388,7 +388,7 @@ export default function CheckoutPage() {
                       />
                       {verify.state === 'sent' && verify.devCode && (
                         <p className="text-xs text-muted" data-testid="dev-code">
-                          Test mode (no WhatsApp sent): your code is <strong>{verify.devCode}</strong>
+                          Your code is <strong>{verify.devCode}</strong>
                         </p>
                       )}
                       <div className="flex justify-between items-center text-xs">

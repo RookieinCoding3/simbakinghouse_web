@@ -33,7 +33,7 @@ export default function Header() {
   return (
     <header
       className={cn(
-        'sticky top-[var(--test-banner-h,0px)] z-50 h-14 w-full bg-canvas/85 backdrop-blur-md transition-[border-color] duration-300 border-b',
+        'sticky top-0 z-50 h-14 w-full bg-canvas/85 backdrop-blur-md transition-[border-color] duration-300 border-b',
         scrolled ? 'border-hairline' : 'border-transparent',
       )}
     >

@@ -1,7 +1,7 @@
 // WhatsApp templates (lib/whatsapp.ts) and the order messages built from
 // them (lib/server/orderNotifications.ts): shapes Meta accepts, and the
 // requests sent to YCloud.
-import { TEMPLATES, OTP_TTL_MINUTES, cleanParam, renderTemplate, phoneVerificationRequired, mockShowsCode, sendTemplate, testModeBannerOn, type TemplateKey } from '../../lib/whatsapp'
+import { TEMPLATES, OTP_TTL_MINUTES, cleanParam, renderTemplate, phoneVerificationRequired, mockShowsCode, sendTemplate, type TemplateKey } from '../../lib/whatsapp'
 import { orderMessageParams, reorderButtonParam } from '../../lib/server/orderNotifications'
 import { test, eq, ok, done } from './harness'
 
@@ -60,7 +60,6 @@ test('live site fails closed: code always required, mock never "sends" or shows 
   try {
     Object.assign(process.env, { VERCEL_ENV: 'production', PHONE_VERIFICATION: 'off', WHATSAPP_MODE: '', WHATSAPP_MOCK_SHOW_CODE: 'true', ALLOW_PROD_MOCK: '' })
     eq(phoneVerificationRequired(), true)
-    eq(testModeBannerOn(), false)
     eq(mockShowsCode(), false)
     const r = await sendTemplate('60123456789', 'otp', ['123456'])
     eq([r.ok, r.error], [false, 'not configured'])
@@ -69,21 +68,19 @@ test('live site fails closed: code always required, mock never "sends" or shows 
     Object.assign(process.env, { VERCEL_ENV: 'preview', WHATSAPP_MODE: 'mock', PHONE_VERIFICATION: '' })
     eq(phoneVerificationRequired(), false)
     eq((await sendTemplate('60123456789', 'otp', ['123456'])).ok, true)
-    eq(testModeBannerOn(), false) // previews never show it
   } finally {
     process.env = saved
   }
 })
 
-test('ALLOW_PROD_MOCK=true (exactly) is the only way mock works on the live site, and it shows the banner', async () => {
+test('ALLOW_PROD_MOCK=true (exactly) is the only way mock works on the live site', async () => {
   const saved = { ...process.env }
   try {
     for (const v of ['', 'false', 'TRUE', '1', 'yes']) {
       Object.assign(process.env, { VERCEL_ENV: 'production', WHATSAPP_MODE: 'mock', ALLOW_PROD_MOCK: v, PHONE_VERIFICATION: '' })
-      eq([phoneVerificationRequired(), testModeBannerOn(), (await sendTemplate('60123456789', 'otp', ['1'])).ok], [true, false, false], `ALLOW_PROD_MOCK=${v}`)
+      eq([phoneVerificationRequired(), (await sendTemplate('60123456789', 'otp', ['1'])).ok], [true, false], `ALLOW_PROD_MOCK=${v}`)
     }
     Object.assign(process.env, { ALLOW_PROD_MOCK: 'true' })
-    eq(testModeBannerOn(), true)
     eq(phoneVerificationRequired(), false) // like a preview: PHONE_VERIFICATION decides
     eq((await sendTemplate('60123456789', 'order_confirmed', ['a', 'b', 'c', 'd', 'e', 'f'])).ok, true)
     eq(mockShowsCode(), true)
