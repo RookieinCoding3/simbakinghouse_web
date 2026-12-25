@@ -23,4 +23,4 @@ the admin has a *Send … myself* button with the message typed.
 - [ ] One full test order on the live site with a real phone
 - [ ] Google Search Console and Business Profile
 - [ ] Photos for products without one; best sellers and chilled items marked
-- [ ] Firestore: confirm the rules are deployed, deploy the stock history index, turn on backups (`SECURITY.md`)
+- [x] Firestore: rules tightened and deployed, stock history index, daily backups, delete protection (`SECURITY.md`)

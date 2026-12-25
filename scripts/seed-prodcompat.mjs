@@ -1,6 +1,5 @@
 // Production as it is TODAY (2026-10-17), for scripts/prod-compat.test.mjs:
-// - Firestore rules = the live production ruleset (380fd412, fetched
-//   read-only; scripts/fixtures/production-firestore.rules), loaded into
+// - Firestore rules = the live production ruleset (firestore.production.rules), loaded into
 //   the emulator, so the new collections are NOT readable by browsers;
 // - no Cloud Functions: publicCatalog and invSettings do not exist;
 // - products, categories and settings only in their current (legacy)
@@ -13,7 +12,7 @@ const PROJECT = process.env.GCLOUD_PROJECT || 'demo-sbh-test'
 const FS = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080'
 
 await resetEmulators()
-const rules = readFileSync(new URL('./fixtures/production-firestore.rules', import.meta.url), 'utf8')
+const rules = readFileSync(new URL('../firestore.production.rules', import.meta.url), 'utf8')
 const res = await fetch(`http://${FS}/emulator/v1/projects/${PROJECT}:securityRules`, {
   method: 'PUT',
   headers: { 'Content-Type': 'application/json' },

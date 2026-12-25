@@ -141,7 +141,7 @@ export default function StoreSettingsPage() {
             <label htmlFor="qr" className="inline-flex items-center justify-center bg-ink text-paper px-5 min-h-[48px] text-sm font-semibold cursor-pointer">
               {qrPreviewUrl ? 'Replace QR image' : 'Upload QR image'}
             </label>
-            <input id="qr" type="file" accept="image/*" className="sr-only" onChange={(e) => setQrFile(e.target.files?.[0] ?? null)} data-testid="qr-input" />
+            <input id="qr" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => setQrFile(e.target.files?.[0] ?? null)} data-testid="qr-input" />
             {qrFile && <p className="text-xs text-clay">New QR chosen: preview on the left. Tap Save to publish it.</p>}
             <p className="text-xs text-muted">Use the QR image from your bank&apos;s merchant app. It&apos;s kept private: only customers with an unpaid order see it.</p>
           </div>

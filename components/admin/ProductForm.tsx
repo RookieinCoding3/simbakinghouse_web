@@ -285,7 +285,7 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
             // eslint-disable-next-line @next/next/no-img-element -- admin preview of an existing Storage URL
             <img src={imageUrl} alt="" className="w-24 h-24 object-cover border border-line mb-3" />
           )}
-          <input id="photo" type="file" accept="image/*" onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)} className="block w-full text-sm text-ink/70" />
+          <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)} className="block w-full text-sm text-ink/70" />
         </div>
       </section>
 

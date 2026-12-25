@@ -1,9 +1,8 @@
 /** @type {import('next').NextConfig} */
 
-// Report-Only for now: nothing is blocked yet, violations are just logged
-// (browser DevTools console, and POSTed to /api/csp-report for real
-// visitors). Flip the header key below to the enforcing name once a few
-// days of reports come back clean.
+// Enforced. Checked against the live pages and the Google sign-in window
+// with no violations (25 Dec 2026); anything blocked is still POSTed to
+// /api/csp-report. A new outside service must be added here first.
 //
 // script-src/style-src include 'unsafe-inline' as a deliberate trade-off:
 // Next.js injects inline hydration scripts on every page, and the fully
@@ -12,29 +11,34 @@
 // user-supplied HTML anywhere (search input is only ever used for string
 // matching, never injected as markup), so the XSS surface 'unsafe-inline'
 // actually gives up is low. Revisit if that ever changes.
+// Test builds talk to the local Firebase emulators over http.
+const emulators = [process.env.NEXT_PUBLIC_FIRESTORE_EMULATOR_HOST, process.env.NEXT_PUBLIC_AUTH_EMULATOR_HOST, process.env.NEXT_PUBLIC_STORAGE_EMULATOR_HOST].filter(Boolean).map((h) => ` http://${h}`).join('')
+const authDomain = process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || 'sim-baking-house.firebaseapp.com'
+
 const cspDirectives = [
   "default-src 'self'",
   // apis.google.com: Google Identity's gapi.js, loaded by firebase/auth's
   // GoogleAuthProvider popup flow. va.vercel-scripts.com: @vercel/analytics.
   "script-src 'self' 'unsafe-inline' https://apis.google.com https://va.vercel-scripts.com",
   "style-src 'self' 'unsafe-inline'",
+  // google.com/images/cleardot.gif: Firestore's own "am I online?" check.
   // firebasestorage.googleapis.com: product photos and the admin's QR
   // preview. blob:/data:: the admin's receipt view and generated pickup QRs.
-  "img-src 'self' data: blob: https://firebasestorage.googleapis.com",
+  `img-src 'self' data: blob: https://firebasestorage.googleapis.com https://www.google.com/images/cleardot.gif${emulators}`,
   "font-src 'self'",
   // identitytoolkit/securetoken: Firebase Auth's own REST calls (email,
   // Google, token refresh). www.googleapis.com: Google Identity's gapi
   // config/loader requests that accompany the popup flow.
-  "connect-src 'self' https://firestore.googleapis.com https://firebaseinstallations.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebasestorage.googleapis.com",
+  `connect-src 'self' https://firestore.googleapis.com https://firebaseinstallations.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebasestorage.googleapis.com https://www.google.com/images/cleardot.gif${emulators}`,
   // sim-baking-house.firebaseapp.com: Firebase Auth's own hidden iframe,
   // used to persist sign-in state across the popup flow.
-  "frame-src https://www.google.com https://sim-baking-house.firebaseapp.com",
+  `frame-src https://www.google.com https://${authDomain}${emulators}`,
   "media-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
-  'upgrade-insecure-requests',
+  ...(emulators ? [] : ['upgrade-insecure-requests']),
   'report-uri /api/csp-report',
 ].join('; ')
 
@@ -44,11 +48,8 @@ const securityHeaders = [
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
-  // Enforced now: nothing here is used by any page (no plugins, no <base>,
-  // no framing, no forms posting elsewhere). The full policy above is still
-  // report-only.
-  { key: 'Content-Security-Policy', value: "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" },
-  { key: 'Content-Security-Policy-Report-Only', value: cspDirectives },
+  // (`next dev` needs eval for hot reload: report-only there.)
+  { key: process.env.NODE_ENV === 'development' ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy', value: cspDirectives },
 ]
 
 // The admin's Scan Order QR uses the device camera: allowed on /admin

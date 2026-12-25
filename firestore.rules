@@ -8,8 +8,8 @@ rules_version = '2';
 // formalizes that behavior explicitly and adds an admin-write path for
 // the upcoming iOS admin screen — nothing here weakens what's live today.
 //
-// Deploy: paste into Firebase Console > Firestore Database > Rules,
-// or `firebase deploy --only firestore:rules` if the CLI is set up.
+// Staging, and production once the iPad stock app goes live there. Until
+// then production runs firestore.production.rules (npm run deploy:rules).
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -40,55 +40,6 @@ service cloud.firestore {
     }
     function createdOnly(keys) { return request.resource.data.keys().hasOnly(keys); }
     function byMe() { return request.resource.data.userId == request.auth.uid; }
-
-    // Per-item shape check for a cart item (see carts/{uid} below). Rules
-    // has no forEach/every for a variable-length list, so itemOk() is
-    // checked at a fixed, bounded set of indices instead of iterating —
-    // see MAX_CART_ITEMS by that match block for why 30 is enough and
-    // where the index list that uses this is generated.
-    function isValidCartItem(item) {
-      return item is map
-        && item.productId is string
-        && item.name is string
-        && item.qty is int
-        && item.qty >= 1
-        && item.qty <= 99;
-    }
-    function itemOk(items, i) {
-      return i >= items.size() || isValidCartItem(items[i]);
-    }
-    function itemsValid(items) {
-      return itemOk(items, 0) &&
-        itemOk(items, 1) &&
-        itemOk(items, 2) &&
-        itemOk(items, 3) &&
-        itemOk(items, 4) &&
-        itemOk(items, 5) &&
-        itemOk(items, 6) &&
-        itemOk(items, 7) &&
-        itemOk(items, 8) &&
-        itemOk(items, 9) &&
-        itemOk(items, 10) &&
-        itemOk(items, 11) &&
-        itemOk(items, 12) &&
-        itemOk(items, 13) &&
-        itemOk(items, 14) &&
-        itemOk(items, 15) &&
-        itemOk(items, 16) &&
-        itemOk(items, 17) &&
-        itemOk(items, 18) &&
-        itemOk(items, 19) &&
-        itemOk(items, 20) &&
-        itemOk(items, 21) &&
-        itemOk(items, 22) &&
-        itemOk(items, 23) &&
-        itemOk(items, 24) &&
-        itemOk(items, 25) &&
-        itemOk(items, 26) &&
-        itemOk(items, 27) &&
-        itemOk(items, 28) &&
-        itemOk(items, 29);
-    }
 
     // Product catalog — public storefront read, admin-only write.
     //
@@ -287,8 +238,13 @@ service cloud.firestore {
       // An order that holds or took stock changes status only through the
       // admin API (so stock moves with it); nobody can edit its stock record.
       // The iPad (inventory owner/admin) records its own holds in `inv`.
+      // Only the order-handling fields. The customer's details, items, payment
+      // record, receipt and access link can't be changed from any browser or
+      // app; the website changes orders through its own server.
       allow update: if isShopManager()
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['stock'])
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'confirmedTotal', 'confirmedTotalSen', 'cancelReason', 'statusHistory', 'updatedAt',
+            'inv', 'confirmedQty', 'declined'])
         && (resource.data.get('stock', null) == null
           || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status']));
       allow create, delete: if false;
@@ -299,7 +255,17 @@ service cloud.firestore {
     // /admin/settings.
     match /settings/{id} {
       allow read: if true;
-      allow write: if isAdmin();
+      // Only the shop document, never deleted. Everything else in here
+      // (sale events) is written by the server.
+      allow create, update: if isAdmin() && id == 'shop'
+        && (request.resource.data.get('duitNowQrPath', null) == null
+          || request.resource.data.duitNowQrPath.matches('private/[A-Za-z0-9._-]+'));
+    }
+
+    // Order alerts: each signed-up phone or iPad (lib/server/ownerPush.ts).
+    // Server only.
+    match /pushSubscriptions/{id} {
+      allow read, write: if false;
     }
 
     // Order ID counter — transactions only, via the Admin SDK
@@ -325,12 +291,12 @@ service cloud.firestore {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow write: if request.auth != null
         && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['items', 'updatedAt'])
         && request.resource.data.items is list
-        // 30, not CartContext's own 50 cap: itemsValid() above only checks
-        // indices 0-29 (Rules has no loop/forEach for a variable-length
-        // list), so the cap here has to match what's actually validated.
-        && request.resource.data.items.size() <= 30
-        && itemsValid(request.resource.data.items);
+        // No per-item checks: 30 of them went over the rules' limit on work
+        // per write, so any cart above 17 lines was refused. The site drops
+        // malformed lines when it reads a cart (readCartItems).
+        && request.resource.data.items.size() <= 100;
     }
 
     // Admin allowlist. Doc ID = Firebase Auth UID. No client-writable path

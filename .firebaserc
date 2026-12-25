@@ -1,5 +1,6 @@
 {
   "projects": {
-    "default": "sim-baking-house"
+    "default": "sim-baking-house-test",
+    "production": "sim-baking-house"
   }
 }

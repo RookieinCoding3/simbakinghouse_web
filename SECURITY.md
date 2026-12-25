@@ -8,13 +8,14 @@ from the platform docs, not tested against your actual project.
 
 ## 1. Deploy the rules and index files
 
-Editing `firestore.rules`, `storage.rules`, or `firestore.indexes.json` in
-this repo does nothing to production on its own.
+Editing the rules files in this repo does nothing to the live shop on its own.
 
-- **Console**: paste `firestore.rules` into Firebase Console → Firestore
-  Database → Rules, and `storage.rules` into Storage → Rules.
-- **CLI** (if `firebase-tools` is set up): `firebase deploy --only
-  firestore:rules,firestore:indexes,storage`
+- **Production** runs `firestore.production.rules` and `storage.rules`:
+  `npm run test:rules`, then `npm run deploy:rules`.
+- `firestore.rules` is the same plus the iPad stock app's permissions. It is
+  for staging, and for production only when that app goes live. A plain
+  `firebase deploy` goes to **staging** (`.firebaserc`), so it can't give the
+  iPad app access to the live shop by accident.
 
 The composite index in `firestore.indexes.json` (orders by `status` +
 `createdAt`, both directions) is required for the admin order queue's
@@ -76,39 +77,15 @@ Without step 1 the route always returns 500 and deletes nothing — the
 retention promise in `/privacy` is not actually being kept until this is
 wired up.
 
-## 5. Scheduled Firestore backup (Phase 5.6)
+## 5. Backups (on since 25 Dec 2026)
 
-Not implementable from this codebase — it's a Google Cloud project setting,
-not application code. Two options, either satisfies "scheduled export":
+- Daily Firestore backup, kept 14 days.
+- Point-in-time recovery: any minute of the last 7 days.
+- Delete protection: the database can't be deleted until it is switched off.
+- Deleted or replaced files in Storage can be recovered for 7 days.
 
-**Simpler — Firestore's built-in scheduled backups** (recommended):
-
-```
-gcloud firestore backups schedules create \
-  --database='(default)' \
-  --recurrence=daily \
-  --retention=90d
-```
-
-Or Firebase Console → Firestore Database → Backups → create a schedule.
-Managed by Firestore directly; no Storage bucket or Cloud Function needed.
-
-**Original spec wording — export to a Storage bucket**: Cloud Scheduler can
-call the Firestore export REST API directly (an HTTP target with a service
-account, no Cloud Function required):
-
-```
-gcloud scheduler jobs create http firestore-export-daily \
-  --schedule="0 3 * * *" \
-  --uri="https://firestore.googleapis.com/v1/projects/<PROJECT_ID>/databases/(default):exportDocuments" \
-  --http-method=POST \
-  --oauth-service-account-email=<a service account with Cloud Datastore Import Export Admin role> \
-  --message-body='{"outputUriPrefix":"gs://<BUCKET_NAME>/firestore-backups"}'
-```
-
-Replace `<PROJECT_ID>`, `<BUCKET_NAME>`, and the service account email.
-The bucket needs to exist first and the service account needs write access
-to it plus Firestore export permission.
+Check: `gcloud firestore backups list --project sim-baking-house`. Always
+restore into a new database, compare, then copy back what is needed.
 
 ## 6. What was already checked (no action needed)
 
@@ -131,3 +108,6 @@ to it plus Firestore export permission.
   server calls only Apple, Google, Mozilla and Microsoft push addresses, and
   a device stops getting alerts once its owner is no longer an admin.
 - **Packages**: run `npm audit --omit=dev` before each release.
+- **Page policy** (`next.config.js`): the full Content-Security-Policy is
+  enforced. A new outside service (App Check's reCAPTCHA, a chat widget, …)
+  must be added to it first, or the browser blocks it.
