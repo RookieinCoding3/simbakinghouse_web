@@ -23,11 +23,14 @@ Courier collection is hidden for now: `COURIER_PICKUP_ON` in
 
 ## The shop front
 
-Quiet on purpose: one background, one photo, search, then the shop as one
-grid with aisle tabs. No coloured bands. "What are you baking?" lives in the
-menu and on `/bake/<slug>`; bakes are matched by product name in
-`lib/storefront/bakes.ts`. Fonts are kept in `app/fonts`, so a build never
-waits for Google.
+- **Home is a shop window, not a product list.** One full-screen photo with a Shop button, three bakes (`BakeTiles`), four products (`homePicks`: offers, then real favourites, then one premix per bake; photo and stock required), Sim's story, then the map, address and hours (`VisitUs`). Every product lives on `/products`.
+- **Few words.** Product details and pickup sit behind a closed line; an aisle's description sits under its products; checkout names only the next missing thing.
+- **Phone, iPad and laptop are each laid out.** From 1024px the aisles are a column on the left, and the product page's buy box stays in view.
+- **`/products` shows four per aisle** with "See all". Aisles, days and "Goes well with" wrap; nothing scrolls sideways.
+- **Google map** (`ShopMap`) on the home and Visit pages, loaded only when near.
+- Bakes are matched by product name in `lib/storefront/bakes.ts`. Fonts are kept in `app/fonts`, so a build never waits for Google.
+- House rules: colour tokens only, one focus ring (`globals.css`), no text under 13px except the bag count, full screens in `svh`, buttons on one line, gradients eased, stock urgency always in words.
+- Class names must live in `app/` or `components/`: Tailwind does not read `lib/`.
 
 ## The admin
 

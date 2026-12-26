@@ -149,7 +149,7 @@ function OrderView({ order, token, onChanged, justPlaced, reorderParam }: { orde
               return (
                 <li key={s} className="text-center">
                   <span className={cn('block h-1.5 rounded-full mb-1.5', done ? 'bg-[#1F7A4D]' : 'bg-line')} />
-                  <span className={cn('text-[10px] sm:text-[11px] uppercase sm:tracking-wider', done ? 'text-ink font-semibold' : 'text-muted')} aria-current={i === stepIndex(order) ? 'step' : undefined}>
+                  <span className={cn('text-[12px] sm:text-[13px]', done ? 'text-ink font-semibold' : 'text-muted')} aria-current={i === stepIndex(order) ? 'step' : undefined}>
                     {s}
                   </span>
                 </li>

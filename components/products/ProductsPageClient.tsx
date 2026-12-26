@@ -12,10 +12,13 @@ import { populatedCategories } from '@/lib/storefront/categories'
 import { forDisplay } from '@/lib/storefront/picks'
 import { productPath } from '@/lib/storefront/paths'
 import { cn } from '@/lib/utils/cn'
+import { AISLE, AISLE_ON, AISLE_OFF } from '@/components/products/aisleStyle'
 import { useStorefrontSettings, waLink } from '@/components/storefront/StorefrontSettings'
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon'
 
 const BEST = '__best'
+/** Products shown per aisle before "See all". */
+const PER_AISLE = 4
 type Tab = { id: string; label: string }
 
 /**
@@ -81,10 +84,10 @@ export default function ProductsPageClient({ initialProducts: products }: { init
   // Everything, laid out like the shop: aisle after aisle.
   const aisles = useMemo(() => {
     if (tab || searchQuery.trim()) return null
-    const named = categories.map((c) => ({ id: c.slug, heading: c.heading, items: filtered.filter((p) => p.category === c.name) }))
+    const named = categories.map((c) => ({ id: c.slug, tab: `cat:${c.name}` as string | null, heading: c.heading, items: filtered.filter((p) => p.category === c.name) }))
     const known = new Set(categories.map((c) => c.name))
     const rest = filtered.filter((p) => !known.has(p.category))
-    return rest.length ? [...named, { id: 'more', heading: 'More', items: rest }] : named
+    return rest.length ? [...named, { id: 'more', tab: null, heading: 'More', items: rest }] : named
   }, [tab, searchQuery, categories, filtered])
 
   const selectTab = useCallback((id: string | null) => {
@@ -95,9 +98,12 @@ export default function ProductsPageClient({ initialProducts: products }: { init
   const q = searchQuery.trim()
 
   return (
-    <main className="min-h-screen">
-      <div className="sticky top-14 z-30 bg-canvas/90 backdrop-blur-md border-b border-hairline" data-testid="shop-toolbar">
-        <div className="max-w-shop mx-auto px-4 sm:px-6 pt-3 space-y-1">
+    <main className="min-h-svh px-4 sm:px-6">
+      <div className="max-w-shop mx-auto lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-14">
+        {/* Phone: the search box stays in reach, the aisles wrap under it.
+            Laptop: both sit in a column on the left. */}
+        <div className="contents lg:block lg:sticky lg:top-14 lg:self-start lg:pt-8" data-testid="shop-toolbar">
+          <div data-testid="shop-search" className="sticky top-14 z-30 -mx-4 bg-canvas/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
           <div className="relative">
             <label htmlFor="product-search" className="sr-only">
               Search products
@@ -115,7 +121,7 @@ export default function ProductsPageClient({ initialProducts: products }: { init
               autoComplete="off"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search butter, flour, premix"
+              placeholder="Search"
               data-testid="product-search"
               className="w-full h-11 rounded-md bg-studio pl-10 pr-11 text-base text-espresso placeholder:text-stone/80 outline-none focus:ring-2 focus:ring-caramel/40"
             />
@@ -132,8 +138,9 @@ export default function ProductsPageClient({ initialProducts: products }: { init
               </button>
             )}
           </div>
-          <div className="-mx-4 px-4 sm:mx-0 sm:px-0 overflow-x-auto no-scrollbar" role="tablist" aria-label="Aisles">
-            <div className="flex gap-6 w-max">
+          </div>
+          <div role="tablist" aria-label="Aisles">
+            <div className="flex flex-wrap gap-x-5 lg:mt-5 lg:flex-col lg:gap-x-0">
               {[{ id: null as string | null, label: 'All' }, ...tabs].map((t) => (
                 <button
                   key={t.id ?? 'all'}
@@ -142,24 +149,20 @@ export default function ProductsPageClient({ initialProducts: products }: { init
                   aria-selected={tab === t.id}
                   onClick={() => selectTab(t.id)}
                   data-testid="category-tab"
-                  className={cn('relative h-11 text-[15px] whitespace-nowrap transition-colors', tab === t.id ? 'text-espresso' : 'text-stone hover:text-espresso')}
+                  className={cn(AISLE, tab === t.id ? AISLE_ON : AISLE_OFF)}
                 >
                   {t.label}
-                  <span className={cn('absolute inset-x-0 bottom-0 h-[1.5px] rounded-full', tab === t.id ? 'bg-espresso' : 'bg-transparent')} aria-hidden="true" />
                 </button>
               ))}
             </div>
           </div>
         </div>
-      </div>
 
-      <section className="max-w-shop mx-auto px-4 sm:px-6 pt-8 pb-20">
-        <div className="flex items-baseline justify-between mb-6">
-          <h1 className="font-heading text-espresso text-display-md sm:text-display-lg">All products</h1>
-          <p className="text-[13px] text-stone tabular-nums" data-testid="result-count">
-            {filtered.length} product{filtered.length === 1 ? '' : 's'}
-          </p>
-        </div>
+      <section className="pt-7 lg:pt-8 pb-20">
+        <h1 className="sr-only">All products</h1>
+        <p className={q ? 'mb-5 text-[13px] text-stone tabular-nums' : 'sr-only'} role="status" data-testid="result-count">
+          {filtered.length} product{filtered.length === 1 ? '' : 's'}
+        </p>
 
         {filtered.length === 0 ? (
           <div className="text-center py-16 space-y-5">
@@ -192,11 +195,26 @@ export default function ProductsPageClient({ initialProducts: products }: { init
           </div>
         ) : (
           <div className="space-y-14" data-testid="product-grid">
-            {(aisles ?? [{ id: 'list', heading: '', items: filtered }]).map((a, n) => (
+            {(aisles ?? [{ id: 'list', tab: null, heading: '', items: filtered }]).map((a, n) => (
               <section key={a.id} aria-label={a.heading || undefined}>
-                {a.heading && <h2 className="font-heading text-espresso text-display-sm mb-5">{a.heading}</h2>}
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-3 gap-y-8 sm:gap-x-5">
-                  {a.items.map((product, i) => (
+                {a.heading && (
+                  <div className="mb-4 flex items-center justify-between gap-4">
+                    <h2 className="font-heading text-espresso text-display-sm">{a.heading}</h2>
+                    {a.tab && a.items.length > PER_AISLE && (
+                      <button
+                        type="button"
+                        onClick={() => selectTab(a.tab)}
+                        aria-label={`See all ${a.heading}`}
+                        className="h-11 shrink-0 text-[14px] text-espresso underline decoration-espresso/25 underline-offset-4 hover:decoration-espresso"
+                        data-testid="aisle-see-all"
+                      >
+                        See all
+                      </button>
+                    )}
+                  </div>
+                )}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-8 sm:gap-x-6">
+                  {(a.tab ? a.items.slice(0, PER_AISLE) : a.items).map((product, i) => (
                     <ProductCard key={product.id} product={product} priority={n === 0 && i < 2} />
                   ))}
                 </div>
@@ -205,6 +223,7 @@ export default function ProductsPageClient({ initialProducts: products }: { init
           </div>
         )}
       </section>
+      </div>
     </main>
   )
 }

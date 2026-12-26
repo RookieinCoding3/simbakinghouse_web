@@ -1,3 +1,4 @@
+import ShopMap from '@/components/storefront/ShopMap'
 import JsonLd from '@/components/seo/JsonLd'
 import { fetchShopSettings } from '@/lib/firebase/settings'
 import { pageMetadata, PAGE_SEO } from '@/lib/seo'
@@ -25,13 +26,12 @@ export default async function VisitPage() {
           faqNode(faqs),
         )}
       />
-      <div className="max-w-2xl mx-auto">
+      <div className="max-w-shop mx-auto">
         <h1 className="font-heading text-espresso text-display-lg sm:text-display-xl">Visit &amp; pickup</h1>
-        <p className="mt-4 text-[17px] leading-relaxed text-stone">
-          Our baking supplies shop is in Sungai Ara, Bayan Lepas. Order online and collect at a time you choose.
-        </p>
 
-        <section className="mt-10 rounded-3xl bg-studio p-6 sm:p-8 space-y-6" aria-label="Address and hours">
+        <div className="mt-7 lg:mt-10 lg:grid lg:grid-cols-12 lg:gap-6">
+        <ShopMap className="h-[22rem] lg:order-2 lg:col-span-8 lg:h-[34rem]" />
+        <section className="mt-8 lg:mt-0 lg:col-span-4 space-y-6" aria-label="Address and hours">
           <div>
             <h2 className="text-[13px] text-stone">Address</h2>
             <address className="mt-1 not-italic text-[17px] leading-relaxed text-espresso" data-testid="visit-address">
@@ -49,16 +49,17 @@ export default async function VisitPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-3 pt-1">
-            <a href={SHOP_MAPS_URL} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center rounded-full bg-espresso px-6 text-[15px] text-canvas hover:bg-caramel transition-colors">
+            <a href={SHOP_MAPS_URL} target="_blank" rel="noopener noreferrer" className="inline-flex h-12 items-center whitespace-nowrap rounded-full bg-espresso px-6 text-[15px] text-canvas hover:bg-caramel transition-colors">
               Get directions
             </a>
-            <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center rounded-full border border-espresso/20 px-6 text-[15px] text-espresso hover:border-espresso transition-colors">
-              Message on WhatsApp
+            <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="inline-flex h-12 items-center whitespace-nowrap rounded-full border border-espresso/20 px-6 text-[15px] text-espresso hover:border-espresso transition-colors">
+              WhatsApp
             </a>
           </div>
         </section>
+        </div>
 
-        <section className="mt-14" aria-labelledby="faq-title">
+        <section className="mt-16 lg:mt-24 max-w-2xl" aria-labelledby="faq-title">
           <h2 id="faq-title" className="font-heading text-espresso text-display-md">
             Questions
           </h2>

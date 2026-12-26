@@ -2,9 +2,10 @@
 
 import { useState } from 'react'
 import { cn } from '@/lib/utils/cn'
-import { addDays, dayLabel, dayPart, formatClock, DAY_PARTS, type CalendarDay, type DayPart } from '@/lib/pickup'
+import { addDays, dayLabel, dayPart, DAY_PARTS, type CalendarDay, type DayPart } from '@/lib/pickup'
 
-const heading = 'block text-sm font-medium text-ink mb-2'
+/** Two rows of four on a phone; the rest behind "More dates". */
+const FIRST_DAYS = 8
 const chosenStyle = 'border-ink bg-ink text-paper'
 const openStyle = 'border-line bg-white text-ink hover:border-ink'
 const offStyle = 'border-transparent bg-sand/50 text-muted cursor-not-allowed'
@@ -23,6 +24,8 @@ export default function PickupPicker({ days, today, date, slot, onDate, onSlot }
   onSlot: (start: string) => void
 }) {
   const [picked, setPicked] = useState<DayPart | null>(null)
+  const [allDays, setAllDays] = useState(false)
+  const shown = allDays || days.findIndex((d) => d.date === date) >= FIRST_DAYS ? days : days.slice(0, FIRST_DAYS)
   const day = days.find((d) => d.date === date)
   const slots = day?.slots ?? []
   const parts = DAY_PARTS.map((p) => ({ ...p, slots: slots.filter((s) => dayPart(s.start) === p.id) })).filter((p) => p.slots.length)
@@ -33,10 +36,9 @@ export default function PickupPicker({ days, today, date, slot, onDate, onSlot }
   return (
     <div className="space-y-5">
       <div>
-        <span className={heading}>Which day?</span>
-        <div className="-mx-4 px-4 overflow-x-auto no-scrollbar">
-          <div className="flex gap-2 w-max" role="radiogroup" aria-label="Pickup day">
-            {days.map((d) => {
+        <div>
+          <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Pickup day">
+            {shown.map((d) => {
               const open = d.slots.some((s) => s.open)
               const at = new Date(`${d.date}T00:00:00Z`)
               const fmt = (o: Intl.DateTimeFormatOptions) => at.toLocaleDateString('en-MY', { ...o, timeZone: 'UTC' })
@@ -50,22 +52,26 @@ export default function PickupPicker({ days, today, date, slot, onDate, onSlot }
                   aria-label={`${dayLabel(d.date, today)}, ${fmt({ day: 'numeric', month: 'long' })}${open ? '' : ', not available'}`}
                   disabled={!open}
                   onClick={() => onDate(d.date)}
-                  className={cn('w-[76px] h-[84px] rounded-xl border flex flex-col items-center justify-center gap-0.5', date === d.date ? chosenStyle : open ? openStyle : offStyle)}
+                  className={cn('h-[80px] min-w-0 rounded-xl border flex flex-col items-center justify-center gap-0.5', date === d.date ? chosenStyle : open ? openStyle : offStyle)}
                   data-testid={open ? 'pickup-day' : 'pickup-day-off'}
                 >
-                  <span className="text-xs">{top}</span>
+                  <span className="text-[13px]">{top}</span>
                   <span className="text-xl font-semibold leading-none">{fmt({ day: 'numeric' })}</span>
-                  <span className="text-[11px]">{open ? fmt({ month: 'short' }) : d.slots.length ? 'Ended' : 'Closed'}</span>
+                  <span className="text-[13px]">{open ? fmt({ month: 'short' }) : d.slots.length ? 'Ended' : 'Closed'}</span>
                 </button>
               )
             })}
           </div>
+          {shown.length < days.length && (
+            <button type="button" onClick={() => setAllDays(true)} className="mt-1 min-h-[44px] text-sm text-ink underline underline-offset-4" data-testid="pickup-more-days">
+              More dates
+            </button>
+          )}
         </div>
       </div>
 
       {part && (
         <div>
-          <span className={heading}>What time?</span>
           {parts.length > 1 && (
             <div className="grid gap-2 mb-3" style={{ gridTemplateColumns: `repeat(${Math.min(parts.length, 4)}, minmax(0, 1fr))` }} role="group" aria-label="Part of the day">
               {parts.map((p) => {
@@ -77,11 +83,11 @@ export default function PickupPicker({ days, today, date, slot, onDate, onSlot }
                     aria-pressed={part.id === p.id}
                     disabled={!open}
                     onClick={() => setPicked(p.id)}
-                    className={cn('min-h-[56px] rounded-xl border px-1 text-sm font-medium leading-tight', part.id === p.id ? 'border-ink bg-sand text-ink' : open ? openStyle : offStyle)}
+                    className={cn('min-h-[48px] rounded-xl border px-1 text-sm font-medium leading-tight', part.id === p.id ? 'border-ink bg-sand text-ink' : open ? openStyle : offStyle)}
                     data-testid="pickup-part"
                   >
                     {p.name}
-                    <span className="block text-[11px] font-normal text-muted">{open ? `from ${formatClock(p.slots[0].start)}` : 'Passed'}</span>
+                    {!open && <span className="block text-[13px] font-normal text-muted">Passed</span>}
                   </button>
                 )
               })}
@@ -108,8 +114,8 @@ export default function PickupPicker({ days, today, date, slot, onDate, onSlot }
         </div>
       )}
 
-      <p className={cn('text-sm', chosen ? 'text-[#1F5E3B] font-medium' : 'text-muted')} aria-live="polite" data-testid="pickup-chosen">
-        {chosen ? `✓ Pickup ${dayLabel(chosen.date, today)}, ${chosen.label}` : 'Pick a time to continue.'}
+      <p className={cn('text-sm text-[#1F5E3B] font-medium', !chosen && 'sr-only')} aria-live="polite" data-testid="pickup-chosen">
+        {chosen ? `✓ Pickup ${dayLabel(chosen.date, today)}, ${chosen.label}` : ''}
       </p>
     </div>
   )

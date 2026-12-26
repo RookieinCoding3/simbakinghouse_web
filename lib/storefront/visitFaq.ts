@@ -20,31 +20,23 @@ function minutesText(n: number): string {
 export function visitFaqs({ opensAt, closesAt, pickup }: { opensAt: string; closesAt: string; pickup: PickupSettings }): Faq[] {
   return [
     {
-      q: 'Where is Sim Baking House?',
-      a: 'Tingkat Sungai Ara 1, Sungai Ara, 11900 Bayan Lepas, Pulau Pinang. We are a baking supplies shop serving Sungai Ara, Bayan Lepas, Relau, Bayan Baru, Gelugor and the rest of Penang.',
+      q: 'How does pickup work?',
+      a: 'Add to your bag, choose a pickup time and place your order. Once we confirm, pay by DuitNow QR on your order page. Show the pickup QR code at the counter.',
     },
     {
-      q: 'What are your opening hours?',
-      a: `We are open daily, ${opensAt} to ${closesAt}. On some days we also open an afternoon pickup session; the checkout shows it when it is on.`,
-    },
-    {
-      q: 'How does ordering and pickup work?',
-      a: 'Add what you need to your bag, choose a pickup time and place your order. Once we confirm it, pay by DuitNow QR on your order page and upload the receipt there. The same page shows when your order is ready. Show its pickup QR code at the counter.',
-    },
-    {
-      q: 'How soon can I collect my order?',
-      a: `Pickup times come in ${pickup.intervalMinutes}-minute slots during opening hours, starting at least ${minutesText(pickup.bufferMinutes)} after you order. You can also choose a later day, up to ${pickup.daysAhead} days ahead.`,
+      q: 'How soon can I collect?',
+      a: `We are open daily, ${opensAt} to ${closesAt}. Choose from ${pickup.intervalMinutes}-minute slots, at least ${minutesText(pickup.bufferMinutes)} after you order and up to ${pickup.daysAhead} days ahead. Some days have an afternoon session too.`,
     },
     {
       q: 'Do you sell cake premix in Penang?',
-      a: 'Yes. We stock butter cake, chiffon, red velvet, brownie, muffin and cookie premixes, and kuih premixes such as huat kuih, cai kuih and yam kuih. You can order them online and collect them in Sungai Ara.',
+      a: 'Yes. Butter cake, chiffon, red velvet, brownie, muffin and cookie premixes, and kuih premixes such as huat kuih, cai kuih and yam kuih.',
     },
     {
-      q: 'Which butter and cream do you carry?',
-      a: 'Anchor, Lescure, Flechard, Golden Churn, SCS and Delmon butter, salted and unsalted, plus Anchor and Emborg whipping cream. Stock changes, so the shop page shows what is available today.',
+      q: 'Which butter and cream do you sell?',
+      a: 'Anchor, Lescure, Flechard, Golden Churn, SCS and Delmon butter, plus Anchor and Emborg whipping cream. The shop page shows what is available today.',
     },
     {
-      q: 'Can I return or exchange an item?',
+      q: 'Can I return an item?',
       a: NO_REFUNDS_TEXT,
     },
     {

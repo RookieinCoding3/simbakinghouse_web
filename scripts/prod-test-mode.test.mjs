@@ -21,11 +21,11 @@ await check('no TEST MODE bar on the shop or the admin; the header sits at the t
     assert(!/test mode/i.test(await page.locator('body').innerText()), `${path}: says test mode`)
   }
   await page.goto(`${BASE_URL}/products`)
-  await page.getByTestId('shop-toolbar').waitFor()
+  await page.getByTestId('shop-search').waitFor()
   await page.evaluate(() => window.scrollTo(0, 600))
   await page.waitForTimeout(300)
   const header = await page.locator('header').boundingBox()
-  const bar = await page.getByTestId('shop-toolbar').boundingBox()
+  const bar = await page.getByTestId('shop-search').boundingBox()
   assert(Math.round(header.y) === 0, `header at ${header.y}`)
   assert(bar.y <= Math.round(header.height), `toolbar at ${bar.y}`)
 })

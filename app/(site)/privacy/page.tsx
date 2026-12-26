@@ -27,7 +27,7 @@ const en: LegalDoc = {
     },
     {
       heading: 'Who handles your data',
-      body: 'Google (Firebase) stores accounts and orders. Vercel hosts the website and analytics. WhatsApp (Meta), through our messaging provider YCloud, delivers verification codes and order updates. These providers may store data outside Malaysia. By placing an order or creating an account, you agree to this transfer.',
+      body: 'Google (Firebase) stores accounts and orders. Vercel hosts the website and analytics. WhatsApp (Meta), through our messaging provider YCloud, delivers verification codes and order updates. The map on our pages comes from Google Maps. These providers may store data outside Malaysia. By placing an order or creating an account, you agree to this transfer.',
     },
     {
       heading: 'How long we keep it',
@@ -69,7 +69,7 @@ const bm: LegalDoc = {
     },
     {
       heading: 'Siapa yang mengendalikan data anda',
-      body: 'Google (Firebase) menyimpan akaun dan pesanan. Vercel menjadi hos laman web dan analitik. WhatsApp (Meta), melalui penyedia pemesejan kami YCloud, menghantar kod pengesahan dan makluman pesanan. Penyedia ini mungkin menyimpan data di luar Malaysia. Dengan membuat pesanan atau membuat akaun, anda bersetuju dengan pemindahan ini.',
+      body: 'Google (Firebase) menyimpan akaun dan pesanan. Vercel menjadi hos laman web dan analitik. WhatsApp (Meta), melalui penyedia pemesejan kami YCloud, menghantar kod pengesahan dan makluman pesanan. Peta di laman ini daripada Google Maps. Penyedia ini mungkin menyimpan data di luar Malaysia. Dengan membuat pesanan atau membuat akaun, anda bersetuju dengan pemindahan ini.',
     },
     {
       heading: 'Berapa lama kami menyimpannya',

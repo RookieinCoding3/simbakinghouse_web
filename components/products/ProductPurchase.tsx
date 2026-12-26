@@ -105,10 +105,10 @@ export default function ProductPurchase({ product }: { product: Product }) {
           <button
             type="button"
             onClick={add}
-            className="flex-1 h-12 rounded-full bg-espresso text-canvas text-[15px] font-medium hover:bg-caramel transition-colors tabular-nums"
+            className="flex-1 h-12 whitespace-nowrap rounded-full bg-espresso text-canvas text-[15px] font-medium hover:bg-caramel transition-colors tabular-nums"
             data-testid="modal-add"
           >
-            Add to bag · {formatSen((salePriceSen ?? unit!.priceSen) * qty)}
+            Add to bag{qty > 1 && ` · ${formatSen((salePriceSen ?? unit!.priceSen) * qty)}`}
           </button>
         </div>
       ) : (
@@ -127,7 +127,7 @@ export default function ProductPurchase({ product }: { product: Product }) {
 
       {product.hasWholesale && (
         <p className="text-[14px] text-stone">
-          Bigger wholesale sizes are sold in the shop.{' '}
+          Bigger sizes in the shop.{' '}
           <a
             href={waLink(whatsappNumber, `Hi Sim Baking House, I'd like to ask about wholesale ${product.name}.`)}
             target="_blank"
@@ -146,7 +146,7 @@ export default function ProductPurchase({ product }: { product: Product }) {
         data-testid="product-ask-sim"
       >
         <WhatsAppIcon className="w-4 h-4" />
-        Questions about this product? Ask on WhatsApp
+        Ask on WhatsApp
       </a>
       <p className="text-[13px] text-stone" data-testid="returns-note">
         {NO_REFUNDS_TEXT}

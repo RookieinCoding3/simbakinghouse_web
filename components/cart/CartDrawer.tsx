@@ -112,7 +112,7 @@ export default function CartDrawer() {
                 </div>
               )}
               <p className="text-[13px] text-stone" data-testid="cart-how">
-                We confirm your order, you pay by DuitNow QR, then collect at the shop.
+                Pay by DuitNow QR after we confirm.
               </p>
               {hasChilled && <ChilledNotice className="rounded-xl" title="Chilled items in your bag" />}
               <button onClick={handleContinue} className="mt-2 w-full h-12 rounded-full bg-espresso text-canvas text-[15px] font-medium hover:bg-caramel transition-colors">
@@ -159,7 +159,7 @@ function OftenBakedWith({ ids, open }: { ids: string[]; open: boolean }) {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-[14px] leading-snug text-espresso line-clamp-1">{p.name}</p>
-                {price !== null && <p className="text-[12px] text-stone tabular-nums">{formatSen(price)}</p>}
+                {price !== null && <p className="text-[13px] text-stone tabular-nums">{formatSen(price)}</p>}
               </div>
               <button
                 type="button"

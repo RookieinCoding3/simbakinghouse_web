@@ -1,6 +1,6 @@
 // The live catalogue's own names (Dec 2026) land in the right bakes.
 import { bakesFor, bakeOf } from '../../lib/storefront/bakes'
-import { acrossAisles, favourites } from '../../lib/storefront/picks'
+import { favourites, homePicks } from '../../lib/storefront/picks'
 import type { Product } from '../../types/product'
 import { test, eq, ok, done } from './harness'
 
@@ -34,10 +34,18 @@ test('favourites are only real ones', () => {
   eq(favourites(all.map((x) => (x.name === 'Pancake' ? { ...x, isBestSeller: true } : x)), ['Yam Kuih', 'gone']).map((x) => x.name), ['Pancake', 'Yam Kuih'])
 })
 
-test('the first products show every aisle, and none is lost', () => {
-  const list = acrossAisles(all)
-  eq(new Set(list.slice(0, 4).map((x) => x.category)).size, 4)
-  eq(list.map((x) => x.id).sort(), all.map((x) => x.id).sort())
+test("the home page's four: offers, then favourites, then a premix from each bake", () => {
+  const own = all.map((x) => ({ ...x, imageUrl: `https://x/${x.name}.jpg` }))
+  const bakes = bakesFor(own)
+  const plain = homePicks(own, { onOffer: [], frequentIds: [], bakes })
+  eq(plain.length, 4)
+  ok(plain.every((x) => x.category === 'Premix'), 'only premixes when nothing else is known')
+  ok(!plain.some((x) => bakes.some((k) => k.cover === x.imageUrl)), 'repeats a photo already on the page')
+  const offer = own.find((x) => x.name === 'Waffle Mix')!
+  const hidden = { ...own.find((x) => x.name === 'Pancake')!, inStock: false }
+  const list = homePicks(own.map((x) => (x.id === hidden.id ? hidden : x)), { onOffer: [hidden, offer], frequentIds: ['Yam Kuih'], bakes })
+  eq(list.slice(0, 2).map((x) => x.name), ['Waffle Mix', 'Yam Kuih'])
+  eq(new Set(list.map((x) => x.id)).size, 4)
 })
 
 test('search copy fits: titles up to 60, descriptions 145–155', () => {

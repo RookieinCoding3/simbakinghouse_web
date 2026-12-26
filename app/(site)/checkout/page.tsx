@@ -19,8 +19,8 @@ import { NO_REFUNDS_TEXT } from '@/lib/site'
 import { cn } from '@/lib/utils/cn'
 import type { Fulfilment } from '@/types/order'
 
-const label = 'block text-xs uppercase tracking-widest text-ink/70 mb-2'
-const input = 'w-full bg-white border py-3 px-4 text-ink text-base focus:outline-none'
+const label = 'block text-sm text-ink/70 mb-2'
+const input = 'w-full rounded-md bg-white border py-3 px-4 text-ink text-base focus:outline-none'
 
 type Verify = { state: 'idle' } | { state: 'sending' } | { state: 'sent'; resendAt: number; devCode?: string } | { state: 'checking' } | { state: 'verified' }
 
@@ -178,7 +178,7 @@ export default function CheckoutPage() {
     !normalizedPhone && 'a valid WhatsApp number',
     normalizedPhone && !verified && 'WhatsApp verification',
     !chosenSlot && 'a pickup time',
-    !consent && 'agreement to the terms',
+    !consent && 'agree to the terms',
   ].filter(Boolean) as string[]
   const canSubmit = missing.length === 0 && !submitting && !!formToken
 
@@ -191,11 +191,10 @@ export default function CheckoutPage() {
     return (
       <main className="min-h-[70vh] bg-paper flex items-center justify-center px-4">
         <div className="text-center max-w-md">
-          <h1 className="font-heading text-ink text-4xl mb-4">Your cart is empty</h1>
+          <h1 className="font-heading text-ink text-4xl mb-8">Your bag is empty</h1>
           {reorder && reorder.unavailable.length > 0 && <ReorderBanner notice={reorder} />}
-          <p className="text-ink/70 text-sm mb-8">Add something from the shop before checking out.</p>
-          <Link href="/products" className="inline-flex items-center px-8 min-h-[52px] bg-ink hover:bg-clay text-paper font-medium uppercase tracking-widest text-xs">
-            Browse products
+          <Link href="/products" className="inline-flex items-center px-8 min-h-[52px] rounded-full bg-ink hover:bg-clay text-paper font-medium text-[15px]">
+            Shop
           </Link>
         </div>
       </main>
@@ -257,6 +256,8 @@ export default function CheckoutPage() {
     }
   }
 
+  const count = items.reduce((n, i) => n + i.qty, 0)
+
   // Live: red as soon as what's typed isn't (yet) a valid mobile number.
   const showPhoneError = phoneTouched || phone.trim() !== ''
 
@@ -268,10 +269,10 @@ export default function CheckoutPage() {
         {reorder && <ReorderBanner notice={reorder} />}
 
         {/* Summary */}
-        <details className="mb-8 border border-line bg-white group" open>
+        <details className="mb-8 rounded-md border border-line bg-white group" data-testid="checkout-summary">
           <summary className="flex justify-between items-center px-4 py-3 cursor-pointer list-none text-sm">
             <span className="font-medium text-ink">
-              {items.reduce((n, i) => n + i.qty, 0)} items <span className="text-muted group-open:hidden">· show</span>
+              {count} {count === 1 ? 'item' : 'items'} <span className="font-normal text-muted underline underline-offset-4 group-open:hidden">Show</span>
             </span>
             <span className="font-semibold text-ink" data-testid="checkout-total">
               RM {total.toFixed(2)}
@@ -297,10 +298,6 @@ export default function CheckoutPage() {
                 <CartPromoLines />
               </div>
             )}
-            <div className="flex justify-between py-3 text-sm font-semibold">
-              <span className="text-ink">Total to pay</span>
-              <span className="text-ink">RM {total.toFixed(2)}</span>
-            </div>
           </div>
         </details>
         {items.some((i) => i.chilled) && <ChilledNotice className="-mt-4 mb-8" title="Chilled items in your cart" />}
@@ -337,12 +334,12 @@ export default function CheckoutPage() {
                   showPhoneError && phoneError ? 'border-[#B42318] border-2 focus:border-[#B42318] bg-[#FEF3F2]' : normalizedPhone ? 'border-[#1F7A4D] focus:border-[#1F7A4D]' : 'border-line focus:border-ink/40',
                 )}
               />
-              <p id="phone-hint" className={cn('text-xs mt-1.5', showPhoneError && phoneError ? 'text-[#B42318] font-medium' : 'text-muted')} data-testid="phone-hint" role={showPhoneError && phoneError ? 'alert' : undefined}>
+              <p id="phone-hint" className={cn('text-[13px] mt-1.5', showPhoneError && phoneError ? 'text-[#B42318] font-medium' : 'text-muted')} data-testid="phone-hint" role={showPhoneError && phoneError ? 'alert' : undefined}>
                 {showPhoneError && phoneError
                   ? phoneError
                   : normalizedPhone
-                    ? `Order updates go to ${formatMyPhone(normalizedPhone)} on WhatsApp.`
-                    : 'We send your order updates here on WhatsApp.'}
+                    ? `Updates go to ${formatMyPhone(normalizedPhone)}.`
+                    : 'For order updates.'}
               </p>
 
               {normalizedPhone && verifyRequired && (
@@ -353,7 +350,7 @@ export default function CheckoutPage() {
                     </p>
                   ) : verify.state === 'idle' || verify.state === 'sending' ? (
                     <div className="border border-line bg-white p-4 space-y-3">
-                      <p className="text-sm text-ink/80">To make sure we can reach you, we&apos;ll send a 6-digit code to this number on WhatsApp.</p>
+                      <p className="text-sm text-ink/80">We&apos;ll send a 6-digit code to this number.</p>
                       <button
                         type="button"
                         onClick={sendCode}
@@ -387,11 +384,11 @@ export default function CheckoutPage() {
                         data-testid="otp-input"
                       />
                       {verify.state === 'sent' && verify.devCode && (
-                        <p className="text-xs text-muted" data-testid="dev-code">
+                        <p className="text-[13px] text-muted" data-testid="dev-code">
                           Your code is <strong>{verify.devCode}</strong>
                         </p>
                       )}
-                      <div className="flex justify-between items-center text-xs">
+                      <div className="flex justify-between items-center text-[13px]">
                         <span className="text-muted">{verify.state === 'checking' ? 'Checking…' : 'Didn’t get it?'}</span>
                         {verify.state === 'sent' && verify.resendAt > now ? (
                           <span className="text-muted">Resend in {Math.ceil((verify.resendAt - now) / 1000)}s</span>
@@ -404,7 +401,7 @@ export default function CheckoutPage() {
                     </div>
                   )}
                   {verifyError && (
-                    <p className="text-xs text-[#B42318] mt-2" role="alert">
+                    <p className="text-[13px] text-[#B42318] mt-2" role="alert">
                       {verifyError}
                     </p>
                   )}
@@ -477,9 +474,9 @@ export default function CheckoutPage() {
           <section className="space-y-4">
             <h2 className="text-sm font-semibold text-ink">3. Pay</h2>
             <p className="text-sm text-ink/80">
-              Don&apos;t pay yet. We check your items first. Once we confirm, your order page shows our <strong>DuitNow QR</strong>: pay in your banking app, then upload the receipt there.
+              Nothing to pay yet. Once we confirm, you pay by <strong>DuitNow QR</strong>.
             </p>
-            <p className="text-sm font-semibold text-ink border border-ink/20 bg-sand/60 px-3 py-2" data-testid="checkout-no-refunds">
+            <p className="text-sm font-medium text-ink" data-testid="checkout-no-refunds">
               {NO_REFUNDS_TEXT}
             </p>
             <label className="flex items-start gap-3 text-sm text-ink/80">
@@ -509,12 +506,12 @@ export default function CheckoutPage() {
               type="submit"
               disabled={!canSubmit}
               aria-disabled={!canSubmit}
-              className="w-full bg-ink hover:bg-clay disabled:bg-ink/30 disabled:cursor-not-allowed text-paper min-h-[56px] font-semibold text-sm uppercase tracking-[0.14em] transition-colors"
+              className="w-full bg-ink hover:bg-clay disabled:bg-ink/30 disabled:cursor-not-allowed text-paper min-h-[52px] rounded-full font-medium text-[15px] transition-colors"
               data-testid="place-order"
             >
               {submitting ? 'Placing order…' : `Place order · RM ${total.toFixed(2)}`}
             </button>
-            {!canSubmit && !submitting && missing.length > 0 && <p className="text-xs text-muted text-center mt-2">Still needed: {missing.join(', ')}</p>}
+            {!canSubmit && !submitting && missing.length > 0 && <p className="text-[13px] text-muted text-center mt-2">Next: {missing[0]}</p>}
           </div>
         </form>
       </div>

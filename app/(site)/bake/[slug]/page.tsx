@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import JsonLd from '@/components/seo/JsonLd'
 import ProductCard from '@/components/products/ProductCard'
-import ProductRail from '@/components/home/ProductRail'
+import ProductRow from '@/components/products/ProductRow'
 import { getProducts } from '@/lib/server/catalog'
 import { pageMetadata } from '@/lib/seo'
 import { bakesFor } from '@/lib/storefront/bakes'
@@ -50,14 +50,13 @@ export default async function BakePage({ params }: Params) {
           </div>
           <div className="pt-7 md:pt-0">
             <h1 className="font-heading text-espresso text-display-lg sm:text-display-xl">{bake.label}</h1>
-            <p className="mt-3 max-w-[40ch] text-[17px] leading-relaxed text-stone">{bake.intro}</p>
           </div>
         </div>
       </section>
 
       <section className="px-4 sm:px-6 py-10 sm:py-14">
         <div className="max-w-shop mx-auto">
-          <h2 className="font-heading text-espresso text-display-md">Start with one of these</h2>
+          <h2 className="sr-only">Products</h2>
           <div className="mt-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-3 gap-y-8 sm:gap-x-5" data-testid="bake-products">
             {bake.main.map((p, i) => (
               <ProductCard key={p.id} product={lean(p)} priority={i < 2} />
@@ -69,14 +68,14 @@ export default async function BakePage({ params }: Params) {
       {bake.pantry.length > 0 && (
         <section className="px-4 sm:px-6 pb-12 sm:pb-16">
           <div className="max-w-shop mx-auto">
-            <ProductRail title="Goes well with" products={bake.pantry.map(lean)} />
+            <ProductRow title="Goes well with" products={bake.pantry.map(lean)} />
           </div>
         </section>
       )}
 
       <nav aria-label="Other bakes" className="px-4 sm:px-6 py-12 sm:py-16">
         <div className="max-w-shop mx-auto">
-          <h2 className="font-heading text-espresso text-display-md">Or bake something else</h2>
+          <h2 className="font-heading text-espresso text-display-md">More to bake</h2>
           <ul className="mt-4 grid sm:grid-cols-2 sm:gap-x-10">
             {bakes
               .filter((b) => b.slug !== bake.slug)

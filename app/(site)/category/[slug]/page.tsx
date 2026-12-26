@@ -9,6 +9,7 @@ import { categoryBySlug, populatedCategories } from '@/lib/storefront/categories
 import { productPath } from '@/lib/storefront/paths'
 import { lean, forDisplay } from '@/lib/storefront/picks'
 import { cn } from '@/lib/utils/cn'
+import { AISLE, AISLE_ON, AISLE_OFF } from '@/components/products/aisleStyle'
 import { graph, breadcrumbNode, itemListNode } from '@/lib/structuredData'
 
 export const revalidate = 300
@@ -50,38 +51,32 @@ export default async function CategoryPage({ params }: Params) {
       />
       <div className="max-w-shop mx-auto">
         <h1 className="font-heading text-espresso text-display-lg sm:text-display-xl">{cat.heading}</h1>
-        <p className="mt-3 max-w-[60ch] text-[16px] leading-relaxed text-stone">{cat.intro}</p>
 
-        <nav className="mt-6 -mx-4 px-4 sm:mx-0 sm:px-0 overflow-x-auto no-scrollbar" aria-label="Aisles">
-          <ul className="flex gap-6 w-max border-b border-hairline">
-            <li>
-              <Link href="/products" prefetch={false} className="relative flex h-11 items-center text-[15px] text-stone hover:text-espresso">
-                All
-              </Link>
-            </li>
-            {all.map((c) => (
-              <li key={c.slug}>
-                <Link
-                  href={`/category/${c.slug}`}
-                  prefetch={false}
-                  aria-current={c.slug === cat.slug ? 'page' : undefined}
-                  className={cn('relative flex h-11 items-center whitespace-nowrap text-[15px]', c.slug === cat.slug ? 'text-espresso' : 'text-stone hover:text-espresso')}
-                >
-                  {c.label}
-                  {c.slug === cat.slug && <span className="absolute inset-x-0 -bottom-px h-[1.5px] rounded-full bg-espresso" aria-hidden="true" />}
+        <div className="lg:mt-8 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-14">
+          <nav className="mt-3 lg:mt-0 lg:sticky lg:top-20 lg:self-start" aria-label="Aisles">
+            <ul className="flex flex-wrap gap-x-5 lg:flex-col lg:gap-x-0">
+              <li className="lg:flex lg:flex-col">
+                <Link href="/products" prefetch={false} className={cn(AISLE, AISLE_OFF)}>
+                  All
                 </Link>
               </li>
-            ))}
-          </ul>
-        </nav>
-
-        <p className="mt-6 text-[13px] text-stone tabular-nums">
-          {items.length} product{items.length === 1 ? '' : 's'}
-        </p>
-        <div className="mt-4 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-8 sm:gap-x-5" data-testid="product-grid">
-          {items.map((p, i) => (
-            <ProductCard key={p.id} product={lean(p)} priority={i < 2} />
-          ))}
+              {all.map((c) => (
+                <li key={c.slug} className="lg:flex lg:flex-col">
+                  <Link href={`/category/${c.slug}`} prefetch={false} aria-current={c.slug === cat.slug ? 'page' : undefined} className={cn(AISLE, c.slug === cat.slug ? AISLE_ON : AISLE_OFF)}>
+                    {c.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="mt-6 lg:mt-0">
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-8 sm:gap-x-6" data-testid="product-grid">
+              {items.map((p, i) => (
+                <ProductCard key={p.id} product={lean(p)} priority={i < 2} />
+              ))}
+            </div>
+            <p className="mt-16 max-w-[60ch] text-[14px] leading-relaxed text-stone">{cat.intro}</p>
+          </div>
         </div>
       </div>
     </main>

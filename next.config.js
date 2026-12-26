@@ -86,7 +86,8 @@ const nextConfig = {
     // this site ever renders past the 1400px max-width container, so
     // 1920/2048/3840 were variants nothing would ever request — fewer
     // possible widths means a better cache-hit rate on the ones that are.
-    deviceSizes: [640, 750, 828, 1080, 1200, 1920],
+    // 2560 is for the home page's full-width photo on a sharp laptop.
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2560],
   },
   // Generate unique build ID to bust browser cache
   generateBuildId: async () => {

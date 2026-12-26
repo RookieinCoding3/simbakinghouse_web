@@ -35,15 +35,15 @@ const transition = (orderId, to, extra = {}) =>
 let orderId = null
 let token = null
 
-await check('home: hero, best seller listed with + Add; no placeholders or Chinese toggle', async () => {
+await check('home: hero, how to order; no placeholders, Chinese toggle or photo-less product', async () => {
   await page.goto(`${BASE_URL}/`)
   await page.getByTestId('hero-order-now').waitFor()
   const text = await page.locator('body').innerText()
   assert(!text.includes('Photo coming soon'), 'placeholder still shown')
   assert(!text.includes('中文'), 'Chinese toggle still shown')
   assert(!/Not sure what to buy/i.test(text), 'duplicate "Not sure what to buy"')
-  // A best seller with no photo is not a Signature Pick (big cards need a photo); it is still listed.
-  assert((await page.locator('main').getByText('Bread flour 1kg').count()) > 0, 'best seller missing')
+  // The home page shows only products with a photo; the shop lists every one.
+  assert((await page.locator('main').getByText('Bread flour 1kg').count()) === 0, 'product without a photo on the home page')
   assert((await page.getByTestId('how-to-order').innerText()).includes('DuitNow QR'), 'how to order not updated')
   await shot('01-home')
 })

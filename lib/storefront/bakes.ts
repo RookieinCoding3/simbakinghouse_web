@@ -43,7 +43,7 @@ const DEFS: BakeDef[] = [
     description: 'Huat kuih, yam kuih, cai kuih and jelly mooncake premixes, with colouring and alkaline water. Order online, collect in Sungai Ara, Bayan Lepas, Penang.',
     category: 'Premix',
     match: /kuih|mooncake/i,
-    cover: /^huat kuih/i,
+    cover: /yam kuih/i,
     pantry: ['Pink Rose Colour', 'Rose Flour', 'Alkaline Water', 'Brown Sugar 500g', 'Lemon Yellow Colour', 'Green Apple', 'Orange Colour'],
   },
   {

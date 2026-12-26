@@ -249,7 +249,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
 
                   <div className="flex items-center gap-3 my-5">
                     <div className="h-px flex-1 bg-line" />
-                    <span className="text-[10px] uppercase tracking-widest text-ink/40">or</span>
+                    <span className="text-[13px] text-ink/60">or</span>
                     <div className="h-px flex-1 bg-line" />
                   </div>
                 </>

@@ -40,6 +40,34 @@
   }
 }
 
+/* One focus ring for the whole shop. Outside the layers' order on purpose,
+   so a stray outline-none can't take it away. */
+html:not(.theme-admin) :is(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid rgb(var(--c-espresso));
+  outline-offset: 2px;
+}
+html:not(.theme-admin) .on-photo:focus-visible {
+  outline-color: rgb(var(--c-canvas));
+  outline-offset: 4px;
+}
+
+/* Darkness for words over the hero photo. Many small steps along an ease
+   curve, so no edge shows where it begins. */
+.hero-scrim {
+  background: linear-gradient(
+    to top,
+    rgb(var(--c-espresso) / 0.82) 0%,
+    rgb(var(--c-espresso) / 0.755) 12%,
+    rgb(var(--c-espresso) / 0.64) 24%,
+    rgb(var(--c-espresso) / 0.49) 36%,
+    rgb(var(--c-espresso) / 0.33) 48%,
+    rgb(var(--c-espresso) / 0.19) 60%,
+    rgb(var(--c-espresso) / 0.085) 72%,
+    rgb(var(--c-espresso) / 0.02) 84%,
+    rgb(var(--c-espresso) / 0) 94%
+  );
+}
+
 @layer components {
   /* Luxury Paper Texture */
   .paper-texture {

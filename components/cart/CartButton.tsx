@@ -20,7 +20,7 @@ export default function CartButton() {
       </svg>
       {itemCount > 0 && (
         <span
-          className="absolute top-[7px] right-[5px] min-w-[16px] h-4 px-1 rounded-full bg-caramel text-canvas text-[10px] font-medium leading-4 text-center tabular-nums"
+          className="absolute top-[7px] right-[5px] min-w-[16px] h-4 px-1 rounded-full bg-caramel text-canvas text-[11px] font-semibold leading-4 text-center tabular-nums"
           aria-hidden="true"
         >
           {itemCount}

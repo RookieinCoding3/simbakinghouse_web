@@ -39,7 +39,7 @@ export default {
         'display-sm': ['1.5rem', { lineHeight: '1.2', letterSpacing: '-0.01em' }],
       },
       maxWidth: {
-        shop: '72rem',
+        shop: '80rem',
       },
     },
   },

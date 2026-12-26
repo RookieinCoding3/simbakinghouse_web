@@ -31,7 +31,7 @@ function ProductCard({ product, priority = false }: { product: Product; priority
             alt=""
             fill
             priority={priority}
-            sizes="(max-width: 640px) 46vw, (max-width: 1024px) 30vw, 270px"
+            sizes="(max-width: 640px) 46vw, (max-width: 1024px) 30vw, 300px"
             className={cn('object-cover mix-blend-multiply', !sellable && 'opacity-45 grayscale')}
           />
         </Link>
@@ -75,7 +75,7 @@ function StockLine({ status, chilled }: { status: ReturnType<typeof productAvail
   else if (status === 'low') parts.push(<span key="l">A few left</span>)
   if (chilled) parts.push(<span key="c" data-testid="chilled-tag">Kept chilled</span>)
   if (parts.length === 0) return null
-  return <p className="text-[12px] text-stone flex gap-2">{parts}</p>
+  return <p className="text-[13px] text-stone flex gap-2">{parts}</p>
 }
 
 export default memo(ProductCard)

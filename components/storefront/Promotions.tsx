@@ -36,7 +36,7 @@ export function PromoBadge({ productId, className }: { productId: string; classN
   if (!badge) return null
   const c = BADGE_COLORS[badge.badgeColor]
   return (
-    <span className={cn('text-[10px] font-semibold uppercase tracking-widest px-2.5 py-1 shadow-sm', className)} style={{ background: c.bg, color: c.fg }} data-testid="promo-badge">
+    <span className={cn('text-[12px] font-semibold uppercase tracking-wide px-2.5 py-1', className)} style={{ background: c.bg, color: c.fg }} data-testid="promo-badge">
       {badge.badgeTextEn}
     </span>
   )

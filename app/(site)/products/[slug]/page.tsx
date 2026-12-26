@@ -11,7 +11,7 @@ import { pageMetadata } from '@/lib/seo'
 import { categoryInfo } from '@/lib/storefront/categories'
 import { productPath, categoryPath } from '@/lib/storefront/paths'
 import { bakeOf } from '@/lib/storefront/bakes'
-import ProductRail from '@/components/home/ProductRail'
+import ProductRow from '@/components/products/ProductRow'
 import { productTitle, productDescription } from '@/lib/storefront/productSeo'
 import { hasPhoto, lean } from '@/lib/storefront/picks'
 import { compareForShop, productAvailability, packLabel } from '@/lib/productView'
@@ -62,7 +62,8 @@ export default async function ProductPage({ params }: Params) {
     .filter((p) => p.category === product.category && p.id !== product.id && productAvailability(p).sellable)
     .sort(compareForShop)
     .slice(0, 4)
-  const pack = packLabel(product)
+  const label = packLabel(product)
+  const pack = label === '1 pc' ? '' : label // says nothing
   const goesWith = bakeOf(products, product)?.pantry ?? []
 
   return (
@@ -81,12 +82,6 @@ export default async function ProductPage({ params }: Params) {
         <nav aria-label="Breadcrumb" className="text-[13px] text-stone">
           <ol className="flex flex-wrap gap-1.5">
             <li>
-              <Link href="/" prefetch={false} className="hover:text-espresso">
-                Home
-              </Link>
-              <span aria-hidden="true"> /</span>
-            </li>
-            <li>
               <Link href={categoryPath(product.category)} prefetch={false} className="hover:text-espresso">
                 {cat.label}
               </Link>
@@ -94,12 +89,12 @@ export default async function ProductPage({ params }: Params) {
           </ol>
         </nav>
 
-        <div className="mt-4 grid gap-8 md:grid-cols-2 md:gap-12">
-          <div className="relative aspect-[4/5] overflow-hidden rounded-md bg-studio">
-            <Image src={product.imageUrl} alt={product.name} fill priority sizes="(max-width: 768px) 92vw, 560px" className="object-cover mix-blend-multiply" />
+        <div className="mt-4 grid gap-8 md:grid-cols-2 md:gap-12 lg:grid-cols-[7fr_5fr] lg:gap-16 md:items-start">
+          <div className="relative aspect-[4/5] lg:aspect-square overflow-hidden rounded-md bg-studio">
+            <Image src={product.imageUrl} alt={product.name} fill priority sizes="(max-width: 768px) 92vw, (max-width: 1024px) 46vw, 710px" className="object-cover mix-blend-multiply" />
           </div>
 
-          <div className="md:pt-6">
+          <div className="md:sticky md:top-20 md:pt-2">
             <h1 className="font-heading text-espresso text-display-lg sm:text-display-xl">{product.name}</h1>
             {pack && <p className="mt-2 text-[15px] text-stone">{pack}</p>}
             {product.tagline && <p className="mt-4 text-[17px] leading-relaxed text-espresso">{product.tagline}</p>}
@@ -108,29 +103,28 @@ export default async function ProductPage({ params }: Params) {
               <ProductPurchase product={product} />
             </div>
 
-            <div className="mt-10 space-y-6 border-t border-hairline pt-8 text-[15px] leading-relaxed text-stone">
-              {product.description && <p className="whitespace-pre-line">{product.description}</p>}
-              {product.alsoNeed?.trim() && (
-                <div data-testid="also-need">
-                  <h2 className="text-[13px] text-espresso">You will also need</h2>
-                  <p className="mt-1">{product.alsoNeed}</p>
-                </div>
+            {product.alsoNeed?.trim() && (
+              <div className="mt-8 text-[15px] leading-relaxed text-stone" data-testid="also-need">
+                <h2 className="text-[13px] text-espresso">You will also need</h2>
+                <p className="mt-1">{product.alsoNeed}</p>
+              </div>
+            )}
+
+            <div className="mt-8 divide-y divide-hairline border-y border-hairline" data-testid="product-more">
+              {(product.description || product.mentorNote) && (
+                <More title="Details">
+                  {product.description && <p className="whitespace-pre-line">{product.description}</p>}
+                  {product.mentorNote && <p>Sim&apos;s tip: {product.mentorNote}</p>}
+                </More>
               )}
-              {product.mentorNote && (
-                <div>
-                  <h2 className="text-[13px] text-espresso">Sim&apos;s tip</h2>
-                  <p className="mt-1">{product.mentorNote}</p>
-                </div>
-              )}
-              <div>
-                <h2 className="text-[13px] text-espresso">Pickup</h2>
-                <p className="mt-1">
-                  Collect at our shop in Sungai Ara, Bayan Lepas, at a time you choose. Open daily, {settings.shopOpensAt} to {settings.shopClosesAt}.{' '}
+              <More title="Pickup">
+                <p>
+                  Sungai Ara, daily {settings.shopOpensAt} to {settings.shopClosesAt}.{' '}
                   <Link href="/visit" prefetch={false} className="text-espresso underline decoration-espresso/25 underline-offset-4">
-                    Visit &amp; pickup info
+                    Find the shop
                   </Link>
                 </p>
-              </div>
+              </More>
             </div>
           </div>
         </div>
@@ -138,11 +132,11 @@ export default async function ProductPage({ params }: Params) {
 
       {goesWith.length > 0 && (
         <section className="max-w-shop mx-auto mt-16" data-testid="goes-with">
-          <ProductRail title="Goes well with" products={goesWith.map(lean)} />
+          <ProductRow title="Goes well with" products={goesWith.map(lean)} />
         </section>
       )}
 
-      {related.length > 0 && (
+      {goesWith.length === 0 && related.length > 0 && (
         <section className="max-w-shop mx-auto mt-20" aria-labelledby="related-title">
           <div className="flex items-baseline justify-between gap-4">
             <h2 id="related-title" className="font-heading text-espresso text-display-sm sm:text-display-md">
@@ -160,5 +154,20 @@ export default async function ProductPage({ params }: Params) {
         </section>
       )}
     </main>
+  )
+}
+
+/** A closed line that opens on tap, so the page stays short. */
+function More({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <details className="group">
+      <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between text-[15px] text-espresso [&::-webkit-details-marker]:hidden">
+        {title}
+        <svg className="w-4 h-4 shrink-0 text-stone transition-transform group-open:rotate-45" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+          <path d="M8 3v10M3 8h10" />
+        </svg>
+      </summary>
+      <div className="space-y-4 pb-5 text-[15px] leading-relaxed text-stone">{children}</div>
+    </details>
   )
 }

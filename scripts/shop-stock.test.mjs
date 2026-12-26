@@ -78,7 +78,7 @@ for (const width of [390, 1440]) {
     await openProduct(page, 'Rice flour')
     const sizes = await page.getByRole('radiogroup', { name: 'Size' }).getByRole('radio').allInnerTexts()
     assert(sizes.join('|') === '1 kg · RM 6.50|500 g pack · RM 3.50', `sizes: ${sizes}`)
-    await page.getByText('Bigger wholesale sizes are sold in the shop').waitFor()
+    await page.getByText('Bigger sizes in the shop').waitFor()
     assert((await page.getByTestId('stock-status').innerText()).toLowerCase() === 'in stock', 'status')
     await page.getByRole('radio', { name: /500 g pack/ }).click()
     await page.getByText('RM 3.50', { exact: true }).first().waitFor()
@@ -100,6 +100,7 @@ for (const width of [390, 1440]) {
     await check('390px cart and checkout: sizes shown; order saved with the size and its price', async () => {
       await page.goto(`${BASE_URL}/checkout`)
       await page.getByRole('heading', { name: 'Checkout' }).waitFor()
+      await page.getByTestId('checkout-summary').locator('summary').click()
       const summaryText = await page.locator('main').innerText()
       assert(/Rice flour/.test(summaryText) && /500 g pack/.test(summaryText), `no size in checkout: ${summaryText.slice(0, 400)}`)
       await page.screenshot({ path: `${SHOTS}/shop-checkout-390.png`, fullPage: true })

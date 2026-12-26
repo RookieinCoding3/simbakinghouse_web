@@ -42,14 +42,20 @@ export function forDisplay(products: Product[]): Product[] {
   return [...products].sort((a, b) => rank(a) - rank(b) || compareForShop(a, b))
 }
 
-/** A bit of every aisle in turn, so the first screen shows the range. */
-export function acrossAisles(products: Product[]): Product[] {
-  const rows = new Map<string, Product[]>()
-  for (const c of CATEGORY_ORDER) rows.set(c, [])
-  for (const p of products) rows.set(p.category, [...(rows.get(p.category) ?? []), p])
-  const lists = [...rows.values()]
-  const longest = Math.max(0, ...lists.map((l) => l.length))
-  return Array.from({ length: longest }, (_, i) => lists.flatMap((l) => l[i] ?? [])).flat()
+/** The home page's four: what is on offer, then real favourites, then one
+ *  premix from each bake in turn. Only what can be bought and has a photo,
+ *  and a photo the page already shows as a bake's cover only if short. */
+export function homePicks(
+  products: Product[],
+  { onOffer, frequentIds, bakes }: { onOffer: Product[]; frequentIds: string[]; bakes: { cover: string; main: Product[] }[] },
+  max = 4,
+): Product[] {
+  const covers = new Set(bakes.map((b) => b.cover))
+  const rows = bakes.map((b) => b.main.filter((p) => p.category === 'Premix' && !covers.has(p.imageUrl)))
+  const inTurn = Array.from({ length: Math.max(0, ...rows.map((r) => r.length)) }, (_, i) => rows.flatMap((r) => r[i] ?? [])).flat()
+  const last = bakes.flatMap((b) => b.main) // a small shop: a repeated photo beats an empty row
+  const all = [...onOffer, ...favourites(products, frequentIds), ...inTurn, ...last]
+  return [...new Set(all)].filter((p) => productAvailability(p).sellable && hasPhoto(p)).slice(0, max)
 }
 
 /** One line for a Signature Pick: Sim's tagline, else her description's

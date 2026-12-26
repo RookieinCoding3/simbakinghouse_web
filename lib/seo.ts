@@ -15,9 +15,10 @@ interface PageMetadataInput {
   type?: 'website' | 'article'
 }
 
-/** The brand share card (a saved render of app/(site)/opengraph-image.tsx),
+/** The brand share card (brand/og.png, itself a saved render of
+ *  app/(site)/opengraph-image.tsx, with the home page's photo beside it),
  *  for every page without a photo of its own. */
-export const DEFAULT_SHARE_IMAGE = { url: '/brand/og.png', width: 1200, height: 630, alt: 'Sim Baking House, baking supplies in Sungai Ara, Bayan Lepas, Penang' }
+export const DEFAULT_SHARE_IMAGE = { url: '/brand/share.jpg', width: 1200, height: 630, alt: 'Sim Baking House, baking supplies in Sungai Ara, Bayan Lepas, Penang' }
 
 export function pageMetadata({ path, title, description, image = DEFAULT_SHARE_IMAGE, type = 'website' }: PageMetadataInput): Metadata {
   const url = absoluteUrl(path)

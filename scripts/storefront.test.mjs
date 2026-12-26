@@ -65,30 +65,34 @@ for (const width of [375, 1440]) {
   await page.goto(`${BASE_URL}/`)
   await page.getByTestId('hero').waitFor({ timeout: 20000 })
 
-  await check(`${tag} home: one h1 hero; product rows; closing note with hours and three links; English only; no clutter`, async () => {
+  await check(`${tag} home: full-screen photo with a Shop button; four products; map, hours, links; English only; no clutter`, async () => {
     await page.getByTestId('hero-order-now').waitFor()
     assert((await page.locator('h1').count()) === 1, 'one h1')
     await page.getByTestId('hours-badge').filter({ hasText: '6:30 AM to 1:00 PM' }).waitFor()
     await page.getByTestId('product-grid').getByTestId('product-card').first().waitFor()
     const links = await page.getByTestId('how-to-order').locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('href')))
-    assert(links[0] === '/visit' && links[1] === '/products' && links[2].startsWith('https://wa.me/'), links.join('|'))
+    assert(links.length === 3 && links[0].startsWith('https://www.google.com/maps/') && links[1] === '/visit' && links[2].startsWith('https://wa.me/'), links.join('|'))
+    const hero = await page.getByTestId('hero').boundingBox()
+    const wide = await page.evaluate(() => document.documentElement.clientWidth) // without the scrollbar
+    assert(hero.height > 450 && Math.round(hero.width) === wide && hero.y + hero.height < 812 + 100, JSON.stringify(hero))
+    assert((await page.getByTestId('hero-order-now').getAttribute('href')) === '/products', 'Shop button')
+    assert((await page.getByTestId('product-grid').getByTestId('product-card').count()) <= 4, 'home is a product page again')
+    assert(/^https:\/\/www\.google\.com\/maps\/embed/.test(await page.getByTestId('shop-map').locator('iframe').getAttribute('src')), 'map')
     const text = await page.locator('body').innerText()
     for (const gone of ['中文', 'Photo coming soon', 'Product Image', 'Not sure what to buy', 'Ask for price', 'HOT!', 'LIMITED']) assert(!text.includes(gone), `still shows "${gone}"`)
     await noSidewaysScroll(page)
     await page.screenshot({ path: `${SHOTS}/home-${width}.png`, fullPage: true })
   })
 
-  await check(`${tag} home: search box, aisle tabs, a bake and the menu all lead into the shop`, async () => {
-    await page.getByTestId('home-search').fill('cocoa')
-    await page.getByTestId('home-search').press('Enter')
-    await page.waitForURL(/\/products\?search=cocoa/)
+  await check(`${tag} the Shop button, search, aisles, a bake and the menu all lead into the shop`, async () => {
+    await page.getByTestId('hero-order-now').click()
+    await page.waitForURL(/\/products$/)
+    await page.getByTestId('product-search').fill('cocoa')
     await card(page, 'Cocoa powder').waitFor()
-    await page.goto(`${BASE_URL}/`)
+    await page.getByTestId('product-search').fill('')
     const tab = page.getByTestId('category-tab').last()
     await tab.click()
     assert((await tab.getAttribute('aria-selected')) === 'true', 'aisle tab not chosen')
-    const more = page.getByTestId('hero-order-now')
-    assert(/^\/category\//.test(await more.getAttribute('href')), 'aisle has no page of its own')
     await page.goto(`${BASE_URL}/bake/cakes`)
     await page.getByTestId('bake-products').getByText('Red Velvet Cake Premix').waitFor()
     await page.getByRole('heading', { name: 'Goes well with' }).waitFor()
@@ -141,13 +145,17 @@ for (const width of [375, 1440]) {
     await page.getByTestId('product-search').fill('')
   })
 
-  await check(`${tag} category tabs filter the list; sticky toolbar`, async () => {
+  await check(`${tag} aisles filter the list; the search box stays on screen`, async () => {
     await page.getByTestId('category-tab').filter({ hasText: 'Dairy' }).click()
     const names = await page.getByTestId('product-card').locator('h3').allInnerTexts()
     assert(names.length >= 1 && names.every((n) => /Butter/.test(n)), names.join('|'))
     await page.getByTestId('category-tab').filter({ hasText: /^All$/ }).click()
-    const pos = await page.getByTestId('shop-toolbar').evaluate((el) => getComputedStyle(el).position)
-    assert(pos === 'sticky', `toolbar position ${pos}`)
+    const far = await page.evaluate(() => (window.scrollTo(0, 500), window.scrollY))
+    await sleep(300)
+    const box = await page.getByTestId('product-search').boundingBox()
+    const header = await page.locator('header').boundingBox()
+    assert(box.y >= header.y + header.height && box.y < 200, `search box at ${box.y} after scrolling ${far}`)
+    await page.evaluate(() => window.scrollTo(0, 0))
   })
 
   await check(`${tag} chilled: tag on the card, notice in the product, cart, checkout and order page (text from settings)`, async () => {
