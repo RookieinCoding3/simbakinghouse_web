@@ -54,7 +54,7 @@ orders, by the day the payment was confirmed).
 ## Left before launch
 
 - [ ] Sim chooses "Goes well with" for the main products
-- [ ] About page: 4 photos (shop front, shelves, Sim, hands baking) and the true story
+- [ ] About page is live with stock photos: swap in 4 real ones (shop front, shelves, Sim, hands baking) and check the story is true
 - [ ] Brighter photos for flour, colours and flavours (now dark grey)
 
 - [ ] Top up the YCloud balance (USD 0.416 on 26 Dec 2026, about 14 orders). Messages are real
