@@ -9,6 +9,7 @@ import { uploadProductPhoto } from '@/lib/firebase/storage'
 import { adminFetch, AdminApiError } from '@/lib/admin/api'
 import { useAdminSession } from '@/lib/admin/AdminSession'
 import { useAdminProducts } from '@/lib/admin/productsStore'
+import { EXPIRY_ON } from '@/lib/admin/expiry'
 import { inventoryStore } from '@/lib/admin/collectionStore'
 import { recordReads } from '@/lib/admin/readMetrics'
 import { newOpId } from '@/lib/admin/opId'
@@ -16,6 +17,8 @@ import { readPublicSellUnits, readStockConfig, normalizeSellUnit, type Channel, 
 import { BASE_UNITS, formatQty, milliToString, parseQtyToMilli } from '@/lib/inventory/units'
 import { formatSen } from '@/lib/money'
 import { COLLECTIONS, readCollections } from '@/lib/storefront/collections'
+import { readGoesWith } from '@/lib/storefront/goesWith'
+import GoesWellWith from './GoesWellWith'
 import PriceKeypad from './PriceKeypad'
 import { darkButton, field as inputCls, fieldLabel as labelCls, goButton, lineButton } from './ui'
 
@@ -94,6 +97,7 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
   const [alsoNeed, setAlsoNeed] = useState(str(initial?.alsoNeed))
   const [isBestSeller, setIsBestSeller] = useState(typeof initial?.isBestSeller === 'boolean' ? initial.isBestSeller : initial?.featured === true)
   const [sortOrder, setSortOrder] = useState(typeof initial?.sortOrder === 'number' ? String(initial.sortOrder) : '')
+  const [goesWith, setGoesWith] = useState<string[]>(() => readGoesWith(initial?.goesWith))
   const [tagline, setTagline] = useState(str(initial?.tagline))
   const [weight, setWeight] = useState(str(initial?.weight))
   const [isSpotlight, setIsSpotlight] = useState(initial?.isSpotlight === true)
@@ -207,6 +211,7 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
         chilled,
         alsoNeed,
         alsoNeedZh: str(initial?.alsoNeedZh),
+        goesWith,
         tagline,
         weight,
         isSpotlight,
@@ -438,6 +443,8 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
         </div>
       </section>
 
+      <GoesWellWith products={(products ?? []).filter((p) => p.id !== id)} value={goesWith} onChange={setGoesWith} />
+
       <section className="bg-white border border-line rounded-2xl p-4 md:p-6 space-y-5" aria-labelledby="stock-title">
         <h2 id="stock-title" className="text-base font-semibold text-ink">Stock</h2>
         {managed ? (
@@ -467,10 +474,10 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
           <input id="low-level" type="text" inputMode="decimal" value={lowLevel} onChange={(e) => setLowLevel(e.target.value)} className={inputCls} />
           <p className="text-[13px] text-muted mt-1">Customers see &quot;Low stock&quot; at or below this, once stock is managed.</p>
         </div>
-        <label className="flex items-center gap-3 text-[15px] min-h-[32px]">
+        {EXPIRY_ON && <label className="flex items-center gap-3 text-[15px] min-h-[32px]">
           <input type="checkbox" checked={trackExpiry} onChange={(e) => setTrackExpiry(e.target.checked)} />
           Track expiry dates (sell the soonest to expire first)
-        </label>
+        </label>}
         <div>
           <label htmlFor="barcodes" className={labelCls}>Barcodes (optional, comma separated)</label>
           <input id="barcodes" type="text" value={barcodes} onChange={(e) => setBarcodes(e.target.value)} className={inputCls} />

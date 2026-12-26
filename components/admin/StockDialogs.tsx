@@ -3,6 +3,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { adminFetch, AdminApiError } from '@/lib/admin/api'
 import { parseRMToSen } from '@/lib/money'
+import { EXPIRY_ON } from '@/lib/admin/expiry'
 import { formatQty, parseQtyToMilli } from '@/lib/inventory/units'
 import { notifyAdminChanged } from './AdminShell'
 import { darkButton, field, fieldLabel as label } from './ui'
@@ -19,6 +20,7 @@ export interface PickBatch {
   id: string
   qtyMilli: number
   expiryDate: string | null
+  receivedDate: string | null
   supplierName: string | null
 }
 
@@ -130,10 +132,12 @@ export function ReceiveBatchDialog({ products, initialProductId, suppliers = [],
             ))}
           </datalist>
         </div>
-        <div>
-          <label htmlFor="rcv-expiry" className={label}>Expiry date (leave empty if none)</label>
-          <input id="rcv-expiry" className={field} type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} />
-        </div>
+        {EXPIRY_ON && (
+          <div>
+            <label htmlFor="rcv-expiry" className={label}>Expiry date (leave empty if none)</label>
+            <input id="rcv-expiry" className={field} type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} />
+          </div>
+        )}
         <div>
           <label htmlFor="rcv-note" className={label}>Note (optional)</label>
           <input id="rcv-note" className={field} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -214,7 +218,7 @@ export function AdjustDialog({ product, batches, onHandMilli, onClose, onDone }:
                   <label key={b.id} className={`flex items-center gap-3 border rounded-lg px-4 min-h-[48px] text-sm ${batchId === b.id ? 'border-ink bg-sand' : 'border-line bg-white'}`}>
                     <input type="radio" name="adj-batch" checked={batchId === b.id} onChange={() => setBatchId(b.id)} />
                     <span className="flex-1">
-                      {formatQty(b.qtyMilli, product.unit)} · {b.expiryDate ? `Exp ${b.expiryDate}` : 'No expiry'}
+                      {[formatQty(b.qtyMilli, product.unit), EXPIRY_ON ? (b.expiryDate ? `Exp ${b.expiryDate}` : 'No expiry') : b.receivedDate && `added ${b.receivedDate}`].filter(Boolean).join(' · ')}
                       {b.supplierName && <span className="text-muted"> · {b.supplierName}</span>}
                     </span>
                   </label>

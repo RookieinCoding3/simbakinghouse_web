@@ -46,7 +46,7 @@ await d.collection('products').doc('shop-draft').set({ name: 'Draft secret item'
 // hidden), one chilled product, and shop settings with the language line on.
 const store = {
   'shop-rice': { nameZh: '米粉', code: 'F00011', collections: ['first-time'] },
-  'shop-cocoa': { nameZh: '可可粉', code: 'B00003', collections: ['first-time', 'bundles'], isBestSeller: true },
+  'shop-cocoa': { nameZh: '可可粉', code: 'B00003', collections: ['first-time', 'bundles'], isBestSeller: true, goesWith: ['bake-vanilla', 'shop-tin', 'bake-cream'] },
   'shop-butter': { nameZh: '牛油 250克', code: 'D00009', collections: ['bundles'], chilled: true },
 }
 for (const [id, f] of Object.entries(store)) await d.collection('products').doc(id).set(f, { merge: true })

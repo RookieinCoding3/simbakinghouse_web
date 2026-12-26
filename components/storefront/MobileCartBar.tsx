@@ -48,7 +48,7 @@ export default function MobileCartBar() {
             className="h-11 mr-1.5 rounded-full bg-canvas text-espresso px-5 text-[15px] font-medium"
             data-testid="mobile-cart-checkout"
           >
-            Checkout
+            Order now
           </button>
         </div>
       </div>

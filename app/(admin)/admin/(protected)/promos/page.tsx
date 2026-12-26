@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils/cn'
 import { PageSkeleton, notifyAdminChanged } from '@/components/admin/AdminShell'
 import { BADGE_COLORS, type BadgeColor, type PromoType, type SaleEventPromo } from '@/lib/promotions/types'
 import { isLive, promoUnitPrice } from '@/lib/promotions/engine'
-import { daysLeftText, daysUntil, plusDays, shortDay } from '@/lib/admin/expiry'
+import { EXPIRY_ON, daysLeftText, daysUntil, plusDays, shortDay } from '@/lib/admin/expiry'
 
 interface P {
   id: string
@@ -208,10 +208,10 @@ export default function PromosPage() {
               <span className="block mt-1 text-sm text-muted">{t.body}</span>
             </button>
           ))}
-          <Link href="/admin/expiry" prefetch={false} className="bg-white border border-line rounded-2xl p-5 hover:border-ink min-h-[104px]" data-testid="template-expiry">
+          {EXPIRY_ON && <Link href="/admin/expiry" prefetch={false} className="bg-white border border-line rounded-2xl p-5 hover:border-ink min-h-[104px]" data-testid="template-expiry">
             <span className="block text-[15px] font-semibold text-ink">Clear stock near its date</span>
             <span className="block mt-1 text-sm text-muted">See what expires soon and put it on offer in two taps.</span>
-          </Link>
+          </Link>}
         </div>
       </section>
     </div>

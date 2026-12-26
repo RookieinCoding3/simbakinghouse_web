@@ -3,6 +3,7 @@ import JsonLd from '@/components/seo/JsonLd'
 import { fetchShopSettings } from '@/lib/firebase/settings'
 import { pageMetadata, PAGE_SEO } from '@/lib/seo'
 import { SHOP_MAPS_URL } from '@/lib/site'
+import { ASK_BAKING, waLink } from '@/lib/storefront/ask'
 import { visitFaqs } from '@/lib/storefront/visitFaq'
 import { graph, storeNode, breadcrumbNode, faqNode } from '@/lib/structuredData'
 
@@ -13,7 +14,7 @@ export const revalidate = 300
 export default async function VisitPage() {
   const settings = await fetchShopSettings()
   const faqs = visitFaqs({ opensAt: settings.shopOpensAt, closesAt: settings.shopClosesAt, pickup: settings.pickup })
-  const whatsapp = `https://wa.me/${settings.whatsappNumber}`
+  const whatsapp = waLink(settings.whatsappNumber, ASK_BAKING)
   return (
     <main className="px-4 sm:px-6 pt-12 pb-20 sm:pt-20">
       <JsonLd

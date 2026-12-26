@@ -3,6 +3,7 @@ import { BASE_UNITS } from '@/lib/inventory/units'
 import type { SellUnit, Channel } from '@/lib/inventory/catalog'
 import { Refused } from './http'
 import { readCollections } from '@/lib/storefront/collections'
+import { readGoesWith } from '@/lib/storefront/goesWith'
 import { slugify, isValidSlug } from '@/lib/storefront/slug'
 
 export interface ProductInput {
@@ -29,6 +30,8 @@ export interface ProductInput {
   slug: string
   tagline: string
   isSpotlight: boolean
+  /** null = not sent: keep what is saved. */
+  goesWith: string[] | null
   weight: string
 }
 
@@ -100,6 +103,7 @@ export function parseProductInput(b: Record<string, unknown>): ProductInput {
     slug: readSlugInput(b.slug),
     tagline: str(b.tagline, 140),
     isSpotlight: b.isSpotlight === true,
+    goesWith: Array.isArray(b.goesWith) ? readGoesWith(b.goesWith) : null,
     weight: str(b.weight, 30),
   }
 }

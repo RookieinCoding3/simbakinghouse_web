@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { useAuth } from '@/lib/auth/AuthContext'
-import { useStorefrontSettings, waLink } from '@/components/storefront/StorefrontSettings'
+import { useStorefrontSettings } from '@/components/storefront/StorefrontSettings'
+import { ASK_LOST_ORDER, waLink } from '@/lib/storefront/ask'
 import { longDate } from '@/lib/pickup'
 import { orderPath } from '@/lib/orderLinks'
 import { orderProgress } from '@/lib/orderProgress'
@@ -69,7 +70,7 @@ export default function YourOrdersPage() {
         )}
         <p>
           Can&apos;t find an order? Open the link in our WhatsApp message, or{' '}
-          <a href={waLink(whatsappNumber, "Hi, I can't find my order.")} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 text-espresso">
+          <a href={waLink(whatsappNumber, ASK_LOST_ORDER)} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 text-espresso">
             ask us on WhatsApp
           </a>
           .

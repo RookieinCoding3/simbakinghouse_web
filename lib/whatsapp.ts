@@ -94,10 +94,10 @@ function ycloudError(json: YCloudMessage, httpStatus: number): string {
  * logged) so the caller can record it — a WhatsApp outage must never undo
  * or block an order change.
  *
- * The checkout code goes through YCloud's synchronous sendDirectly (the
- * customer is waiting, and a refusal must show at once); order updates go
- * through the queued POST /whatsapp/messages, where `accepted` means YCloud
- * took the message — a later delivery failure shows in the YCloud console.
+ * Everything goes through YCloud's synchronous sendDirectly: the queued
+ * POST /whatsapp/messages took up to 80 seconds on the live shop (26 Dec
+ * 2026), so "ready" arrived after the order was collected. A refusal also
+ * shows at once. A later delivery failure shows in the YCloud console.
  */
 export async function sendTemplate(to: string, key: TemplateKey, rawParams: string[], rawButtonParam?: string): Promise<SendResult> {
   const params = rawParams.map((p) => cleanParam(p))
@@ -123,10 +123,9 @@ export async function sendTemplate(to: string, key: TemplateKey, rawParams: stri
     console.error('[whatsapp] WHATSAPP_MODE=ycloud but YCLOUD_API_KEY / YCLOUD_FROM_NUMBER (+60…) are not set')
     return { ok: false, mode, error: 'not configured' }
   }
-  const path = def.category === 'AUTHENTICATION' ? '/whatsapp/messages/sendDirectly' : '/whatsapp/messages'
 
   try {
-    const res = await fetch(`${YCLOUD_API}${path}`, {
+    const res = await fetch(`${YCLOUD_API}/whatsapp/messages/sendDirectly`, {
       method: 'POST',
       headers: { 'X-API-Key': apiKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({

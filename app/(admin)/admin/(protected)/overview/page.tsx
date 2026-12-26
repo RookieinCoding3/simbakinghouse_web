@@ -6,7 +6,7 @@ import { useAdminSession } from '@/lib/admin/AdminSession'
 import { adminFetch, AdminApiError } from '@/lib/admin/api'
 import { formatCollectDate, formatCollectTime } from '@/lib/admin/normalizeOrder'
 import { formatSen } from '@/lib/money'
-import { daysLeftText, daysUntil, shortDay } from '@/lib/admin/expiry'
+import { EXPIRY_ON, daysLeftText, daysUntil, shortDay } from '@/lib/admin/expiry'
 import { formatQty } from '@/lib/inventory/units'
 import { pickupPassed, timeAgo } from '@/lib/admin/timeAgo'
 import { cn } from '@/lib/utils/cn'
@@ -158,7 +158,7 @@ export default function AdminDashboard() {
         </Link>
       )}
 
-      {stats.expiredBatches > 0 && (
+      {EXPIRY_ON && stats.expiredBatches > 0 && (
         <Link href="/admin/expiry" prefetch={false} className="flex items-center justify-between gap-4 rounded-2xl bg-[#B42318] text-white px-4 py-3 min-h-[56px] text-[15px] font-medium" data-testid="expired-alert">
           {stats.expiredBatches} {stats.expiredBatches === 1 ? 'batch is' : 'batches are'} past the expiry date. Take {stats.expiredBatches === 1 ? 'it' : 'them'} off the shelf.
           <span className="underline underline-offset-4 whitespace-nowrap">See</span>
@@ -213,12 +213,12 @@ export default function AdminDashboard() {
         </div>
 
         <aside className="space-y-4">
-          <div className="grid grid-cols-3 lg:grid-cols-1 xl:grid-cols-3 gap-3">
+          <div className={cn('grid gap-3', EXPIRY_ON ? 'grid-cols-3 lg:grid-cols-1 xl:grid-cols-3' : 'grid-cols-2')}>
             {small('Sales today', formatSen(stats.revenueSen), '/admin/reports', 'stat-revenue')}
-            {small('Expiring', String(stats.expiringBatches), '/admin/expiry', 'stat-expiring', stats.expiringBatches > 0)}
+            {EXPIRY_ON && small('Expiring', String(stats.expiringBatches), '/admin/expiry', 'stat-expiring', stats.expiringBatches > 0)}
             {small('Low or out', String(stats.lowOrOut), '/admin/stock?filter=low', 'stat-low', stats.lowOrOut > 0)}
           </div>
-          <section aria-labelledby="exp-title" className="bg-white border border-line rounded-2xl p-4" data-testid="expiring-list">
+          {EXPIRY_ON && <section aria-labelledby="exp-title" className="bg-white border border-line rounded-2xl p-4" data-testid="expiring-list">
             <h2 id="exp-title" className="text-sm font-semibold text-ink mb-3">Expiring soon</h2>
             {data.expiring.length === 0 ? (
               <p className="text-sm text-muted">Nothing expires in the next 14 days.</p>
@@ -241,7 +241,7 @@ export default function AdminDashboard() {
               </ul>
             )}
             <Link href="/admin/expiry" prefetch={false} className="mt-2 inline-flex min-h-[44px] items-center text-sm underline underline-offset-4 text-ink">See all expiry dates</Link>
-          </section>
+          </section>}
 
           <section aria-labelledby="low-title" className="bg-white border border-line rounded-2xl p-4" data-testid="low-list">
             <h2 id="low-title" className="text-sm font-semibold text-ink mb-3">Low stock</h2>

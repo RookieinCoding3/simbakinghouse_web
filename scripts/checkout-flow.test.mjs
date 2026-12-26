@@ -241,12 +241,13 @@ await check('server refuses a slot outside the rules and an unverified number', 
   assert(unverified.status === 403 && (await unverified.json()).needsVerification, `unverified: ${unverified.status}`)
 })
 
-await check('Sim verifies payment → paid + payment_verified message; page updates', async () => {
+await check('Sim verifies payment → paid, no extra WhatsApp; page updates', async () => {
   const res = await transition(orderId, 'paid')
-  assert(res.ok, `transition ${res.status} ${await res.text()}`)
+  const reply = await res.json()
+  assert(res.ok, `transition ${res.status} ${JSON.stringify(reply)}`)
   const o = (await d.collection('orders').doc(orderId).get()).data()
   assert(o.paymentStatus === 'verified' && o.confirmedTotal === 25.9, JSON.stringify({ ps: o.paymentStatus, t: o.confirmedTotal }))
-  assert(await until(async () => ((await d.collection('orders').doc(orderId).get()).data().notifications ?? []).some((n) => n.key === 'payment_verified')), 'no payment_verified')
+  assert(reply.message === null && !(o.notifications ?? []).some((n) => n.key === 'payment_verified'), 'a third message went out')
   await page.reload()
   await page.getByText('Payment verified').waitFor()
 })

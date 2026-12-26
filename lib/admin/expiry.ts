@@ -2,6 +2,11 @@
 // offer that clears it. Pure, so the page and the tests share it.
 import type { SaleEventPromo } from '@/lib/promotions/types'
 
+/** Expiry dates are hidden in the admin until there is a good way to tell
+ *  one packed batch from the next. Dates already saved are kept, and the
+ *  iPad app is not affected. Set to true to bring every screen back. */
+export const EXPIRY_ON: boolean = false
+
 export interface ExpiryItem {
   batchId: string
   productId: string

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import ShopMap from '@/components/storefront/ShopMap'
 import { SHOP_MAPS_URL } from '@/lib/site'
+import { ASK_BAKING, waLink } from '@/lib/storefront/ask'
 
 /** The closing section: where, when and how, beside the map. */
 export default function VisitUs({ opensAt, closesAt, whatsappNumber }: { opensAt: string; closesAt: string; whatsappNumber: string }) {
@@ -28,7 +29,7 @@ export default function VisitUs({ opensAt, closesAt, whatsappNumber }: { opensAt
             <Link href="/visit" prefetch={false} className={link}>
               How pickup works
             </Link>
-            <a href={`https://wa.me/${whatsappNumber}`} target="_blank" rel="noopener noreferrer" className={link}>
+            <a href={waLink(whatsappNumber, ASK_BAKING)} target="_blank" rel="noopener noreferrer" className={link}>
               WhatsApp
             </a>
           </div>

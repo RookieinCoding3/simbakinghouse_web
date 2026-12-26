@@ -50,6 +50,9 @@ export interface Product {
   tagline?: string
   /** Shown in Signature Picks on the home page (2–3 at most). */
   isSpotlight?: boolean
+  /** Ids of up to 4 products Sim chose for "Goes well with" (product page
+   *  and bag). Missing = chosen automatically. */
+  goesWith?: string[]
   /** Pack size shown under the name, e.g. "1 kg" or "227 g". */
   weight?: string
   createdAt?: Date

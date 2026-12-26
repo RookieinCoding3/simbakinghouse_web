@@ -99,7 +99,7 @@ for (const width of [390, 1440]) {
   if (width === 390) {
     await check('390px cart and checkout: sizes shown; order saved with the size and its price', async () => {
       await page.goto(`${BASE_URL}/checkout`)
-      await page.getByRole('heading', { name: 'Checkout' }).waitFor()
+      await page.getByRole('heading', { name: 'Your order', exact: true }).waitFor()
       await page.getByTestId('checkout-summary').locator('summary').click()
       const summaryText = await page.locator('main').innerText()
       assert(/Rice flour/.test(summaryText) && /500 g pack/.test(summaryText), `no size in checkout: ${summaryText.slice(0, 400)}`)

@@ -87,6 +87,7 @@ export async function saveProduct(tx: Transaction, caller: AdminCaller, id: stri
     ...(savedSlug && slug !== savedSlug && { previousSlugs: FieldValue.arrayUnion(savedSlug) }),
     tagline: input.tagline || FieldValue.delete(),
     isSpotlight: input.isSpotlight,
+    ...(input.goesWith && { goesWith: input.goesWith.length ? input.goesWith.filter((x) => x !== id) : FieldValue.delete() }),
     weight: input.weight || FieldValue.delete(),
     sellUnits: publicUnits,
     hasWholesale: wholesaleUnits.length > 0,

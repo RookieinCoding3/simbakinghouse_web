@@ -12,8 +12,8 @@ import ChilledNotice from '@/components/storefront/ChilledNotice'
 import { CartPromoLines, useCartPricing } from '@/components/storefront/Promotions'
 
 /** The bag: a sheet from the bottom on phones, a side panel on wider
- *  screens. Lines with steppers, at most two "Often baked with" ideas, and
- *  one way on: Checkout. */
+ *  screens. Lines with steppers, at most two "Goes well with" ideas, and
+ *  one way on: Order now. */
 export default function CartDrawer() {
   const { items, subtotal, isDrawerOpen, closeDrawer, setQty, removeItem } = useCart()
   const router = useRouter()
@@ -96,7 +96,7 @@ export default function CartDrawer() {
                   </div>
                 </li>
               ))}
-              <OftenBakedWith ids={items.map((i) => i.productId)} open={isDrawerOpen} />
+              <GoesWellWith ids={items.map((i) => i.productId)} open={isDrawerOpen} />
             </ul>
 
             <div className="px-5 pt-4 pb-5 border-t border-hairline space-y-2">
@@ -116,7 +116,7 @@ export default function CartDrawer() {
               </p>
               {hasChilled && <ChilledNotice className="rounded-xl" title="Chilled items in your bag" />}
               <button onClick={handleContinue} className="mt-2 w-full h-12 rounded-full bg-espresso text-canvas text-[15px] font-medium hover:bg-caramel transition-colors">
-                Checkout
+                Order now
               </button>
             </div>
           </>
@@ -127,9 +127,9 @@ export default function CartDrawer() {
 }
 
 /** Up to two small ideas not already in the bag, one tap to add. Chosen on
- *  the server (app/api/storefront/suggestions) from products bought
- *  together, else the same aisle. Nothing shows if there is nothing good. */
-function OftenBakedWith({ ids, open }: { ids: string[]; open: boolean }) {
+ *  the server (app/api/storefront/suggestions): Sim's choices, then products
+ *  bought together, else the same aisle. Nothing shows if there is nothing good. */
+function GoesWellWith({ ids, open }: { ids: string[]; open: boolean }) {
   const { addItem } = useCart()
   const [ideas, setIdeas] = useState<Product[]>([])
   const key = [...new Set(ids)].sort().join(',')
@@ -148,7 +148,7 @@ function OftenBakedWith({ ids, open }: { ids: string[]; open: boolean }) {
   if (shown.length === 0) return null
   return (
     <li className="py-4" data-testid="often-baked-with">
-      <p className="text-[13px] text-stone mb-3">Often baked with</p>
+      <p className="text-[13px] text-stone mb-3">Goes well with</p>
       <div className="space-y-2">
         {shown.map((p) => {
           const price = p.sellUnits?.[0]?.priceSen ?? (p.price !== undefined ? Math.round(p.price * 100) : null)

@@ -264,7 +264,7 @@ export default function CheckoutPage() {
   return (
     <main className="min-h-screen bg-paper px-4 pt-6 pb-16 md:py-16">
       <div className="max-w-xl mx-auto">
-        <h1 className="font-heading text-ink text-4xl mb-6">Checkout</h1>
+        <h1 className="font-heading text-ink text-4xl mb-6">Your order</h1>
 
         {reorder && <ReorderBanner notice={reorder} />}
 

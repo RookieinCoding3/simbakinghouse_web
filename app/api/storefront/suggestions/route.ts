@@ -3,7 +3,7 @@ import { getProducts } from '@/lib/server/catalog'
 import { coPurchasedIds } from '@/lib/server/frequentlyBought'
 import { suggestFor } from '@/lib/storefront/suggest'
 
-// GET ?ids=a,b → up to 2 products for the cart's "Often baked with" strip.
+// GET ?ids=a,b → up to 2 products for the cart's "Goes well with" strip.
 // Public data only: product cards, chosen with co-purchase counts that are
 // computed and kept on the server (lib/server/frequentlyBought.ts).
 export async function GET(req: Request) {

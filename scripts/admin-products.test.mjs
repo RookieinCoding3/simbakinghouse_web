@@ -260,6 +260,29 @@ await check('verifying payment for more than is left is refused (only one can be
   assert(c.status === 409 && /Fondant/.test(c.json.error), `${c.status} ${c.json.error}`)
 })
 
+await check('Goes well with: choose, save, remove; a save without it keeps the choice', async () => {
+  const body = (name, over = {}) => ({ name: `GW ${name}`, description: '', category: 'Dairy', imageUrl: '', inStock: true, featured: false, baseUnit: 'pc', lowStockThresholdMilli: 0, trackExpiry: false, barcodes: [], sellUnits: [{ label: '1 pc', factorMilli: 1000, priceSen: 500, channel: 'both' }], ...over })
+  const cake = await createProduct(api, body('Cake'))
+  const cream = await createProduct(api, body('Cream'))
+  const sugar = await createProduct(api, body('Sugar'))
+  await page.goto(`${BASE_URL}/admin/products/${cake}`)
+  const box = page.getByTestId('goes-with-editor')
+  for (const n of ['GW Sugar', 'GW Cream']) {
+    await box.getByLabel('Add a product').fill(n)
+    await box.getByTestId('goes-with-results').getByRole('button', { name: new RegExp(n) }).click()
+  }
+  await box.getByLabel('Add a product').fill('GW Cake')
+  await box.getByText('Nothing found.').waitFor() // never itself
+  await page.getByRole('button', { name: 'Save product' }).click()
+  await page.waitForURL(/\/admin\/products$/)
+  const saved = async () => (await db().collection('products').doc(cake).get()).data().goesWith
+  assert((await saved()).join() === `${sugar},${cream}`, JSON.stringify(await saved()))
+  const put = (over) => api('PUT', `/api/admin/products/${cake}`, body('Cake', over))
+  assert((await put({})).status === 200 && (await saved()).length === 2, 'a save without the list cleared it')
+  assert((await put({ goesWith: [cream, cake, 'a b', cream] })).status === 200 && (await saved()).join() === cream, JSON.stringify(await saved()))
+  assert((await put({ goesWith: [] })).status === 200 && (await saved()) === undefined, 'empty list kept')
+})
+
 await check('no uncaught page errors', async () => {
   await sleep(100)
   assert(pageErrors.length === 0, pageErrors.join(' | '))

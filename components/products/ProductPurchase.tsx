@@ -9,7 +9,8 @@ import { formatSen } from '@/lib/money'
 import { cn } from '@/lib/utils/cn'
 import ChilledNotice from '@/components/storefront/ChilledNotice'
 import { PromoBadge, useProductPromo } from '@/components/storefront/Promotions'
-import { useStorefrontSettings, waLink } from '@/components/storefront/StorefrontSettings'
+import { useStorefrontSettings } from '@/components/storefront/StorefrontSettings'
+import { askBigger, askProduct, askSoldOut, waLink } from '@/lib/storefront/ask'
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon'
 import { NO_REFUNDS_TEXT } from '@/lib/site'
 
@@ -129,7 +130,7 @@ export default function ProductPurchase({ product }: { product: Product }) {
         <p className="text-[14px] text-stone">
           Bigger sizes in the shop.{' '}
           <a
-            href={waLink(whatsappNumber, `Hi Sim Baking House, I'd like to ask about wholesale ${product.name}.`)}
+            href={waLink(whatsappNumber, askBigger(product))}
             target="_blank"
             rel="noopener noreferrer"
             className="text-espresso underline decoration-espresso/25 underline-offset-4"
@@ -139,14 +140,14 @@ export default function ProductPurchase({ product }: { product: Product }) {
         </p>
       )}
       <a
-        href={waLink(whatsappNumber, `Hi Sim, I have a question about ${product.name}.`)}
+        href={waLink(whatsappNumber, sellable ? askProduct(product, units.length > 1 ? unit?.label : undefined) : askSoldOut(product))}
         target="_blank"
         rel="noopener noreferrer"
         className="inline-flex items-center gap-2 text-[14px] text-espresso"
         data-testid="product-ask-sim"
       >
         <WhatsAppIcon className="w-4 h-4" />
-        Ask on WhatsApp
+        {sellable ? 'Ask on WhatsApp' : "Ask when it's back"}
       </a>
       <p className="text-[13px] text-stone" data-testid="returns-note">
         {NO_REFUNDS_TEXT}

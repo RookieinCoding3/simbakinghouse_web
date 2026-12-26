@@ -9,6 +9,8 @@ import { chromium } from 'playwright'
 import { getStorage } from 'firebase-admin/storage'
 import { getApps } from 'firebase-admin/app'
 import fs from 'fs'
+import path from 'path'
+import { qrVideo, cameraArgs } from './lib/fake-camera.mjs'
 import { BASE_URL, db, createAdmin, check, assert, summary } from './lib/emu.mjs'
 import { loginAdmin, waitForDoc } from './lib/phase2.mjs'
 import { tinyPng } from './lib/png.mjs'
@@ -49,7 +51,7 @@ await check('/admin opens Today; every section is in the rail', async () => {
   await ipad.goto(`${BASE_URL}/admin`)
   await ipad.waitForURL('**/admin/overview')
   const bar = ipad.getByTestId('admin-sidebar')
-  for (const n of ['Today', 'Live Orders', 'Products', 'Stock & Batches', 'Expiry Dates', 'Sale Events', 'Sales Report', 'Store Settings']) await bar.getByRole('link', { name: new RegExp(`^${n}`) }).waitFor()
+  for (const n of ['Today', 'Live Orders', 'Products', 'Stock & Batches', 'Sale Events', 'Sales Report', 'Store Settings']) await bar.getByRole('link', { name: new RegExp(`^${n}`) }).waitFor()
   await bar.getByTestId('scan-button').waitFor()
   await bar.getByTestId('nav-orders').click()
   await ipad.waitForURL('**/admin/orders')
@@ -106,7 +108,7 @@ await check('order alerts: admins only; only real push services accepted; saved 
   assert((await call('DELETE', { endpoint })).ok && (await d.collection('pushSubscriptions').get()).size === 0, 'device not removed')
 })
 
-await check('receipt shown; Verify payment → paid, customer messaged', async () => {
+await check('receipt shown; Verify payment → paid, no extra message', async () => {
   await ipad.locator('[data-order-id="SBH-0101"]').click()
   const detail = ipad.getByTestId('order-split-detail')
   await detail.getByTestId('receipt-img').waitFor({ timeout: 15000 })
@@ -114,7 +116,9 @@ await check('receipt shown; Verify payment → paid, customer messaged', async (
   await ipad.screenshot({ path: `${OUT}/03-ipad-verify.png` })
   await detail.getByTestId('verify-payment').click()
   await waitForDoc('orders', 'SBH-0101', (o) => o.status === 'paid' && o.paymentStatus === 'verified')
-  await waitForDoc('orders', 'SBH-0101', (o) => (o.notifications ?? []).some((n) => n.key === 'payment_verified' && n.ok))
+  // No WhatsApp for this step: two messages per order (confirmed, ready).
+  assert(!((await d.collection('orders').doc('SBH-0101').get()).data().notifications ?? []).length, 'a message went out for the payment check')
+  assert(!(await detail.getByTestId('send-manually').count()) && !(await detail.getByTestId('resend').count()), 'offers to send a payment message')
 })
 
 await check('Mark ready & notify → ready, bag-tag QR, order_ready message', async () => {
@@ -137,17 +141,46 @@ await check('scanning the customer\'s pickup QR completes the order by itself; a
     await modal.getByRole('button', { name: 'Open' }).click()
   }
   await scan(`SBH-0110.${view.pickupCode}`)
-  await modal.getByText('✓ Done, marked collected').waitFor()
+  await modal.getByText('Hand over the order.').waitFor()
   await waitForDoc('orders', 'SBH-0110', (o) => o.status === 'collected')
   await ipad.screenshot({ path: `${OUT}/04b-ipad-scan-done.png` })
-  await modal.getByRole('button', { name: 'Scan another' }).click()
+  await modal.getByRole('button', { name: 'Next customer' }).click()
   await scan(`SBH-0110.${view.pickupCode}`)
-  await modal.getByText('Already collected').waitFor()
-  await modal.getByRole('button', { name: 'Scan another' }).click()
+  await modal.getByText('Stop: already collected').waitFor()
+  await modal.getByRole('button', { name: 'Next customer' }).click()
   await scan('SBH-0103.00000000000000000000')
-  await modal.getByText('Not completed').waitFor()
+  await modal.getByText("Stop: don't hand over yet").waitFor()
   assert((await d.collection('orders').doc('SBH-0103').get()).data().status === 'paid', 'unready order moved')
   await modal.getByRole('button', { name: 'Close scanner' }).click()
+})
+
+await check('camera: reads a small QR away from the middle, completes the order; the same QR still in view is not read twice', async () => {
+  const ready = order('SBH-0111', { status: 'ready', paymentStatus: 'verified', customerName: 'Camera Scan', customerPhone: '60161114444', phoneLast4: '4444', confirmedTotal: 25.9 })
+  await d.collection('orders').doc('SBH-0111').set(ready)
+  const view = await (await fetch(`${BASE_URL}/api/orders/SBH-0111?t=${ready.accessToken}`)).json()
+  const film = `${OUT}/camera.y4m`
+  qrVideo(film, `SBH-0111.${view.pickupCode}`)
+  const b2 = await chromium.launch({ args: cameraArgs(path.resolve(film)) })
+  try {
+    const ctx = await b2.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, permissions: ['camera'] })
+    const phone = await ctx.newPage()
+    phone.on('pageerror', (e) => errors.push(`camera: ${e.message}`))
+    await loginAdmin(phone, owner.email)
+    await phone.getByTestId('scan-button-mobile').click()
+    await phone.locator('[data-testid=scan-outcome][data-tone=done]').waitFor({ timeout: 20000 })
+    await waitForDoc('orders', 'SBH-0111', (o) => o.status === 'collected')
+    await phone.screenshot({ path: `${OUT}/04c-phone-done.png` })
+    await phone.getByTestId('scan-next').click()
+    await phone.locator('[data-testid=scan-camera][data-state=on]').waitFor()
+    await phone.waitForTimeout(2500)
+    const box = await phone.getByTestId('scan-camera').boundingBox()
+    assert(Math.abs(box.width - box.height) < 2 && box.width > 340, `camera ${box.width}×${box.height}`)
+    await phone.screenshot({ path: `${OUT}/04d-phone-camera.png` })
+    assert(!(await phone.getByTestId('scan-outcome').count()), 'the same QR was read again')
+  } finally {
+    await b2.close()
+    fs.unlinkSync(film)
+  }
 })
 
 await check('Scan Order QR → that order, Mark collected', async () => {

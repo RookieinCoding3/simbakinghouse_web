@@ -85,7 +85,7 @@ test('live site: the code is skipped only with real sending on AND PHONE_VERIFIC
   }
 })
 
-test('YCloud: code via sendDirectly, updates via the queue; X-API-Key (no Bearer); E.164 numbers; errors kept', async () => {
+test('YCloud: everything via sendDirectly (the queue was slow); X-API-Key (no Bearer); E.164 numbers; errors kept', async () => {
   const saved = { ...process.env }
   const realFetch = globalThis.fetch
   const calls: { url: string; headers: Record<string, string>; body: any }[] = []
@@ -111,7 +111,7 @@ test('YCloud: code via sendDirectly, updates via the queue; X-API-Key (no Bearer
     ])
 
     await sendTemplate('60123456789', 'order_cancelled', ['Mei\nLing', 'SBH-0042', 'Sold out'], 'SBH-0042.tok 1/')
-    eq(calls[1].url, 'https://api.ycloud.com/v2/whatsapp/messages')
+    eq(calls[1].url, 'https://api.ycloud.com/v2/whatsapp/messages/sendDirectly')
     eq(calls[1].body.template.components[0].parameters[0].text, 'Mei · Ling')
     eq(calls[1].body.template.components[1], { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: 'SBH-0042.tok1' }] })
 

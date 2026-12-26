@@ -19,7 +19,7 @@ const en: LegalDoc = {
     },
     {
       heading: 'Prices',
-      body: 'Prices are in MYR and include everything you pay us for the items. The total shown at checkout is the amount to pay.',
+      body: 'Prices are in MYR and include everything you pay us for the items. The total shown when you order is the amount to pay.',
     },
     {
       heading: 'Payment',

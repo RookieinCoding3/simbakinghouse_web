@@ -37,7 +37,7 @@ export const frequentlyBoughtIds = unstable_cache(
 )
 
 /**
- * For "Often baked with" in the cart: per product, the products most often
+ * For "Goes well with" in the cart: per product, the products most often
  * in the same order (last 90 days, cancelled left out), best first, up to
  * 4. Only product ids leave the server — never an order, a name or a phone
  * number. Same cache and failure rules as above: empty without Admin

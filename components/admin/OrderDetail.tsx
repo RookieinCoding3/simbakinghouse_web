@@ -36,7 +36,7 @@ const STOCK_NOTE: Record<NonNullable<AdminOrder['stockState']>, string> = {
 
 const INV_NOTE: Record<NonNullable<AdminOrder['invState']>, string> = {
   reserved: 'Stock is held for this order (shared with the iPad).',
-  collected: 'Stock was taken off the soonest-expiring batches when collected.',
+  collected: 'Stock was taken off when collected.',
   released: 'The stock hold was released.',
 }
 
@@ -217,7 +217,7 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
   const legacyAccept = order.status === 'new' && order.priceToConfirm && order.confirmedTotal === null
   const total = order.confirmedTotal ?? order.estimatedTotal
   const toConfirm = order.status === 'new' && !legacyAccept
-  const lastMessage: OrderMessage | null = order.status === 'cancelled' ? 'order_cancelled' : order.status === 'ready' ? 'order_ready' : order.status === 'paid' ? 'payment_verified' : pending && order.status !== 'new' ? 'order_confirmed' : null
+  const lastMessage: OrderMessage | null = order.status === 'cancelled' ? 'order_cancelled' : order.status === 'ready' ? 'order_ready' : pending && order.status !== 'new' ? 'order_confirmed' : null
   // "mock" = automatic sending isn't switched on: nothing really went out.
   const reallySent = !!lastMessage && order.notifications.some((n) => n.key === lastMessage && n.ok && n.mode !== 'mock')
 

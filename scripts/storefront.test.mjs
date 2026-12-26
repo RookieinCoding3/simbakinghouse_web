@@ -168,7 +168,7 @@ for (const width of [375, 1440]) {
     await drawer(page).getByTestId('chilled-notice').waitFor()
     assert((await drawer(page).getByTestId('chilled-notice').innerText()).includes(CHILLED), 'cart notice text')
     assert(/DuitNow QR/.test(await page.getByTestId('cart-how').innerText()), 'cart how-it-works line')
-    await drawer(page).getByRole('button', { name: 'Checkout' }).click()
+    await drawer(page).getByRole('button', { name: 'Order now' }).click()
     await page.waitForURL(/\/checkout/)
     await page.locator('main').getByTestId('chilled-notice').waitFor()
     if (width === 375) {
@@ -234,7 +234,7 @@ for (const width of [375, 1440]) {
     const lines = await drawer(page).getByTestId('cart-discount').allInnerTexts()
     assert(lines.length === 3 && lines.join('|').includes('−RM 2.00'), lines.join('|'))
     await page.screenshot({ path: `${SHOTS}/cart-sales-${width}.png` })
-    await drawer(page).getByRole('button', { name: 'Checkout' }).click()
+    await drawer(page).getByRole('button', { name: 'Order now' }).click()
     await page.waitForURL(/\/checkout/)
     assert(/RM 18\.00/.test(await page.getByTestId('checkout-total').innerText()), 'checkout total')
     // Its own number: this suite already ordered from 012-345 6789 (rate limit).
@@ -244,6 +244,27 @@ for (const width of [375, 1440]) {
     await page.context().close()
   })
 }
+
+await check('Goes well with: the products Sim chose, in her order, on the product page and in the bag; sold-out ones left out', async () => {
+  const page = await newPage(375)
+  await page.goto(`${BASE_URL}/products/cocoa-powder`)
+  const inOrder = async (box) => {
+    const t = await box.innerText()
+    const [a, b] = [t.indexOf('French Vanilla'), t.indexOf('Anchor UHT')]
+    assert(a > -1 && b > a && !t.includes('Old cake tin'), t)
+  }
+  await inOrder(page.locator('section', { has: page.getByRole('heading', { name: 'Goes well with' }) }).last())
+  const ask = decodeURIComponent(await page.getByRole('link', { name: /Ask on WhatsApp/ }).first().getAttribute('href'))
+  assert(ask.includes("I'm looking at Cocoa powder") && ask.includes('/products/cocoa-powder'), ask)
+  await page.getByRole('button', { name: 'Add to bag' }).first().click()
+  await page.goto(`${BASE_URL}/products`)
+  await page.getByRole('button', { name: /bag/i }).first().click()
+  const box = page.getByTestId('often-baked-with')
+  await box.waitFor()
+  await inOrder(box)
+  await page.screenshot({ path: `${SHOTS}/goes-well-with.png` })
+  await page.context().close()
+})
 
 await check('SEO: /location 308 → /visit; sitemap lists products and categories; robots keeps private pages out', async () => {
   const r = await fetch(`${BASE_URL}/location`, { redirect: 'manual' })

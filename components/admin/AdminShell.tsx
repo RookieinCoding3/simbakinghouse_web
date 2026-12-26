@@ -12,6 +12,7 @@ import { useOrderAlerts } from '@/lib/admin/orderAlerts'
 import { PUSH_HELP } from '@/lib/admin/devicePush'
 import { AdminIcon, type AdminIconName } from './icons'
 import ScanOrder from './ScanOrder'
+import { EXPIRY_ON } from '@/lib/admin/expiry'
 import { darkButton } from './ui'
 
 type BadgeKey = 'orders' | 'stock' | 'expiry' | 'drafts' | 'promos'
@@ -25,9 +26,10 @@ const TODAY: NavItem = { name: 'Today', href: '/admin/overview', icon: 'today', 
 const ORDERS: NavItem = { name: 'Live Orders', short: 'Orders', href: '/admin/orders', icon: 'orders', match: under('/admin/orders'), badge: 'orders', tone: 'red' }
 const PRODUCTS: NavItem = { name: 'Products', href: '/admin/products', icon: 'products', match: (p) => p.startsWith('/admin/products') || p.startsWith('/admin/drafts'), badge: 'drafts', tone: 'amber' }
 const STOCK: NavItem = { name: 'Stock & Batches', short: 'Stock', href: '/admin/stock', icon: 'stock', match: under('/admin/stock'), badge: 'stock', tone: 'amber' }
+const EXPIRY: NavItem = { name: 'Expiry Dates', href: '/admin/expiry', icon: 'expiry', match: under('/admin/expiry'), badge: 'expiry', tone: 'amber' }
 const GROUPS: NavItem[][] = [
   [TODAY, ORDERS],
-  [PRODUCTS, STOCK, { name: 'Expiry Dates', href: '/admin/expiry', icon: 'expiry', match: under('/admin/expiry'), badge: 'expiry', tone: 'amber' }],
+  [PRODUCTS, STOCK, ...(EXPIRY_ON ? [EXPIRY] : [])],
   [
     { name: 'Sale Events', href: '/admin/promos', icon: 'promos', match: under('/admin/promos'), badge: 'promos', tone: 'neutral' },
     { name: 'Sales Report', href: '/admin/reports', icon: 'reports', match: under('/admin/reports') },

@@ -13,7 +13,8 @@ import { forDisplay } from '@/lib/storefront/picks'
 import { productPath } from '@/lib/storefront/paths'
 import { cn } from '@/lib/utils/cn'
 import { AISLE, AISLE_ON, AISLE_OFF } from '@/components/products/aisleStyle'
-import { useStorefrontSettings, waLink } from '@/components/storefront/StorefrontSettings'
+import { useStorefrontSettings } from '@/components/storefront/StorefrontSettings'
+import { askMissing, waLink } from '@/lib/storefront/ask'
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon'
 
 const BEST = '__best'
@@ -171,7 +172,7 @@ export default function ProductsPageClient({ initialProducts: products }: { init
             </p>
             {q && (
               <a
-                href={waLink(whatsappNumber, `Hi Sim, do you have: ${q}?`)}
+                href={waLink(whatsappNumber, askMissing(q))}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 h-11 rounded-full bg-espresso text-canvas px-6 text-[15px]"

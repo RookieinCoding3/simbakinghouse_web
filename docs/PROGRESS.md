@@ -44,26 +44,31 @@ Courier collection is hidden for now: `COURIER_PICKUP_ON` in
 ## The admin
 
 Opens on **Today** (to confirm, payment to check, to pack, ready), one next
-step per order. Buttons, boxes and fields come from `components/admin/ui.ts`. Also: **Expiry Dates** (take off the shelf, or put on an
-offer that ends by itself), **Sale Events** and **Sales Report** (website
-orders, by the day the payment was confirmed). Expiry only knows what is
-entered with "Add stock with a date".
+step per order. Buttons, boxes and fields come from `components/admin/ui.ts`. Also: **Sale Events** and **Sales Report** (website
+orders, by the day the payment was confirmed).
+
+- **Expiry dates are hidden** (`EXPIRY_ON` in `lib/admin/expiry.ts`) until packs of the same product packed on different days can be told apart. Saved dates are kept.
+- **Goes well with**: Products → a product → "Goes well with". Up to 4; empty means the shop chooses (`lib/storefront/goesWith.ts`, `suggest.ts`).
+- **Scanner**: `components/admin/QrCamera.tsx` reads the whole square, not only the middle.
 
 ## Left before launch
 
-- [ ] Sim checks the "Goes well with" lists
+- [ ] Sim chooses "Goes well with" for the main products
+- [ ] About page: 4 photos (shop front, shelves, Sim, hands baking) and the true story
 - [ ] Brighter photos for flour, colours and flavours (now dark grey)
 
-- [ ] Top up the YCloud balance (USD 0.50 on 26 Dec 2026). Test mode is gone: messages are real
-- [ ] **Blocks payment:** Store Settings in the live admin were never saved (checked 26 Dec 2026), so there is no DuitNow QR and customers can't pay. Add the QR, check hours and WhatsApp number, Save
+- [ ] Top up the YCloud balance (USD 0.416 on 26 Dec 2026, about 14 orders). Messages are real
+- [x] Store Settings saved in the live admin (26 Dec 2026)
 - [ ] Sim turns on order alerts on each device (iPhone/iPad: Add to Home Screen first)
-- [ ] One full test order on the live site with a real phone
+- [x] Full test orders on the live site with a real phone (SBH-0009, SBH-0010)
 - [ ] Google Search Console and Business Profile
 - [ ] Photos for products without one; best sellers and chilled items marked
 - [x] Firestore: rules tightened and deployed, stock history index, daily backups, delete protection (`SECURITY.md`)
 
 ## Later
 
+- Expiry dates again, with a sticker per packing day ("Packed 26 Dec") so batches can be told apart
+- See if a WhatsApp message was delivered and try again by itself; a warning when the balance is low
 - Meta Business Verification, then the WhatsApp code at checkout (`WHATSAPP_SETUP.md`)
 - The DuitNow QR as a picture inside the WhatsApp message (needs a new template)
 - Remember the customer's name and phone on their own phone

@@ -3,6 +3,7 @@ import { isValidSlug, assignSlugs } from '@/lib/storefront/slug'
 import { db } from './config'
 import type { Product } from '@/types/product'
 import { readPublicSellUnits, isOnline } from '@/lib/inventory/catalog'
+import { readGoesWith } from '@/lib/storefront/goesWith'
 import { readCollections } from '@/lib/storefront/collections'
 import { onlineUnits, compareForShop } from '@/lib/productView'
 
@@ -91,6 +92,7 @@ export function mapDocumentToProduct(docId: string, data: DocumentData): Product
     ...(Array.isArray(data.previousSlugs) && { previousSlugs: data.previousSlugs.filter(isValidSlug) }),
     ...(typeof data.tagline === 'string' && data.tagline.trim() && { tagline: data.tagline.trim() }),
     ...(data.isSpotlight === true && { isSpotlight: true }),
+    ...(readGoesWith(data.goesWith).length > 0 && { goesWith: readGoesWith(data.goesWith) }),
     ...(typeof data.weight === 'string' && data.weight.trim() && { weight: data.weight.trim() }),
     createdAt: data.createdAt?.toDate?.(),
     updatedAt: data.updatedAt?.toDate?.(),

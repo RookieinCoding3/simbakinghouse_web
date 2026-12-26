@@ -3,73 +3,72 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { adminFetch, AdminApiError } from '@/lib/admin/api'
 import { orderIdFromScan, pickupCodeFromScan } from '@/lib/admin/scanText'
-import { darkButton, lineButton } from './ui'
+import { cn } from '@/lib/utils/cn'
+import { darkButton, goButton } from './ui'
 import OrderDetail from './OrderDetail'
+import QrCamera, { type LastRead } from './QrCamera'
 import { notifyAdminChanged } from './AdminShell'
 
-type Outcome = { tone: 'busy' | 'done' | 'warn'; title: string; text: string }
+type Outcome = { tone: 'busy' | 'done' | 'stop' | 'check'; title: string; text: string }
+
+const TONE: Record<Outcome['tone'], string> = {
+  busy: 'bg-sand text-ink',
+  done: 'bg-[#1F7A4D] text-white',
+  stop: 'bg-[#B42318] text-white',
+  check: 'bg-[#FFF6E5] text-[#7A2E0E]',
+}
 
 /**
- * Camera scanner for pickup QR codes (html5-qrcode, loaded only when
- * opened). The customer's own pickup QR completes a paid, ready order by
- * itself; anything else (not paid, not ready, already collected, a copied
- * code) shows a warning. A bag tag or typed code only opens the order, with
- * a Mark collected button.
+ * Scanner for pickup QR codes. The customer's own pickup QR completes a
+ * paid, ready order by itself: big green Done. Anything else (not paid,
+ * not ready, already collected, a copied code) is a big red Stop with the
+ * reason. A bag tag or typed code only opens the order, with a Mark
+ * collected button.
  */
 export default function ScanOrder({ onClose }: { onClose: () => void }) {
   const [orderId, setOrderId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [manual, setManual] = useState('')
   const [outcome, setOutcome] = useState<Outcome | null>(null)
-  const regionId = 'sbh-qr-region'
-  const scanner = useRef<{ stop: () => Promise<void>; clear: () => void; isScanning?: boolean } | null>(null)
+  const last = useRef<LastRead>({ text: '', at: 0 })
 
   const open = useCallback(async (id: string, code: string | null) => {
+    setError(null)
     setOutcome(code ? { tone: 'busy', title: 'Checking…', text: '' } : null)
     setOrderId(id)
     if (!code) return
     try {
       const r = await adminFetch<{ unchanged?: boolean }>(`/api/admin/orders/${encodeURIComponent(id)}/transition`, { method: 'POST', body: JSON.stringify({ to: 'collected', pickupCode: code }) })
-      if (r.unchanged) setOutcome({ tone: 'warn', title: 'Already collected', text: 'This order was handed over before. Do not give it out again.' })
+      if (r.unchanged) setOutcome({ tone: 'stop', title: 'Stop: already collected', text: 'This order was handed over before. Do not give it out again.' })
       else {
-        setOutcome({ tone: 'done', title: '✓ Done, marked collected', text: 'Hand over the items below.' })
+        setOutcome({ tone: 'done', title: 'Done', text: 'Hand over the order.' })
         notifyAdminChanged()
       }
+      navigator.vibrate?.(r.unchanged ? [120, 80, 120] : 80)
     } catch (e) {
-      setOutcome({ tone: 'warn', title: 'Not completed', text: e instanceof AdminApiError ? e.message : 'No connection. Check the order below, then mark it collected by hand.' })
+      if (e instanceof AdminApiError) {
+        setOutcome({ tone: 'stop', title: "Stop: don't hand over yet", text: e.message })
+        navigator.vibrate?.([120, 80, 120])
+      } else setOutcome({ tone: 'check', title: 'No connection', text: 'Check the order below, then mark it collected by hand.' })
     }
   }, [])
 
-  useEffect(() => {
-    if (orderId) return
-    let cancelled = false
-    ;(async () => {
-      try {
-        const { Html5Qrcode } = await import('html5-qrcode')
-        if (cancelled) return
-        const s = new Html5Qrcode(regionId, { verbose: false })
-        scanner.current = s as unknown as typeof scanner.current
-        await s.start(
-          { facingMode: 'environment' },
-          { fps: 10, qrbox: { width: 240, height: 240 } },
-          (text) => {
-            const id = orderIdFromScan(text)
-            if (!id) return setError(`That QR isn't an order code (${text.slice(0, 40)}).`)
-            s.stop().catch(() => {}).finally(() => open(id, pickupCodeFromScan(text)))
-          },
-          () => {},
-        )
-      } catch {
-        if (!cancelled) setError('Could not open the camera. Allow camera access, or type the order code below.')
-      }
-    })()
-    return () => {
-      cancelled = true
-      const s = scanner.current
-      scanner.current = null
-      if (s?.isScanning) s.stop().catch(() => {})
-    }
-  }, [orderId, open])
+  const onRead = useCallback(
+    (text: string) => {
+      const id = orderIdFromScan(text)
+      if (id) open(id, pickupCodeFromScan(text))
+      else setError("That's not one of our order QR codes. Ask the customer to open their order page.")
+    },
+    [open],
+  )
+
+  const next = () => {
+    last.current = { ...last.current, at: Date.now() } // still in view: don't read it again
+    setOrderId(null)
+    setOutcome(null)
+    setManual('')
+    setError(null)
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -79,8 +78,8 @@ export default function ScanOrder({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-[80] bg-ink/60 flex items-end md:items-center justify-center" role="dialog" aria-modal="true" aria-label="Scan order QR">
-      <div className="bg-paper w-full md:max-w-2xl max-h-[95dvh] overflow-y-auto rounded-t-2xl md:rounded-2xl p-4 md:p-6" data-testid="scan-modal">
-        <div className="flex items-center justify-between mb-4">
+      <div className="bg-paper w-full md:max-w-2xl max-h-[95dvh] overflow-y-auto rounded-t-2xl md:rounded-2xl p-4 md:p-6" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }} data-testid="scan-modal">
+        <div className="flex items-center justify-between mb-3">
           <h2 className="text-lg font-semibold text-ink">{orderId ? orderId : 'Scan order QR'}</h2>
           <button onClick={onClose} className="w-11 h-11 rounded-full border border-line text-ink" aria-label="Close scanner">
             ✕
@@ -89,25 +88,29 @@ export default function ScanOrder({ onClose }: { onClose: () => void }) {
         {orderId ? (
           <>
             {outcome && (
-              <div
-                role={outcome.tone === 'warn' ? 'alert' : 'status'}
-                className={`mb-5 p-4 rounded-2xl border-2 ${outcome.tone === 'done' ? 'border-[#1F7A4D] bg-[#EEF7F1] text-[#1F5E3B]' : outcome.tone === 'warn' ? 'border-[#B42318] bg-[#FEF3F2] text-[#B42318]' : 'border-line text-muted'}`}
-                data-testid="scan-outcome"
-              >
-                <p className="text-lg font-semibold">{outcome.title}</p>
-                {outcome.text && <p className="text-sm mt-1">{outcome.text}</p>}
+              <div role={outcome.tone === 'done' || outcome.tone === 'busy' ? 'status' : 'alert'} className={cn('mb-4 rounded-2xl px-5 py-7 text-center', TONE[outcome.tone])} data-testid="scan-outcome" data-tone={outcome.tone}>
+                {outcome.tone === 'done' && (
+                  <svg className="mx-auto mb-2 h-14 w-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                )}
+                <p className="text-[28px] leading-tight font-semibold">{outcome.title}</p>
+                {outcome.text && <p className="mt-2 text-[17px]">{outcome.text}</p>}
               </div>
             )}
-            <OrderDetail docId={orderId} embedded />
-            <button onClick={() => { setOrderId(null); setOutcome(null); setManual(''); setError(null) }} className={`${lineButton} mt-6 w-full`}>
-              Scan another
+            <button onClick={next} disabled={outcome?.tone === 'busy'} className={cn(outcome?.tone === 'done' ? goButton : darkButton, 'mb-6 w-full min-h-[56px]')} data-testid="scan-next">
+              Next customer
             </button>
+            <OrderDetail docId={orderId} embedded />
           </>
         ) : (
           <div className="space-y-4">
-            <div id={regionId} className="w-full aspect-square max-w-sm mx-auto bg-ink/90 overflow-hidden rounded-lg" />
-            <p className="text-sm text-muted text-center">Point the camera at the customer&apos;s pickup QR or the bag tag.</p>
-            {error && <p className="text-sm text-[#B42318] text-center" role="alert">{error}</p>}
+            <QrCamera onRead={onRead} last={last} />
+            {error ? (
+              <p className="text-[15px] text-[#B42318] text-center" role="alert">{error}</p>
+            ) : (
+              <p className="text-[15px] text-muted text-center">Point at the customer&apos;s QR or the bag tag.</p>
+            )}
             <form
               onSubmit={(e) => {
                 e.preventDefault()

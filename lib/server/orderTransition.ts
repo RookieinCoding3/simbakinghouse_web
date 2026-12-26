@@ -23,10 +23,10 @@ const NEXT: Partial<Record<OrderStatus, OrderStatus[]>> = {
   ready: ['collected', 'cancelled'],
 }
 
-/** The WhatsApp message each step sends the customer. */
+/** The WhatsApp message each step sends the customer. Checking the payment
+ *  sends none: the order page shows it, and "ready" follows soon after. */
 const MESSAGE_FOR: Partial<Record<OrderStatus, OrderMessage>> = {
   confirmed: 'order_confirmed',
-  paid: 'payment_verified',
   ready: 'order_ready',
   cancelled: 'order_cancelled',
 }

@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { useAdminSession } from '@/lib/admin/AdminSession'
 import { adminFetch, AdminApiError } from '@/lib/admin/api'
-import { clearanceOffer, costOf, daysLeftText, daysUntil, groupByExpiry, shortDay, suggestedPercent, type ExpiryGroupKey, type ExpiryItem } from '@/lib/admin/expiry'
+import { EXPIRY_ON, clearanceOffer, costOf, daysLeftText, daysUntil, groupByExpiry, shortDay, suggestedPercent, type ExpiryGroupKey, type ExpiryItem } from '@/lib/admin/expiry'
 import { formatQty } from '@/lib/inventory/units'
 import { formatSen } from '@/lib/money'
 import { badgeFor, promoUnitPrice } from '@/lib/promotions/engine'
@@ -33,6 +34,11 @@ const GROUPS: { key: ExpiryGroupKey; title: string; hint: string; tone: string }
 
 /** Expiry dates: what to take off, what to sell first, what can wait. */
 export default function ExpiryPage() {
+  if (!EXPIRY_ON) redirect('/admin/stock')
+  return <Expiry />
+}
+
+function Expiry() {
   const { user } = useAdminSession()
   const [rows, setRows] = useState<Row[] | null>(null)
   const [promos, setPromos] = useState<SaleEventPromo[]>([])

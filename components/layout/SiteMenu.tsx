@@ -4,7 +4,8 @@ import { useEffect, useRef } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useStorefrontSettings, waLink } from '@/components/storefront/StorefrontSettings'
+import { useStorefrontSettings } from '@/components/storefront/StorefrontSettings'
+import { ASK_BAKING, waLink } from '@/lib/storefront/ask'
 import type { ShopNav } from '@/lib/storefront/nav'
 
 /** The menu: every way into the shop on one sheet. A native <dialog>, so
@@ -91,7 +92,7 @@ export default function SiteMenu({ nav }: { nav: ShopNav }) {
               </Link>
             </li>
             <li>
-              <a href={waLink(whatsappNumber, 'Hi Sim, I have a question.')} target="_blank" rel="noopener noreferrer" className={row}>
+              <a href={waLink(whatsappNumber, ASK_BAKING)} target="_blank" rel="noopener noreferrer" className={row}>
                 Ask on WhatsApp
               </a>
             </li>

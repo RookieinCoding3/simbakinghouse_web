@@ -13,6 +13,7 @@ import { productPath, categoryPath } from '@/lib/storefront/paths'
 import { bakeOf } from '@/lib/storefront/bakes'
 import ProductRow from '@/components/products/ProductRow'
 import { productTitle, productDescription } from '@/lib/storefront/productSeo'
+import { chosenFor } from '@/lib/storefront/goesWith'
 import { hasPhoto, lean } from '@/lib/storefront/picks'
 import { compareForShop, productAvailability, packLabel } from '@/lib/productView'
 import { absoluteUrl } from '@/lib/site'
@@ -64,7 +65,8 @@ export default async function ProductPage({ params }: Params) {
     .slice(0, 4)
   const label = packLabel(product)
   const pack = label === '1 pc' ? '' : label // says nothing
-  const goesWith = bakeOf(products, product)?.pantry ?? []
+  const chosen = chosenFor(product, products)
+  const goesWith = chosen.length ? chosen : (bakeOf(products, product)?.pantry ?? [])
 
   return (
     <main className="px-4 sm:px-6 pt-4 pb-20">

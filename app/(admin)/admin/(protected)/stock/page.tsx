@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAdminSession } from '@/lib/admin/AdminSession'
 import { adminFetch, AdminApiError } from '@/lib/admin/api'
+import { EXPIRY_ON } from '@/lib/admin/expiry'
 import { formatQty } from '@/lib/inventory/units'
 import { formatSen } from '@/lib/money'
 import { cn } from '@/lib/utils/cn'
@@ -26,13 +27,13 @@ interface Row {
   lowAtMilli: number
   counted: boolean
   latestCostSen: number | null
-  batches: { id: string; qtyMilli: number; expiryDate: string | null; supplierName: string | null; unitCostSen: number | null; locationId: string }[]
+  batches: { id: string; qtyMilli: number; expiryDate: string | null; receivedDate: string | null; supplierName: string | null; unitCostSen: number | null; locationId: string }[]
 }
 
 type Quick = 'all' | 'expiring' | 'out' | 'low' | 'chilled'
 const QUICK: { key: Quick; label: string }[] = [
   { key: 'all', label: 'All' },
-  { key: 'expiring', label: 'Expiring soon' },
+  ...(EXPIRY_ON ? [{ key: 'expiring' as const, label: 'Expiring soon' }] : []),
   { key: 'out', label: 'Out of stock' },
   { key: 'low', label: 'Low stock' },
   { key: 'chilled', label: 'Chilled' },
@@ -118,7 +119,7 @@ export default function StockPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-heading text-ink text-2xl md:text-3xl">Stock & batches</h1>
-          <p className="text-xs text-muted mt-1">Same stock as the SBH Inventory iPad. Sold first: the soonest expiry.</p>
+          <p className="text-xs text-muted mt-1">Same stock as the SBH Inventory iPad.{EXPIRY_ON && ' Sold first: the soonest expiry.'}</p>
         </div>
         <button onClick={() => setReceiveFor(null)} className="bg-ink text-paper rounded-xl px-5 min-h-[48px] text-sm font-semibold">+ Receive batch</button>
       </div>
@@ -174,10 +175,10 @@ export default function StockPage() {
               <div className="flex flex-wrap gap-1.5" data-testid="batch-pills">
                 {r.batches.length === 0 && <span className="text-xs text-muted">No batches</span>}
                 {r.batches.map((b) => {
-                  const warn = b.expiryDate && b.expiryDate <= soon
+                  const warn = EXPIRY_ON && b.expiryDate && b.expiryDate <= soon
                   return (
                     <span key={b.id} className={cn('text-xs rounded-full px-2.5 py-1 border whitespace-nowrap', warn ? 'bg-[#FFFAEB] border-[#FEC84B] text-[#7A2E0E]' : 'bg-sand border-line text-ink')}>
-                      {formatQty(b.qtyMilli, r.unit)} · {b.expiryDate ? `Exp: ${shortDate(b.expiryDate)}` : 'No expiry'}
+                      {[formatQty(b.qtyMilli, r.unit), EXPIRY_ON ? (b.expiryDate ? `Exp: ${shortDate(b.expiryDate)}` : 'No expiry') : b.receivedDate && `added ${shortDate(b.receivedDate)}`].filter(Boolean).join(' · ')}
                     </span>
                   )
                 })}

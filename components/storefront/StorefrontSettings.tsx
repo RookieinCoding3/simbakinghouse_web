@@ -15,7 +15,3 @@ export function StorefrontSettingsProvider({ value, children }: { value: Storefr
 export function useStorefrontSettings(): StorefrontSettings {
   return useContext(Ctx)
 }
-
-export function waLink(number: string, text?: string): string {
-  return `https://wa.me/${number}${text ? `?text=${encodeURIComponent(text)}` : ''}`
-}

@@ -1,5 +1,5 @@
 // The storefront redesign's pure logic: search copy lengths, web
-// addresses, Signature Picks, "Often baked with", the /visit FAQ and the
+// addresses, Signature Picks, "Goes well with", the /visit FAQ and the
 // JSON-LD nodes.
 import { PAGE_SEO } from '../../lib/seo'
 import { categoryInfo, populatedCategories, CATEGORY_ORDER } from '../../lib/storefront/categories'
@@ -11,6 +11,8 @@ import { visitFaqs } from '../../lib/storefront/visitFaq'
 import { storeNode, productNode, to24h, faqNode, SHOP_GEO } from '../../lib/structuredData'
 import { DEFAULT_PICKUP } from '../../lib/pickup'
 import type { Product } from '../../types/product'
+import { chosenFor, readGoesWith } from '../../lib/storefront/goesWith'
+import { askBigger, askOrder, askProduct, askSoldOut, waLink } from '../../lib/storefront/ask'
 import { test, eq, ok, done } from './harness'
 
 const fits = (t: string, d: string, what: string) => {
@@ -97,7 +99,7 @@ test('Signature Picks: Sim’s picks, then best sellers, then most ordered; in s
   eq(lean(product({ id: 'x', name: 'X', description: 'long', alsoNeed: 'eggs' })).description, '')
 })
 
-test('Often baked with: bought-together first, then the same aisle; never in the bag, out of stock or multi-size; 2 at most', () => {
+test('Goes well with: bought-together first, then the same aisle; never in the bag, out of stock or multi-size; 2 at most', () => {
   const ps = [
     product({ id: 'cake', name: 'Butter Cake Premix', category: 'Premix' }),
     product({ id: 'butter', name: 'Anchor Unsalted Butter', category: 'Dairy Products' }),
@@ -118,6 +120,11 @@ test('Often baked with: bought-together first, then the same aisle; never in the
     suggestFor(['cake'], ps, { cake: ['out', 'butter', 'cake'] }).map((p) => p.id),
     ['butter', 'muffin'],
   )
+  // Sim's own choices win; sold out, deleted and itself drop out.
+  const own = ps.map((x) => (x.id === 'cake' ? { ...x, goesWith: ['gone', 'out', 'cake', 'red', 'sizes'] } : x))
+  eq(chosenFor(own[0], own).map((x) => x.id), ['red', 'sizes'])
+  eq(suggestFor(['cake'], own, { cake: ['butter'] }).map((x) => x.id), ['red', 'butter'])
+  eq(readGoesWith(['a', 'a', '../x', 7, 'b', 'c', 'd', 'e']), ['a', 'b', 'c', 'd'])
   eq(
     suggestFor(['cake', 'muffin'], ps, {}).map((p) => p.id),
     ['red'],
@@ -152,6 +159,17 @@ test('JSON-LD: store pin, hours in 24h, areas; product offer in MYR with live av
   eq([p.offers['@type'], p.offers.price, p.offers.priceCurrency, p.offers.availability], ['Offer', '9.90', 'MYR', 'https://schema.org/InStock'])
   const out = productNode(product({ id: 'q', name: 'Gone', inStock: false }), 'u', 'd') as Record<string, any>
   eq(out.offers.availability, 'https://schema.org/OutOfStock')
+})
+
+test('Ask on WhatsApp: says what it is about, with a link, and leaves room for the question', () => {
+  const cake = product({ id: 'c', name: 'Red Velvet Cake Premix', slug: 'red-velvet', weight: '500 g' })
+  eq(askProduct(cake), "Hi Sim, I'm looking at Red Velvet Cake Premix (500 g).\nhttps://www.simbakinghouse.com.my/products/red-velvet\n\nMy question: ")
+  ok(askProduct(product({ id: 'i', name: 'Icing Sugar 500 g', weight: '500 g' })).startsWith("Hi Sim, I'm looking at Icing Sugar 500 g.\n"), 'size twice')
+  ok(askProduct(cake, '5 kg').includes('(5 kg)'), 'picked size')
+  ok(askSoldOut(cake).endsWith('When will it be back?'), 'sold out')
+  ok(askBigger(cake).endsWith('How much I need: '), 'bigger')
+  eq(askOrder('SBH-0042', 'Sun, 20 Dec 2026 · 7:00 AM'), 'Hi Sim, about my order SBH-0042.\nPickup: Sun, 20 Dec 2026 · 7:00 AM\n\nMy question: ')
+  eq(waLink('60123456789', 'a & b\n'), 'https://wa.me/60123456789?text=a%20%26%20b%0A')
 })
 
 done()

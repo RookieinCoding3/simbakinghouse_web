@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import type { PublicOrderView } from '@/types/order'
-import { useStorefrontSettings, waLink } from '@/components/storefront/StorefrontSettings'
+import { useStorefrontSettings } from '@/components/storefront/StorefrontSettings'
+import { askOrder, waLink } from '@/lib/storefront/ask'
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon'
 import PickupQr from '@/components/order/PickupQr'
 import { useCart } from '@/lib/cart/CartContext'
@@ -215,12 +216,12 @@ function OrderView({ order, token, onChanged, justPlaced, reorderParam }: { orde
           </Link>
         )}
         <a
-          href={waLink(whatsappNumber, `Hi, I have a question about order ${order.orderId}.`)}
+          href={waLink(whatsappNumber, askOrder(order.orderId, order.pickup.label))}
           target="_blank"
           rel="noopener noreferrer"
           className="flex w-fit items-center gap-2 text-[#1F7A4D] font-semibold"
         >
-          <WhatsAppIcon className="w-4 h-4" /> Questions about this order? WhatsApp us
+          <WhatsAppIcon className="w-4 h-4" /> Ask about this order on WhatsApp
         </a>
       </div>
     </div>

@@ -8,10 +8,13 @@ header). Code: `lib/whatsapp.ts` (templates + sending),
 `lib/server/orderNotifications.ts` (order messages), `app/api/verify/*`
 (codes), `scripts/ycloud-templates.ts` (submits the templates).
 
-- The checkout code goes through `POST /v2/whatsapp/messages/sendDirectly`
-  (synchronous: a refusal shows at once and blocks the order).
-- Order updates go through the queued `POST /v2/whatsapp/messages`:
-  "sent" in the admin's message log means YCloud **accepted** it. A later
+- Everything goes through `POST /v2/whatsapp/messages/sendDirectly`: it is
+  handed to WhatsApp at once, and a refusal shows in the admin at once. (The
+  queued `/v2/whatsapp/messages` took 10 to 80 seconds on 26 Dec 2026.)
+- **Two messages per order:** `order_confirmed` (with the pay link) and
+  `order_ready`; `order_cancelled` only when an order is cancelled.
+  `payment_verified` is no longer sent.
+- "Sent" in the admin's message log means WhatsApp **accepted** it. A later
   delivery failure (customer not on WhatsApp, template paused…) shows in the
   YCloud console under *WhatsApp → Messages*, not in the admin.
 
@@ -91,7 +94,7 @@ Sim Baking House
 ```
 Samples: `Mei Ling` · `SBH-0042` · `2 x Bread flour (1 kg), 1 x Butter` · `25.90` · `Wed, 23 Dec 2026 · 7:00 – 7:30 AM` · `https://www.simbakinghouse.com.my/order/SBH-0042?t=abc`
 
-### `payment_verified` — category **Utility**
+### `payment_verified` — category **Utility** (no longer sent)
 ```
 Hi {{1}}, your payment for order {{2}} is verified. We are preparing your order for pickup on {{3}}.
 
@@ -211,7 +214,7 @@ or Meta's when Meta refused it. Common ones:
 | `131056` / `130429` | Sending too fast / rate limit | Wait; resend from the order page |
 | `131048` | Restricted for spam / quality | Check the number's quality rating in YCloud |
 
-Queued order updates that fail later appear in the YCloud console
+Messages that fail after WhatsApp accepted them appear in the YCloud console
 (*WhatsApp → Messages*). A failed WhatsApp send never blocks an order or
 a status change; the customer's order page always shows the current
 status, QR and receipt.
