@@ -47,7 +47,7 @@ entered with "Add stock with a date".
 
 - [ ] Meta Business Verification for the portfolio that owns the WhatsApp account, then submit `otp_verification` (`WHATSAPP_SETUP.md`)
 - [ ] YCloud settings in Vercel Production, balance topped up, then remove `ALLOW_PROD_MOCK`. **Test mode is still on, and since 25 Dec 2026 no banner says so:** no WhatsApp is really sent and the checkout code shows on the page
-- [ ] Store Settings in the live admin: DuitNow QR, hours, WhatsApp number
+- [ ] **Blocks payment:** Store Settings in the live admin were never saved (checked 26 Dec 2026), so there is no DuitNow QR and customers can't pay. Add the QR, check hours and WhatsApp number, Save
 - [ ] Sim turns on order alerts on each device (iPhone/iPad: Add to Home Screen first)
 - [ ] One full test order on the live site with a real phone
 - [ ] Google Search Console and Business Profile

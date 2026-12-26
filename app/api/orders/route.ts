@@ -101,13 +101,18 @@ export async function POST(request: NextRequest) {
       // product docs, by sell unit — never from the client's request.
       const lines = resolveLines(data.items, new Map(productIds.map((id, i) => [id, productSnaps[i]])), null, 'online')
 
-      // Stock kept on the SBH Inventory iPad: refuse what its catalogue
-      // says is out (the shop page may be up to 5 minutes old). No numbers.
+      // Refuse what the shop shows as out of stock (its page may be up to 5
+      // minutes old, or the item was already in the bag). Same rule as
+      // productAvailability: the SBH Inventory iPad's catalogue decides,
+      // else Sim's own In stock / Out of stock switch. No numbers.
       const catalogSnaps = await transaction.getAll(...productIds.map((id) => db.collection('publicCatalog').doc(id)))
       for (const [i, id] of productIds.entries()) {
-        if (catalogSnaps[i].data()?.availability === 'out') {
-          const name = lines.find((l) => l.productId === id)?.name ?? 'This item'
-          throw new LineError(`Sorry, ${name} is out of stock. Remove it from your cart to continue.`, 409, id)
+        const availability = catalogSnaps[i].data()?.availability
+        const line = lines.find((l) => l.productId === id)
+        const bySwitch = availability === 'ask_us' || (availability !== 'in_stock' && availability !== 'low' && !line?.managed)
+        if (availability === 'out' || (bySwitch && productSnaps[i].data()?.inStock === false)) {
+          const name = line?.name ?? 'This item'
+          throw new LineError(`Sorry, ${name} is out of stock. Remove it from your bag to continue.`, 409, id)
         }
       }
 
@@ -121,7 +126,7 @@ export async function POST(request: NextRequest) {
           const inv = invSnaps[i].data() ?? {}
           const available = (Number(inv.onHandMilli) || 0) - (Number(inv.reservedMilli) || 0)
           const name = lines.find((l) => l.productId === id)!.name
-          if (available <= 0) throw new LineError(`Sorry, ${name} is out of stock. Remove it from your cart to continue.`, 409, id)
+          if (available <= 0) throw new LineError(`Sorry, ${name} is out of stock. Remove it from your bag to continue.`, 409, id)
           if (need.get(id)! > available) {
             throw new LineError(`We don't have enough ${name} for that quantity. Try fewer, or ask us on WhatsApp.`, 409, id)
           }

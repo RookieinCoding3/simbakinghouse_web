@@ -300,7 +300,7 @@ export default function CheckoutPage() {
             )}
           </div>
         </details>
-        {items.some((i) => i.chilled) && <ChilledNotice className="-mt-4 mb-8" title="Chilled items in your cart" />}
+        {items.some((i) => i.chilled) && <ChilledNotice className="-mt-4 mb-8" title="Chilled items in your bag" />}
 
         <form onSubmit={handleSubmit} className="space-y-8" noValidate>
           <div aria-hidden="true" className="absolute left-[-9999px] w-px h-px overflow-hidden">
@@ -523,7 +523,7 @@ function ReorderBanner({ notice }: { notice: ReorderNotice }) {
   return (
     <div className="mb-6 border border-[#FEC84B] bg-[#FFFAEB] p-4 text-sm text-[#7A2E0E] text-left" role="status" data-testid="reorder-notice">
       <p className="font-semibold">
-        {notice.added > 0 ? `${notice.added} item${notice.added === 1 ? '' : 's'} from order ${notice.orderId} added to your cart.` : `Nothing from order ${notice.orderId} could be added.`}
+        {notice.added > 0 ? `${notice.added} item${notice.added === 1 ? '' : 's'} from order ${notice.orderId} added to your bag.` : `Nothing from order ${notice.orderId} could be added.`}
       </p>
       {notice.unavailable.length > 0 && (
         <ul className="mt-2 list-disc pl-5 space-y-0.5">

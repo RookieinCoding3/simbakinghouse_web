@@ -49,6 +49,24 @@ await check('stock list: butter 14 pcs, batches soonest expiry first, flagged ex
   assert(row.latestCostSen === 1120 && row.sellPriceSen === 1380, JSON.stringify(row))
 })
 
+await check('sold without ever being counted: stays "not counted", not "out"; received then sold out: "out"', async () => {
+  const make = (name) => createProduct(api, { ...base, name, category: 'Tools', sellUnits: [unit('pc', '1 pc', 500)] })
+  const [never, gone] = [await make('Never counted whisk'), await make('Sold out whisk')]
+  const before = (await api('GET', '/api/admin/badges')).json.stock
+  await d.collection('stockLevels').doc(`${never}_storeroom`).set({ productId: never, locationId: 'storeroom', onHandMilli: -1000, reservedMilli: 0 })
+  await d.collection('stockLevels').doc(`${gone}_storeroom`).set({ productId: gone, locationId: 'storeroom', onHandMilli: 0, reservedMilli: 0 })
+  await d.collection('batches').doc('gone-batch').set({ productId: gone, locationId: 'storeroom', qtyMilli: 0 })
+  const rows = (await api('GET', '/api/admin/inventory')).json.rows
+  assert(rows.find((x) => x.id === never).counted === false, 'uncounted product shown as counted')
+  assert(rows.find((x) => x.id === gone).counted === true, 'sold-out product shown as not counted')
+  assert((await api('GET', '/api/admin/badges')).json.stock === before + 1, 'badge should count only the sold-out one')
+  for (const id of [never, gone]) {
+    await d.collection('products').doc(id).delete()
+    await d.collection('stockLevels').doc(`${id}_storeroom`).delete()
+  }
+  await d.collection('batches').doc('gone-batch').delete()
+})
+
 let orderA
 await check('order confirm holds stock (online_reserve, inv reserved); collect takes it off the soonest batch first and releases the hold', async () => {
   const [o] = await placeOrders([[{ productId: butter, qty: 4 }]])

@@ -75,11 +75,13 @@ const butter = await createProduct({
 
 console.log('--- Old products and orders behave exactly as before ---')
 
-await check('old products: orderable, priced from the legacy price, no stock checks; one without a price is refused', async () => {
-  const [r] = await placeOrders([[{ productId: 'p1', qty: 2 }, { productId: 'old-out', qty: 1 }]])
+await check('old products: orderable, priced from the legacy price, no stock counts; switched to out of stock or without a price: refused', async () => {
+  const [out] = await placeOrders([[{ productId: 'p1', qty: 2 }, { productId: 'old-out', qty: 1 }]])
+  assert(out.status === 409 && out.json.productId === 'old-out' && /out of stock/.test(out.json.error), `${out.status} ${out.json.error}`)
+  const [r] = await placeOrders([[{ productId: 'p1', qty: 2 }]])
   assert(r.status === 201, `${r.status} ${r.json.error}`)
   const o = await order(r.json.orderId)
-  assert(o.estimatedTotalSen === 2 * 550 + 1200, `total ${o.estimatedTotalSen}`)
+  assert(o.estimatedTotalSen === 2 * 550, `total ${o.estimatedTotalSen}`)
   assert(!o.stock, 'order got a stock record')
   const [refused] = await placeOrders([[{ productId: 'no-price', qty: 1 }]])
   assert(refused.status === 409 && refused.json.productId === 'no-price', `${refused.status} ${refused.json.error}`)

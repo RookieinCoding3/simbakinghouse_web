@@ -324,7 +324,7 @@ function PayBlock({ order, token, onChanged }: { order: PublicOrderView; token: 
         <h2 id="pay-h" className="text-lg font-semibold text-ink">
           {hasReceipt ? 'Receipt received' : 'Confirmed. Pay by DuitNow QR'}
         </h2>
-        <p className="text-2xl font-semibold text-ink" data-testid="pay-total">
+        <p className="text-2xl font-semibold text-ink whitespace-nowrap" data-testid="pay-total">
           RM {order.total.toFixed(2)}
         </p>
       </div>

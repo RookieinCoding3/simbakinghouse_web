@@ -54,6 +54,16 @@ export async function loadStock(db: Firestore): Promise<StockRow[]> {
     const b = readBatch(d.id, d.data())
     byProduct.set(b.productId, [...(byProduct.get(b.productId) ?? []), { ...b, unitCostSen: bcost.get(b.id) ?? null }])
   }
+  // Nothing on hand and no batch left: sold out if it was ever received,
+  // otherwise it was simply never counted (a sale alone takes it below 0).
+  const empty = [...level].filter(([id, l]) => l.on <= 0 && !byProduct.has(id)).map(([id]) => id)
+  const received = new Set<string>()
+  await Promise.all(
+    Array.from({ length: Math.ceil(empty.length / 30) }, async (_, i) => {
+      const snap = await db.collection('batches').where('productId', 'in', empty.slice(i * 30, i * 30 + 30)).select('productId').get()
+      for (const d of snap.docs) received.add(String(d.get('productId')))
+    })
+  )
   const pcost = new Map(costs.docs.map((d) => [d.id, typeof d.get('costPerUnitSen') === 'number' ? (d.get('costPerUnitSen') as number) : null]))
   const rows: StockRow[] = []
   for (const d of products.docs) {
@@ -78,7 +88,7 @@ export async function loadStock(db: Firestore): Promise<StockRow[]> {
       reservedMilli: lv.res,
       availableMilli: lv.on - lv.res,
       lowAtMilli: Math.max(Number(p.reorderLevelMilli ?? 0) || 0, cfg.lowStockThresholdMilli || 0),
-      counted: (p.openingCount as { done?: boolean } | undefined)?.done === true || lv.on !== 0 || (byProduct.get(d.id)?.length ?? 0) > 0,
+      counted: (p.openingCount as { done?: boolean } | undefined)?.done === true || lv.on > 0 || byProduct.has(d.id) || received.has(d.id),
       latestCostSen: pcost.get(d.id) ?? null,
       batches: (byProduct.get(d.id) ?? []).sort((a, b) => (a.expiryDate ?? '9999').localeCompare(b.expiryDate ?? '9999')),
     })

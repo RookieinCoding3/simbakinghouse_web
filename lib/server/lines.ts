@@ -51,7 +51,7 @@ export function resolveLines(
     const snap = products.get(r.productId)
     const data = snap?.exists ? (snap.data() as Record<string, unknown>) : undefined
     if (!data || data.isActive === false || data.isDeleted === true) {
-      throw new LineError('One of the items in your cart is no longer available — please refresh and try again', 400, r.productId)
+      throw new LineError('One of the items in your bag is no longer available — please refresh and try again', 400, r.productId)
     }
     const name = productName(data)
     const units =
@@ -71,7 +71,7 @@ export function resolveLines(
     // Online, every line has a price: a size without one isn't offered in
     // the shop, so it can only arrive from an old cart or a crafted request.
     if (channel === 'online' && (unitPriceSen === null || unitPriceSen <= 0)) {
-      throw new LineError(`Sorry, ${name}${unit.label ? ` (${unit.label})` : ''} isn't available online right now. Remove it from your cart to continue.`, 409, r.productId)
+      throw new LineError(`Sorry, ${name}${unit.label ? ` (${unit.label})` : ''} isn't available online right now. Remove it from your bag to continue.`, 409, r.productId)
     }
     return {
       productId: r.productId,
