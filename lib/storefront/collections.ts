@@ -8,7 +8,6 @@ export const COLLECTIONS = [
 ] as const satisfies readonly { id: string; title: string; adminLabel: string }[]
 
 export type CollectionId = (typeof COLLECTIONS)[number]['id']
-export const COLLECTION_IDS: readonly string[] = COLLECTIONS.map((c) => c.id)
 
 /** Known ids only, no duplicates, in the table's order. */
 export function readCollections(v: unknown): CollectionId[] {

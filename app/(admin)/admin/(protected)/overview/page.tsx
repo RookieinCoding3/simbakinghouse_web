@@ -8,7 +8,9 @@ import { formatCollectDate, formatCollectTime } from '@/lib/admin/normalizeOrder
 import { formatSen } from '@/lib/money'
 import { daysLeftText, daysUntil, shortDay } from '@/lib/admin/expiry'
 import { formatQty } from '@/lib/inventory/units'
+import { pickupPassed, timeAgo } from '@/lib/admin/timeAgo'
 import { cn } from '@/lib/utils/cn'
+import { darkButton, goButton, lineButton } from '@/components/admin/ui'
 import { PageSkeleton, notifyAdminChanged } from '@/components/admin/AdminShell'
 import { ReceiveBatchDialog, type PickProduct } from '@/components/admin/StockDialogs'
 
@@ -25,11 +27,14 @@ interface QueueOrder {
   confirmedTotalSen: number | null
   priceToConfirm: boolean
   receiptToCheck: boolean
+  createdAt: string
+  askedToPay: { at: string; ok: boolean } | null
   items: { qty: number; name: string; size: string | null }[]
 }
 
 interface Dashboard {
   today: string
+  canTakePayment: boolean
   stats: { actionNeeded: number; revenueSen: number; revenueOrders: number; expiringBatches: number; expiredBatches: number; lowOrOut: number }
   queue: QueueOrder[]
   expiring: { productId: string; name: string; unit: string; chilled: boolean; totalMilli: number; batchId: string; qtyMilli: number; expiryDate: string; supplierName: string | null }[]
@@ -61,6 +66,7 @@ export default function AdminDashboard() {
   const [only, setOnly] = useState<Todo | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [done, setDone] = useState<{ text: string; docId?: string } | null>(null)
 
   const load = useCallback(() => {
     adminFetch<Dashboard>('/api/admin/dashboard')
@@ -82,26 +88,40 @@ export default function AdminDashboard() {
     }
   }, [user, load])
 
-  const step = async (o: QueueOrder, to: string, extra: Record<string, unknown> = {}) => {
+  const act = async (o: QueueOrder, run: () => Promise<{ text: string; docId?: string }>) => {
     setBusy(o.docId)
     setActionError(null)
+    setDone(null)
     try {
-      await adminFetch(`/api/admin/orders/${encodeURIComponent(o.docId)}/transition`, { method: 'POST', body: JSON.stringify({ to, ...extra }) })
+      setDone(await run())
       notifyAdminChanged()
-      return true
     } catch (e) {
       setActionError(`${o.orderId}: ${e instanceof AdminApiError ? e.message : 'could not update. Try again.'}`)
-      return false
     } finally {
       setBusy(null)
     }
   }
 
+  const step = (o: QueueOrder, to: string) =>
+    act(o, async () => {
+      const r = await adminFetch<{ message: { ok: boolean; mode: string } | null }>(`/api/admin/orders/${encodeURIComponent(o.docId)}/transition`, { method: 'POST', body: JSON.stringify({ to }) })
+      const what = `${o.orderId} ${to === 'confirmed' ? 'confirmed' : to === 'ready' ? 'is ready' : 'collected'}.`
+      if (!r.message) return { text: what }
+      if (r.message.ok && r.message.mode !== 'mock') return { text: `${what} WhatsApp sent to ${o.customerName}.` }
+      return { text: `${what} The WhatsApp message did not go out.`, docId: o.docId }
+    })
+
+  const remind = (o: QueueOrder) =>
+    act(o, async () => {
+      await adminFetch('/api/notifications/whatsapp', { method: 'POST', body: JSON.stringify({ orderId: o.docId, message: 'order_confirmed' }) })
+      return { text: `${o.customerName} was reminded to pay for ${o.orderId}.` }
+    })
+
   if (error && !data) {
     return (
       <div role="alert" className="py-12 text-center space-y-4">
         <p className="text-sm text-ink">{error}</p>
-        <button onClick={load} className="bg-ink text-paper text-xs uppercase tracking-widest px-5 py-3">Retry</button>
+        <button onClick={load} className={darkButton}>Try again</button>
       </div>
     )
   }
@@ -131,6 +151,13 @@ export default function AdminDashboard() {
         </button>
       </div>
 
+      {!data.canTakePayment && (
+        <Link href="/admin/settings" prefetch={false} className="flex items-center justify-between gap-4 rounded-2xl bg-[#B42318] text-white px-4 py-3 min-h-[56px] text-[15px] font-medium" data-testid="no-qr-alert">
+          Customers can&apos;t pay yet: add your DuitNow QR in Store Settings.
+          <span className="underline underline-offset-4 whitespace-nowrap">Add it</span>
+        </Link>
+      )}
+
       {stats.expiredBatches > 0 && (
         <Link href="/admin/expiry" prefetch={false} className="flex items-center justify-between gap-4 rounded-2xl bg-[#B42318] text-white px-4 py-3 min-h-[56px] text-[15px] font-medium" data-testid="expired-alert">
           {stats.expiredBatches} {stats.expiredBatches === 1 ? 'batch is' : 'batches are'} past the expiry date. Take {stats.expiredBatches === 1 ? 'it' : 'them'} off the shelf.
@@ -158,7 +185,15 @@ export default function AdminDashboard() {
         })}
       </div>
 
-      {actionError && <p role="alert" className="text-sm text-[#B42318]">{actionError}</p>}
+      {actionError && <p role="alert" className="text-[15px] text-[#B42318] bg-[#FEF3F2] rounded-xl px-4 py-3">{actionError}</p>}
+      {done && (
+        <p role="status" className={cn('text-[15px] rounded-xl px-4 py-3', done.docId ? 'text-[#93370D] bg-[#FFF6E5]' : 'text-[#1F5E3B] bg-[#E7F3EC]')} data-testid="today-done">
+          {done.text}
+          {done.docId && (
+            <Link href={`/admin/orders/${encodeURIComponent(done.docId)}`} className="ml-2 underline underline-offset-4 whitespace-nowrap">Send it yourself</Link>
+          )}
+        </p>
+      )}
 
       <div className="grid lg:grid-cols-[3fr_2fr] gap-6 items-start">
         <div className="space-y-6" data-testid="fulfilment-queue">
@@ -171,7 +206,7 @@ export default function AdminDashboard() {
               </div>
               {byTodo(t.key).length === 0 && <p className="text-[15px] text-muted bg-white border border-line rounded-2xl p-5">{t.empty}</p>}
               {byTodo(t.key).map((o) => (
-                <QueueCard key={o.docId} order={o} todo={t.key} busy={busy === o.docId} onStep={step} />
+                <QueueCard key={o.docId} order={o} todo={t.key} busy={busy === o.docId} onStep={step} onRemind={remind} />
               ))}
             </section>
           ))}
@@ -250,13 +285,22 @@ export default function AdminDashboard() {
 }
 
 /** One open order with one big button: its next step. */
-function QueueCard({ order: o, todo, busy, onStep }: { order: QueueOrder; todo: Todo; busy: boolean; onStep: (o: QueueOrder, to: string) => void }) {
+function QueueCard({ order: o, todo, busy, onStep, onRemind }: { order: QueueOrder; todo: Todo; busy: boolean; onStep: (o: QueueOrder, to: string) => void; onRemind: (o: QueueOrder) => void }) {
   const [asking, setAsking] = useState(false)
   const href = `/admin/orders/${encodeURIComponent(o.docId)}`
   const needsPrice = o.priceToConfirm && o.confirmedTotalSen === null
-  const main = 'w-full rounded-xl px-4 min-h-[52px] inline-flex items-center justify-center text-[15px] font-semibold disabled:opacity-50'
+  const main = 'w-full min-h-[52px]'
+  const late = pickupPassed(o.collectDate, o.collectTime)
+  // One message an hour at most, so nobody is reminded twice by accident.
+  const canRemind = !o.askedToPay || !o.askedToPay.ok || Date.now() - Date.parse(o.askedToPay.at) > 3600_000
+  const since =
+    todo === 'confirm' && o.createdAt
+      ? `Ordered ${timeAgo(o.createdAt)}`
+      : todo === 'waiting' && o.askedToPay
+        ? o.askedToPay.ok ? `Asked to pay ${timeAgo(o.askedToPay.at)}` : 'The message asking to pay did not go out'
+        : null
   return (
-    <article className={cn('bg-white border border-line rounded-2xl p-4 space-y-3', todo === 'waiting' && 'opacity-80')} data-testid="queue-order">
+    <article className="bg-white border border-line rounded-2xl p-4 space-y-3" data-testid="queue-order">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-base font-semibold text-ink">
@@ -267,8 +311,11 @@ function QueueCard({ order: o, todo, busy, onStep }: { order: QueueOrder; todo: 
             <p className="text-sm text-muted">
               Pickup {formatCollectDate(o.collectDate)} {formatCollectTime(o.collectTime)}
               {o.fulfilment === 'courier_pickup' && ', courier'}
+              {late && todo !== 'ready' && <span className="text-[#B42318] font-semibold">, time has passed</span>}
+              {late && todo === 'ready' && <span className="text-[#B54708] font-semibold">, not collected yet</span>}
             </p>
           )}
+          {since && <p className="text-sm text-muted" data-testid="queue-since">{since}</p>}
         </div>
         <p className="text-base font-semibold text-ink whitespace-nowrap tabular-nums">
           {formatSen(o.confirmedTotalSen ?? o.estimatedTotalSen)}
@@ -283,31 +330,42 @@ function QueueCard({ order: o, todo, busy, onStep }: { order: QueueOrder; todo: 
           </li>
         ))}
       </ul>
-      {(todo === 'confirm' || todo === 'payment') && (
-        <Link href={href} className={cn(main, 'bg-[#1F7A4D] text-white')} data-testid="queue-check-payment">
-          {needsPrice ? 'Price & accept' : todo === 'confirm' ? 'Confirm order' : 'Check payment'}
+      {todo === 'confirm' && !needsPrice && (
+        <div className="grid grid-cols-[1fr_auto] gap-2">
+          <button disabled={busy} onClick={() => onStep(o, 'confirmed')} className={cn(goButton, main)} data-testid="queue-confirm">
+            {busy ? 'Confirming…' : 'Confirm order'}
+          </button>
+          <Link href={href} className={cn(lineButton, 'min-h-[52px]')}>Open</Link>
+        </div>
+      )}
+      {(todo === 'payment' || (todo === 'confirm' && needsPrice)) && (
+        <Link href={href} className={cn(goButton, main)} data-testid="queue-check-payment">
+          {todo === 'payment' ? 'Check payment' : 'Set the price'}
         </Link>
       )}
       {todo === 'waiting' && (
-        <Link href={href} className={cn(main, 'border border-line text-ink')} data-testid="queue-check-payment">
-          Open order
-        </Link>
+        <div className="grid grid-cols-[1fr_auto] gap-2">
+          <button disabled={busy || !canRemind} onClick={() => onRemind(o)} className={cn(lineButton, main)} data-testid="queue-remind">
+            {busy ? 'Sending…' : canRemind ? 'Remind to pay' : 'Asked to pay'}
+          </button>
+          <Link href={href} className={cn(lineButton, 'min-h-[52px]')}>Open</Link>
+        </div>
       )}
       {todo === 'pack' && (
-        <button disabled={busy} onClick={() => onStep(o, 'ready')} className={cn(main, 'bg-[#1F7A4D] text-white')} data-testid="queue-ready">
+        <button disabled={busy} onClick={() => onStep(o, 'ready')} className={cn(goButton, main)} data-testid="queue-ready">
           {busy ? 'Saving…' : 'Packed, tell the customer'}
         </button>
       )}
       {todo === 'ready' &&
         (asking ? (
           <div className="grid grid-cols-2 gap-2">
-            <button onClick={() => setAsking(false)} className={cn(main, 'border border-line text-ink')}>Not yet</button>
-            <button disabled={busy} onClick={() => onStep(o, 'collected')} className={cn(main, 'bg-ink text-paper')} data-testid="queue-collected">
+            <button onClick={() => setAsking(false)} className={cn(lineButton, main)}>Not yet</button>
+            <button disabled={busy} onClick={() => onStep(o, 'collected')} className={cn(darkButton, main)} data-testid="queue-collected">
               {busy ? 'Saving…' : 'Yes, collected'}
             </button>
           </div>
         ) : (
-          <button onClick={() => setAsking(true)} className={cn(main, 'border border-ink text-ink')} data-testid="queue-collected-ask">
+          <button onClick={() => setAsking(true)} className={cn(lineButton, main)} data-testid="queue-collected-ask">
             Collected without scanning
           </button>
         ))}

@@ -8,6 +8,7 @@ import { formatSen } from '@/lib/money'
 import { cn } from '@/lib/utils/cn'
 import { PageSkeleton } from '@/components/admin/AdminShell'
 import { AdjustDialog, ReceiveBatchDialog } from '@/components/admin/StockDialogs'
+import { darkButton } from '@/components/admin/ui'
 
 interface Row {
   id: string
@@ -103,7 +104,7 @@ export default function StockPage() {
     return (
       <div role="alert" className="py-12 text-center space-y-4">
         <p className="text-sm text-ink">{error}</p>
-        <button onClick={load} className="bg-ink text-paper text-xs uppercase tracking-widest px-5 py-3">Retry</button>
+        <button onClick={load} className={darkButton}>Retry</button>
       </div>
     )
   }

@@ -58,7 +58,7 @@ test('order messages: links carry the order token; the cancel button reorders; r
 test('live site fails closed: code always required, mock never "sends" or shows a code', async () => {
   const saved = { ...process.env }
   try {
-    Object.assign(process.env, { VERCEL_ENV: 'production', PHONE_VERIFICATION: 'off', WHATSAPP_MODE: '', WHATSAPP_MOCK_SHOW_CODE: 'true', ALLOW_PROD_MOCK: '' })
+    Object.assign(process.env, { VERCEL_ENV: 'production', PHONE_VERIFICATION: 'off', WHATSAPP_MODE: '', WHATSAPP_MOCK_SHOW_CODE: 'true' })
     eq(phoneVerificationRequired(), true)
     eq(mockShowsCode(), false)
     const r = await sendTemplate('60123456789', 'otp', ['123456'])
@@ -73,19 +73,13 @@ test('live site fails closed: code always required, mock never "sends" or shows 
   }
 })
 
-test('ALLOW_PROD_MOCK=true (exactly) is the only way mock works on the live site', async () => {
+test('live site: the code is skipped only with real sending on AND PHONE_VERIFICATION=off', () => {
   const saved = { ...process.env }
   try {
-    for (const v of ['', 'false', 'TRUE', '1', 'yes']) {
-      Object.assign(process.env, { VERCEL_ENV: 'production', WHATSAPP_MODE: 'mock', ALLOW_PROD_MOCK: v, PHONE_VERIFICATION: '' })
-      eq([phoneVerificationRequired(), (await sendTemplate('60123456789', 'otp', ['1'])).ok], [true, false], `ALLOW_PROD_MOCK=${v}`)
+    for (const [mode, v, required] of [['ycloud', 'off', false], ['ycloud', '', true], ['ycloud', 'OFF', true], ['ycloud', 'required', true], ['mock', 'off', true], ['', 'off', true]] as const) {
+      Object.assign(process.env, { VERCEL_ENV: 'production', WHATSAPP_MODE: mode, PHONE_VERIFICATION: v })
+      eq([phoneVerificationRequired(), mockShowsCode()], [required, false], `${mode}/${v}`)
     }
-    Object.assign(process.env, { ALLOW_PROD_MOCK: 'true' })
-    eq(phoneVerificationRequired(), false) // like a preview: PHONE_VERIFICATION decides
-    eq((await sendTemplate('60123456789', 'order_confirmed', ['a', 'b', 'c', 'd', 'e', 'f'])).ok, true)
-    eq(mockShowsCode(), true)
-    Object.assign(process.env, { PHONE_VERIFICATION: 'required' })
-    eq(phoneVerificationRequired(), true)
   } finally {
     process.env = saved
   }
@@ -101,7 +95,7 @@ test('YCloud: code via sendDirectly, updates via the queue; X-API-Key (no Bearer
     return new Response(JSON.stringify(reply.json), { status: reply.status })
   }) as typeof fetch
   try {
-    Object.assign(process.env, { VERCEL_ENV: 'production', ALLOW_PROD_MOCK: '', PHONE_VERIFICATION: 'off', WHATSAPP_MODE: 'ycloud', YCLOUD_API_KEY: 'k-test', YCLOUD_FROM_NUMBER: '+60 12-866 4836', WHATSAPP_TEMPLATE_LANG: '' })
+    Object.assign(process.env, { VERCEL_ENV: 'production', PHONE_VERIFICATION: '', WHATSAPP_MODE: 'ycloud', YCLOUD_API_KEY: 'k-test', YCLOUD_FROM_NUMBER: '+60 12-866 4836', WHATSAPP_TEMPLATE_LANG: '' })
     eq(phoneVerificationRequired(), true)
     eq(mockShowsCode(), false)
     const otp = await sendTemplate('60123456789', 'otp', ['654321'])

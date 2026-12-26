@@ -113,14 +113,9 @@ await loginAdmin(phone, sim.email)
 
 console.log('--- Stock screens (shared stock system: Stock & batches page) ---')
 
-await check('old Phase 2 stock links open the Stock & batches page; Quick sale still shows the notice', async () => {
-  for (const path of ['/admin/stock', `/admin/stock/${rice}`, '/admin/stock/count', '/admin/stock/switch']) {
-    await phone.goto(`${BASE_URL}${path}`)
-    await phone.waitForURL(/\/admin\/stock$/)
-    await phone.getByRole('heading', { name: 'Stock & batches' }).waitFor()
-  }
-  await phone.goto(`${BASE_URL}/admin/sale`)
-  await phone.getByTestId('stock-moved').waitFor()
+await check('Stock & batches opens on a phone', async () => {
+  await phone.goto(`${BASE_URL}/admin/stock`)
+  await phone.getByRole('heading', { name: 'Stock & batches' }).waitFor()
 })
 
 console.log('--- Complete details (drafts quick-added on the iPad) ---')

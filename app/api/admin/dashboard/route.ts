@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminDb } from '@/lib/firebase/admin'
 import { requireAdmin } from '@/lib/server/adminAuth'
+import { readShopSettingsAdmin } from '@/lib/server/shopSettings'
 import { handleRouteError } from '@/lib/server/http'
 import { addDays, klToday, loadStock, stockFlags } from '@/lib/server/stockView'
 
@@ -19,15 +20,17 @@ export async function GET(request: NextRequest) {
     const db = getAdminDb()
     const today = klToday()
     const since = new Date(Date.parse(`${today}T00:00:00+08:00`)).toISOString()
-    const [active, touchedToday, rows] = await Promise.all([
+    const [active, touchedToday, rows, shop] = await Promise.all([
       db.collection('orders').where('status', 'in', ACTIVE).get(),
       db.collection('orders').where('updatedAt', '>=', since).get(),
       loadStock(db),
+      readShopSettingsAdmin(),
     ])
     const queue = active.docs
       .map((d) => {
         const o = d.data()
         const items = Array.isArray(o.items) ? o.items : []
+        const asked = (Array.isArray(o.notifications) ? o.notifications : []).filter((n: { key?: string }) => n?.key === 'order_confirmed').at(-1)
         return {
           docId: d.id,
           orderId: String(o.orderId ?? d.id),
@@ -41,6 +44,8 @@ export async function GET(request: NextRequest) {
           confirmedTotalSen: typeof o.confirmedTotalSen === 'number' ? o.confirmedTotalSen : typeof o.confirmedTotal === 'number' ? Math.round(o.confirmedTotal * 100) : null,
           priceToConfirm: o.priceToConfirm === true,
           receiptToCheck: o.paymentStatus === 'receipt_uploaded',
+          // The last "please pay" message: when, and whether WhatsApp took it.
+          askedToPay: asked ? { at: String(asked.at ?? ''), ok: asked.ok === true } : null,
           createdAt: typeof o.createdAt === 'string' ? o.createdAt : '',
           items: items.map((i: Record<string, unknown>) => ({ qty: Number(i.qty ?? 0), name: String(i.name ?? 'Item'), size: typeof i.sellUnitLabel === 'string' ? i.sellUnitLabel : null })),
         }
@@ -74,6 +79,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       today,
+      canTakePayment: !!shop.duitNowQrPath,
       stats: {
         actionNeeded: queue.filter((o) => o.status === 'new' || o.status === 'paid' || (o.receiptToCheck && o.status !== 'ready')).length,
         revenueSen,

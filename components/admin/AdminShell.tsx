@@ -12,6 +12,7 @@ import { useOrderAlerts } from '@/lib/admin/orderAlerts'
 import { PUSH_HELP } from '@/lib/admin/devicePush'
 import { AdminIcon, type AdminIconName } from './icons'
 import ScanOrder from './ScanOrder'
+import { darkButton } from './ui'
 
 type BadgeKey = 'orders' | 'stock' | 'expiry' | 'drafts' | 'promos'
 type Badges = Record<BadgeKey, number>
@@ -311,7 +312,7 @@ function CouldNotCheck({ onRetry }: { onRetry: () => void }) {
   return (
     <div role="alert" className="text-center py-16 space-y-4">
       <p className="text-sm text-ink">Could not check your admin access. Check your connection.</p>
-      <button onClick={onRetry} className="bg-ink text-paper text-xs uppercase tracking-widest px-5 py-3">
+      <button onClick={onRetry} className={darkButton}>
         Retry
       </button>
     </div>

@@ -105,7 +105,7 @@ export default function PromosPage() {
     }
   }
 
-  if (!promos) return error ? <p role="alert" className="text-sm text-clay">{error}</p> : <PageSkeleton />
+  if (!promos) return error ? <p role="alert" className="text-sm text-[#B42318]">{error}</p> : <PageSkeleton />
   const today = klToday()
 
   if (editing) {
@@ -135,7 +135,7 @@ export default function PromosPage() {
       </div>
 
       {saved && <p className="text-sm text-[#1F5E3B]" role="status">{saved}</p>}
-      {error && <p className="text-sm text-clay" role="alert">{error}</p>}
+      {error && <p className="text-sm text-[#B42318]" role="alert">{error}</p>}
 
       {promos.length === 0 && <p className="text-[15px] text-muted bg-white border border-line rounded-2xl p-5">No sale events yet. Choose one below to start.</p>}
       <div className="space-y-6" data-testid="promo-list">
@@ -412,7 +412,7 @@ function PromoEditor({ promo, products, saving, error, onCancel, onSave }: {
         On (live during its dates)
       </label>
 
-      {(local || error) && <p role="alert" className="text-sm text-clay">{local || error}</p>}
+      {(local || error) && <p role="alert" className="text-sm text-[#B42318]">{local || error}</p>}
       <div className="flex gap-3">
         <button onClick={submit} disabled={saving} className="flex-1 bg-ink text-paper rounded-lg min-h-[56px] text-base font-semibold disabled:opacity-50">
           {saving ? 'Saving…' : 'Save sale'}

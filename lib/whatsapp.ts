@@ -29,38 +29,26 @@ export function isLiveSite(): boolean {
 }
 
 /**
- * TEMPORARY pre-launch testing switch: ALLOW_PROD_MOCK=true (exactly) on
- * Vercel Production lets mock WhatsApp work there — messages are only
- * logged and the code check follows PHONE_VERIFICATION like on a preview.
- * Nothing on the shop says so (the owner had the banner removed). Unset or any
- * other value: the live site fails closed. Delete it from Vercel once
- * YCloud sending works (WHATSAPP_MODE=ycloud).
- */
-export function prodMockAllowed(): boolean {
-  return isLiveSite() && process.env.ALLOW_PROD_MOCK === 'true'
-}
-
-/**
- * Whether checkout insists on a verified WhatsApp number. On the live site:
- * always, whatever PHONE_VERIFICATION says — and since mock sending fails
- * there (see sendTemplate), a missing or wrong WhatsApp setup blocks
- * checkout instead of quietly skipping the check. Elsewhere (previews,
- * local): PHONE_VERIFICATION=required|off, else required with ycloud.
+ * Whether checkout insists on a verified WhatsApp number:
+ * PHONE_VERIFICATION=required|off, else required with ycloud. The live site
+ * only skips the code when that is set to exactly `off` AND real sending is
+ * on (Meta has not approved the code message yet). With no working WhatsApp
+ * setup it still asks, and since no code can be sent, checkout stays closed
+ * instead of taking orders nobody would hear back about.
  */
 export function phoneVerificationRequired(): boolean {
-  if (isLiveSite() && !prodMockAllowed()) return true
   const v = process.env.PHONE_VERIFICATION
+  if (isLiveSite()) return !(v === 'off' && whatsappMode() === 'ycloud')
   if (v === 'required') return true
   if (v === 'off') return false
   return whatsappMode() === 'ycloud'
 }
 
 /** Mock mode only: hand the OTP back to the page so testing works without
- *  a phone. Never on the live site, except in ALLOW_PROD_MOCK test mode. */
+ *  a phone. Never on the live site. */
 export function mockShowsCode(): boolean {
-  if (whatsappMode() !== 'mock') return false
-  if (prodMockAllowed()) return true // test mode on the live site: no WhatsApp, so show the code
-  return !isLiveSite() && (process.env.NODE_ENV !== 'production' || process.env.WHATSAPP_MOCK_SHOW_CODE === 'true')
+  if (whatsappMode() !== 'mock' || isLiveSite()) return false
+  return process.env.NODE_ENV !== 'production' || process.env.WHATSAPP_MOCK_SHOW_CODE === 'true'
 }
 
 export interface SendResult {
@@ -119,7 +107,7 @@ export async function sendTemplate(to: string, key: TemplateKey, rawParams: stri
   const def = TEMPLATES[key]
 
   if (mode === 'mock') {
-    if (isLiveSite() && !prodMockAllowed()) {
+    if (isLiveSite()) {
       // Fail closed: the live site never pretends a message was sent.
       console.error('[whatsapp] WHATSAPP_MODE is not ycloud on the live site: nothing can be sent (checkout codes included)')
       return { ok: false, mode, error: 'not configured' }

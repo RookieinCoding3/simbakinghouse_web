@@ -28,8 +28,3 @@ export function senToRMString(sen: number): string {
 export function formatSen(sen: number | null): string {
   return sen === null ? 'Ask for price' : `RM ${senToRMString(sen)}`
 }
-
-/** For fields that still store RM floats for older readers (estimatedTotal). */
-export function senToRMFloat(sen: number): number {
-  return sen / 100
-}

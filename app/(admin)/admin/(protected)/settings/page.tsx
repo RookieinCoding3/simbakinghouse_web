@@ -21,9 +21,8 @@ import {
   toMinutes,
   type PickupSettings,
 } from '@/lib/pickup'
+import { darkButton, field as input, fieldLabel as label } from '@/components/admin/ui'
 
-const label = 'block text-xs uppercase tracking-widest text-ink/70 mb-2'
-const input = 'w-full bg-white border border-line py-3 px-4 text-ink text-base focus:outline-none focus:border-ink/40'
 const card = 'bg-white border border-line rounded-2xl p-4 md:p-6 space-y-5'
 
 export default function StoreSettingsPage() {
@@ -129,7 +128,7 @@ export default function StoreSettingsPage() {
           <p className="text-sm text-muted">Customers scan this on their order page to pay. Saving a new one replaces it straight away.</p>
         </div>
         <div className="flex flex-col sm:flex-row gap-5 items-start">
-          <div className="w-48 h-48 border border-line bg-sand/40 flex items-center justify-center shrink-0" data-testid="qr-preview">
+          <div className="w-48 h-48 rounded-xl overflow-hidden border border-line bg-sand/40 flex items-center justify-center shrink-0" data-testid="qr-preview">
             {qrLocalUrl || qrPreviewUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- admin-only preview of a private file / local pick
               <img src={qrLocalUrl ?? qrPreviewUrl!} alt="DuitNow QR preview" className="w-full h-full object-contain" />
@@ -138,7 +137,7 @@ export default function StoreSettingsPage() {
             )}
           </div>
           <div className="space-y-2">
-            <label htmlFor="qr" className="inline-flex items-center justify-center bg-ink text-paper px-5 min-h-[48px] text-sm font-semibold cursor-pointer">
+            <label htmlFor="qr" className={cn(darkButton, 'cursor-pointer')}>
               {qrPreviewUrl ? 'Replace QR image' : 'Upload QR image'}
             </label>
             <input id="qr" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => setQrFile(e.target.files?.[0] ?? null)} data-testid="qr-input" />
@@ -166,7 +165,7 @@ export default function StoreSettingsPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label htmlFor="interval" className={label}>Slot length</label>
             <select id="interval" value={pickup.intervalMinutes} onChange={(e) => set({ intervalMinutes: Number(e.target.value) })} className={input}>
@@ -202,7 +201,7 @@ export default function StoreSettingsPage() {
                 key={d}
                 type="button"
                 onClick={() => set({ afternoonDates: toggleIn(pickup.afternoonDates, d) })}
-                className={cn('px-3 min-h-[40px] border text-sm', pickup.afternoonDates.includes(d) ? 'bg-[#1F7A4D] border-[#1F7A4D] text-white' : 'border-line bg-white')}
+                className={cn('px-4 min-h-[44px] rounded-xl border text-sm', pickup.afternoonDates.includes(d) ? 'bg-[#1F7A4D] border-[#1F7A4D] text-white' : 'border-line bg-white')}
                 aria-pressed={pickup.afternoonDates.includes(d)}
                 data-testid={d === today ? 'afternoon-today-chip' : undefined}
               >
@@ -211,8 +210,8 @@ export default function StoreSettingsPage() {
               </button>
             ))}
             <span className="flex gap-1">
-              <input type="date" min={today} value={newAfternoon} onChange={(e) => setNewAfternoon(e.target.value)} className="border border-line px-2 min-h-[40px] text-sm" aria-label="Add an afternoon date" />
-              <button type="button" onClick={() => newAfternoon && (set({ afternoonDates: toggleIn(pickup.afternoonDates.filter((x) => x !== newAfternoon), newAfternoon) }), setNewAfternoon(''))} className="border border-ink px-3 text-sm">
+              <input type="date" min={today} value={newAfternoon} onChange={(e) => setNewAfternoon(e.target.value)} className="border border-line rounded-xl px-3 min-h-[44px] text-base" aria-label="Add an afternoon date" />
+              <button type="button" onClick={() => newAfternoon && (set({ afternoonDates: toggleIn(pickup.afternoonDates.filter((x) => x !== newAfternoon), newAfternoon) }), setNewAfternoon(''))} className="border border-ink rounded-xl px-4 min-h-[44px] text-sm font-semibold">
                 Add
               </button>
             </span>
@@ -237,7 +236,7 @@ export default function StoreSettingsPage() {
                         type="button"
                         aria-pressed={!off}
                         onClick={() => set({ disabledSlots: toggleIn(pickup.disabledSlots, s.start) })}
-                        className={cn('px-2.5 min-h-[36px] border text-xs tabular-nums', off ? 'border-line bg-sand text-ink/40 line-through' : 'border-ink bg-white text-ink')}
+                        className={cn('px-3 min-h-[40px] rounded-xl border text-[13px] tabular-nums', off ? 'border-line bg-sand text-ink/40 line-through' : 'border-ink bg-white text-ink')}
                         data-testid="slot-switch"
                       >
                         {formatClock(s.start)}
@@ -253,11 +252,11 @@ export default function StoreSettingsPage() {
         <div>
           <span className={label}>Closed dates (no pickups)</span>
           <div className="flex gap-1 mb-2">
-            <input type="date" min={today} value={newClosed} onChange={(e) => setNewClosed(e.target.value)} className="border border-line px-2 min-h-[40px] text-sm" aria-label="Add a closed date" data-testid="closed-date-input" />
+            <input type="date" min={today} value={newClosed} onChange={(e) => setNewClosed(e.target.value)} className="border border-line rounded-xl px-3 min-h-[44px] text-base" aria-label="Add a closed date" data-testid="closed-date-input" />
             <button
               type="button"
               onClick={() => newClosed && (set({ closedDates: toggleIn(pickup.closedDates.filter((x) => x !== newClosed), newClosed) }), setNewClosed(''))}
-              className="border border-ink px-3 text-sm"
+              className="border border-ink rounded-xl px-4 min-h-[44px] text-sm font-semibold"
               data-testid="closed-date-add"
             >
               Add
@@ -266,7 +265,7 @@ export default function StoreSettingsPage() {
           <DateChips dates={pickup.closedDates.filter((d) => d >= today)} onRemove={(d) => set({ closedDates: pickup.closedDates.filter((x) => x !== d) })} />
         </div>
 
-        <div className="bg-sand/60 border border-line p-3 text-sm" data-testid="slots-preview">
+        <div className="bg-sand/60 border border-line rounded-xl p-4 text-sm" data-testid="slots-preview">
           {problems.length ? (
             <p className="text-[#B42318]">{problems[0]}</p>
           ) : preview.length === 0 ? (
@@ -290,13 +289,13 @@ export default function StoreSettingsPage() {
         <div>
           <label htmlFor="chilled-en" className={label}>Chilled notice</label>
           <textarea id="chilled-en" rows={3} value={chilledEn} onChange={(e) => setChilledEn(e.target.value)} className={cn(input, 'resize-none')} />
-          <p className="text-[11px] text-muted mt-1">Shown on products marked Chilled and in a cart that has one. Leave empty for the default text.</p>
+          <p className="text-[13px] text-muted mt-1">Shown on products marked Chilled and in a cart that has one. Leave empty for the default text.</p>
         </div>
       </section>
 
       <div className="fixed bottom-16 md:bottom-0 inset-x-0 md:left-[220px] z-30 bg-paper/95 backdrop-blur border-t border-line px-4 py-3" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
         <div className="max-w-3xl flex items-center gap-4">
-          <button onClick={handleSave} disabled={saving} className="flex-1 md:flex-none md:px-12 bg-ink hover:bg-clay disabled:opacity-50 text-paper min-h-[52px] font-semibold text-sm uppercase tracking-[0.14em]" data-testid="save-settings">
+          <button onClick={handleSave} disabled={saving} className={cn(darkButton, 'flex-1 md:flex-none md:px-12 min-h-[52px]')} data-testid="save-settings">
             {saving ? 'Saving…' : 'Save settings'}
           </button>
           {error && <p className="text-sm text-[#B42318]" role="alert">{error}</p>}
@@ -331,7 +330,7 @@ function DateChips({ dates, onRemove }: { dates: string[]; onRemove: (d: string)
   return (
     <div className="flex flex-wrap gap-1.5">
       {dates.map((d) => (
-        <span key={d} className="inline-flex items-center gap-1 bg-sand px-2.5 min-h-[32px] text-xs">
+        <span key={d} className="inline-flex items-center gap-1 rounded-full bg-sand pl-3 pr-1.5 min-h-[36px] text-[13px]">
           {longDate(d)}
           <button type="button" onClick={() => onRemove(d)} aria-label={`Remove ${longDate(d)}`} className="w-6 h-6 text-ink/60 hover:text-ink">
             ✕

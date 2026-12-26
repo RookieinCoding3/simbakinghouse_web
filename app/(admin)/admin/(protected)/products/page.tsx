@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils/cn'
 import { useAdminSession } from '@/lib/admin/AdminSession'
 import { useAdminProducts, retryProducts, type AdminProduct } from '@/lib/admin/productsStore'
 import { formatSen } from '@/lib/money'
+import { darkButton, field, lineButton } from '@/components/admin/ui'
 
 const STATUS_LABEL = { in_stock: 'In stock', low: 'Low', out: 'Out' } as const
 
@@ -59,14 +60,14 @@ export default function AdminProductsPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-3 mb-4">
+      <div className="flex flex-wrap items-center gap-3 mb-4">
         <h1 className="font-heading text-ink text-2xl md:text-3xl">Products</h1>
-        <Link href="/admin/drafts" className="ml-auto text-xs uppercase tracking-widest text-clay hover:text-clay/80 py-2.5">
+        <Link href="/admin/drafts" className={cn(lineButton, 'ml-auto')}>
           Complete details
         </Link>
         <Link
           href="/admin/products/new"
-          className="bg-ink hover:bg-clay text-paper text-xs uppercase tracking-widest font-medium px-4 py-2.5 transition-colors"
+          className={darkButton}
         >
           Add product
         </Link>
@@ -77,9 +78,9 @@ export default function AdminProductsPage() {
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         placeholder={products ? `Search ${products.length} products` : 'Search products'}
-        className="w-full bg-white border border-line py-3 px-4 text-base mb-3 focus:outline-none focus:border-ink/40"
+        className={cn(field, 'mb-3')}
       />
-      <label className="inline-flex items-center gap-2 text-sm text-ink mb-4">
+      <label className="inline-flex items-center gap-3 text-[15px] text-ink mb-4 min-h-[44px]">
         <input type="checkbox" checked={bestOnly} onChange={(e) => setBestOnly(e.target.checked)} className="w-5 h-5" />
         Best sellers only
       </label>
@@ -87,7 +88,7 @@ export default function AdminProductsPage() {
       {status === 'error' && !products && (
         <div role="alert" className="py-12 text-center space-y-4">
           <p className="text-sm text-ink">Could not load products.</p>
-          <button onClick={retryProducts} className="bg-ink text-paper text-xs uppercase tracking-widest px-5 py-3">
+          <button onClick={retryProducts} className={darkButton}>
             Retry
           </button>
         </div>
@@ -105,20 +106,20 @@ export default function AdminProductsPage() {
         <>
           {stale && <p className="text-[11px] text-muted mb-2">Refreshing…</p>}
           {filtered.length === 0 && <p className="text-sm text-muted py-6">No products match.</p>}
-          <ul className="divide-y divide-line border-y border-line">
+          <ul className="bg-white border border-line rounded-2xl divide-y divide-line">
             {filtered.map((product) => (
-              <li key={product.id} className="flex items-center gap-3 py-3">
+              <li key={product.id} className="flex items-center gap-2 sm:gap-3 p-3 sm:px-4">
                 {/* eslint-disable-next-line @next/next/no-img-element -- small admin thumbnail, loaded straight from Storage, not via Vercel */}
                 <img
                   src={product.imageUrl}
                   alt=""
                   loading="lazy"
                   decoding="async"
-                  className="w-12 h-12 object-cover border border-line flex-shrink-0 bg-sand"
+                  className="w-12 h-12 rounded-lg object-cover border border-line flex-shrink-0 bg-sand"
                 />
                 <Link href={`/admin/products/${product.id}`} prefetch={false} className="flex-1 min-w-0">
-                  <p className="text-sm text-ink truncate">{product.name}</p>
-                  <p className="text-xs text-muted truncate">
+                  <p className="text-[15px] font-medium text-ink line-clamp-2">{product.name}</p>
+                  <p className="text-sm text-muted truncate">
                     {priceLine(product)}
                     {product.category && ` · ${product.category}`}
                     {product.sortOrder !== null && ` · #${product.sortOrder}`}
@@ -138,12 +139,12 @@ export default function AdminProductsPage() {
                 {product.config.managed ? (
                   // Managed: status comes from the stock numbers, not a toggle.
                   <Link
-                    href={`/admin/stock/${product.id}`}
+                    href="/admin/stock"
                     prefetch={false}
                     data-testid="managed-status"
                     className={cn(
-                      'text-[10px] uppercase tracking-widest font-medium px-3 py-2.5 flex-shrink-0',
-                      product.stockStatus === 'out' ? 'bg-clay/10 text-clay' : product.stockStatus === 'low' ? 'bg-amber-100 text-amber-900' : 'bg-sand text-ink'
+                      'inline-flex items-center justify-center rounded-xl min-h-[44px] w-[104px] text-sm font-semibold flex-shrink-0',
+                      product.stockStatus === 'out' ? 'bg-[#FEF3F2] text-[#B42318]' : product.stockStatus === 'low' ? 'bg-[#FFF6E5] text-[#93370D]' : 'bg-[#E7F3EC] text-[#1F5E3B]'
                     )}
                   >
                     {product.stockStatus ? STATUS_LABEL[product.stockStatus] : 'Managed'}
@@ -153,8 +154,8 @@ export default function AdminProductsPage() {
                     onClick={() => toggleStock(product.id, product.inStock)}
                     disabled={togglingId === product.id || stale}
                     className={cn(
-                      'text-[10px] uppercase tracking-widest font-medium px-3 py-2.5 flex-shrink-0 transition-colors disabled:opacity-50',
-                      product.inStock ? 'bg-sand text-ink' : 'bg-clay/10 text-clay'
+                      'rounded-xl min-h-[44px] w-[104px] text-sm font-semibold flex-shrink-0 transition-colors disabled:opacity-50',
+                      product.inStock ? 'bg-[#E7F3EC] text-[#1F5E3B]' : 'bg-[#FEF3F2] text-[#B42318]'
                     )}
                   >
                     {product.inStock ? 'In stock' : 'Out of stock'}

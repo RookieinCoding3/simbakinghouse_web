@@ -45,7 +45,7 @@ async function requestPasswordLink(email) {
   await page.getByRole('button', { name: 'Only used Google before? Set a password' }).click()
   await page.fill('#setup-email', email)
   await page.getByRole('button', { name: 'Email me a link' }).click()
-  await page.getByTestId('setup-message').or(page.locator('p.text-clay')).first().waitFor({ timeout: 15000 })
+  await page.getByTestId('setup-message').or(page.locator('p[role=alert]')).first().waitFor({ timeout: 15000 })
   return (await page.getByTestId('setup-message').count()) ? await page.getByTestId('setup-message').innerText() : null
 }
 

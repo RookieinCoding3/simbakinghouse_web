@@ -2,9 +2,6 @@ import {
   getAuth,
   connectAuthEmulator,
   signInWithEmailAndPassword,
-  signOut,
-  onAuthStateChanged,
-  type User,
 } from 'firebase/auth'
 import app from './config'
 
@@ -23,12 +20,4 @@ if (authEmulatorHost && typeof window !== 'undefined') {
 
 export function adminSignIn(email: string, password: string) {
   return signInWithEmailAndPassword(auth, email, password)
-}
-
-export function adminSignOut() {
-  return signOut(auth)
-}
-
-export function onAdminAuthStateChanged(callback: (user: User | null) => void) {
-  return onAuthStateChanged(auth, callback)
 }

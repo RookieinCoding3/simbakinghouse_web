@@ -65,7 +65,7 @@ follows "Deploy plan" below. Nothing has been deployed.**
 | Tests: unit + API end-to-end | **DONE** | `scripts/unit/inventory.test.ts` (23), `scripts/stock.test.mjs` (27) |
 | Tests: browser E2E for new screens, screenshots 390/1440 | **DONE** (2e) | `scripts/admin-screens.test.mjs` (35: Stock tab + filters, history, adjust with confirm line, expiry, count mode, switch-on, switch-over per category, switch-off, then all 11 admin screens at 390 and 1440 for sideways overflow + errors + screenshots), `scripts/shop-stock.test.mjs` (16: card status labels, out-of-stock overlay, prices incl. Ask for price, no numbers in the page, modal sizes/status/wholesale note, out disabled, cart + checkout with sizes → order saved with size and priceToConfirm). Screenshots go to `.screenshots/phase2/` (gitignored). |
 | Customer-site pixel diff vs production | **NOT DONE** | Would need production screenshots (live-domain requests); skipped to stay inside the request budget. The shop suite covers the Phase 2 changes functionally. |
-| Lighthouse / bundle sizes | **DONE** (2f) | see "Performance" below; `scripts/admin-lighthouse.mjs` |
+| Lighthouse / bundle sizes | **DONE** (2f) | see "Performance" below; the script is in git history |
 
 ---
 
@@ -126,8 +126,7 @@ a throttled phone; same code path as today), CLS up to 0.11 on that first paint
 (skeleton → list). Best practices 93: report-only CSP warnings about the Auth
 emulator (test only) and the existing `upgrade-insecure-requests` warning. The
 11 px text Lighthouse flagged on the stock page is now 12 px (font-size audit
-passes). Run: `LIGHTHOUSE_BIN=… bash scripts/test-env.sh node
-scripts/admin-lighthouse.mjs` (Lighthouse is not a project dependency).
+passes).
 
 ## "Ask for price" (no price) rules — apply everywhere
 

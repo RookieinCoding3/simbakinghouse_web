@@ -19,6 +19,7 @@ import { normalizeOrder, formatRM, formatCreatedAt, type AdminOrder } from '@/li
 import type { OrderStatus } from '@/types/order'
 import { notifyAdminChanged } from './AdminShell'
 import { PaymentChip, StatusChip } from './OrderChips'
+import { card, dangerButton, darkButton, field, fieldLabel, goButton, lineButton } from './ui'
 
 interface ShortItem {
   productId: string
@@ -47,7 +48,20 @@ const MESSAGE_LABEL: Record<string, string> = {
   order_cancelled: 'Order cancelled',
 }
 
-const big = 'w-full min-h-[56px] font-semibold text-sm uppercase tracking-[0.12em] transition-colors disabled:opacity-50'
+const big = 'w-full min-h-[56px]'
+const link = 'inline-flex items-center min-h-[44px] text-[15px] underline underline-offset-4 text-ink disabled:opacity-50'
+
+interface StepResult {
+  message: { ok: boolean; mode: string } | null
+  recount: string[]
+}
+
+/** "Butter and Bread flour are out of stock" */
+function ranOutReason(names: string[]): string {
+  if (!names.length) return ''
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  return `${list} ${names.length === 1 ? 'is' : 'are'} out of stock`
+}
 
 /** One order: details and the next step. Used full-page (phones), in the
  *  Live Orders split view (iPad / desktop) and in the QR scanner. */
@@ -59,6 +73,7 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
   const [attempt, setAttempt] = useState(0)
   const [confirmedTotalInput, setConfirmedTotalInput] = useState('')
   const [cancelReason, setCancelReason] = useState('')
+  const [ranOut, setRanOut] = useState<string[]>([])
   const [showCancelForm, setShowCancelForm] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -109,7 +124,7 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
     return (
       <div role="alert" className="py-12 text-center space-y-4">
         <p className="text-sm text-ink">Could not load this order.</p>
-        <button onClick={() => setAttempt((a) => a + 1)} className="bg-ink text-paper text-xs uppercase tracking-widest px-5 py-3">
+        <button onClick={() => setAttempt((a) => a + 1)} className={darkButton}>
           Retry
         </button>
       </div>
@@ -133,9 +148,13 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
     setNotice(null)
     setShort([])
     try {
-      await adminFetch(`/api/admin/orders/${encodeURIComponent(docId)}/transition`, { method: 'POST', body: JSON.stringify({ to, ...extra }) })
+      const r = await adminFetch<StepResult>(`/api/admin/orders/${encodeURIComponent(docId)}/transition`, { method: 'POST', body: JSON.stringify({ to, ...extra }) })
       notifyAdminChanged()
-      if (done) setNotice(done)
+      const notes = [done]
+      if (r.message?.ok && r.message.mode !== 'mock') notes.push('WhatsApp sent.')
+      else if (r.message) notes.push('The WhatsApp message did not go out: send it yourself below.')
+      if (r.recount?.length) notes.push(`${r.recount.join(', ')} still shows stock in the shop: correct the count in Stock & Batches.`)
+      setNotice(notes.filter(Boolean).join(' '))
       return true
     } catch (e) {
       if (e instanceof AdminApiError) {
@@ -184,6 +203,15 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
     }
   }
 
+  // Ticking what ran out writes the reason, unless Sim typed her own.
+  const items = [...new Map(order.items.filter((i) => i.productId).map((i) => [i.productId, i.name])).entries()].map(([id, name]) => ({ id, name }))
+  const namesOf = (ids: string[]) => items.filter((i) => ids.includes(i.id)).map((i) => i.name)
+  const toggleRanOut = (id: string) => {
+    const next = ranOut.includes(id) ? ranOut.filter((x) => x !== id) : [...ranOut, id]
+    if (!cancelReason.trim() || cancelReason === ranOutReason(namesOf(ranOut))) setCancelReason(ranOutReason(namesOf(next)))
+    setRanOut(next)
+  }
+
   const isFinal = order.status === 'collected' || order.status === 'cancelled'
   const pending = order.status === 'new' || order.status === 'confirmed' || order.status === 'awaiting_payment'
   const legacyAccept = order.status === 'new' && order.priceToConfirm && order.confirmedTotal === null
@@ -194,9 +222,9 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
   const reallySent = !!lastMessage && order.notifications.some((n) => n.key === lastMessage && n.ok && n.mode !== 'mock')
 
   return (
-    <div className="space-y-6 max-w-2xl" data-testid="order-detail">
+    <div className="space-y-4 max-w-2xl" data-testid="order-detail">
       {!embedded && (
-        <Link href="/admin/orders" className="text-xs text-muted hover:text-ink">
+        <Link href="/admin/orders" className={link}>
           &larr; Live orders
         </Link>
       )}
@@ -209,16 +237,16 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
         <h1 className="font-heading text-ink text-3xl md:text-4xl mt-1" data-testid="detail-code">
           {order.orderId}
         </h1>
-        {order.createdAt && <p className="text-xs text-muted mt-1">Placed {formatCreatedAt(order.createdAt)}</p>}
+        {order.createdAt && <p className="text-sm text-muted mt-1">Placed {formatCreatedAt(order.createdAt)}</p>}
       </div>
 
       {order.problems.length > 0 && (
-        <p className="text-xs text-muted border border-line rounded px-3 py-2">
+        <p className="text-sm text-muted border border-line rounded-xl px-4 py-3">
           This order was saved in an older format ({order.problems.join(', ')}). Shown as best as possible.
         </p>
       )}
 
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+      <dl className={cn(card, 'p-4 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-[15px]')}>
         <dt className="text-muted">Customer</dt>
         <dd className="text-ink font-medium">{order.customerName}</dd>
         <dt className="text-muted">Phone</dt>
@@ -245,10 +273,10 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
         )}
       </dl>
 
-      <div className="border-y border-line divide-y divide-line">
+      <div className={cn(card, 'px-4 divide-y divide-line')}>
         {order.items.length === 0 && <p className="py-3 text-sm text-muted">No items recorded.</p>}
         {order.items.map((item, i) => (
-          <div key={`${item.productId}-${i}`} className="flex justify-between gap-4 py-3 text-sm">
+          <div key={`${item.productId}-${i}`} className="flex justify-between gap-4 py-3 text-[15px]">
             <span className="text-ink">
               <strong>{item.qty} ×</strong> {item.name}
               {item.sizeLabel && <span className="text-muted"> · {item.sizeLabel}</span>}
@@ -257,7 +285,7 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
           </div>
         ))}
         {order.promo?.discounts.map((d, i) => (
-          <div key={i} className="flex justify-between gap-4 py-3 text-sm text-[#1F5E3B]" data-testid="order-promo">
+          <div key={i} className="flex justify-between gap-4 py-3 text-[15px] text-[#1F5E3B]" data-testid="order-promo">
             <span>Sale: {d.name}</span>
             <span>−{formatRM(d.discountSen / 100)}</span>
           </div>
@@ -272,18 +300,18 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
       </div>
 
       {order.invState && (
-        <p className="text-xs text-muted" data-testid="inv-state">
+        <p className="text-sm text-muted" data-testid="inv-state">
           {INV_NOTE[order.invState]}
         </p>
       )}
       {order.stockState && (
-        <p className="text-xs text-muted" data-testid="stock-state">
+        <p className="text-sm text-muted" data-testid="stock-state">
           {STOCK_NOTE[order.stockState]}
         </p>
       )}
 
       {(error || notice) && (
-        <div role={error ? 'alert' : 'status'} className={cn('text-sm px-3 py-2 border', error ? 'text-[#B42318] border-[#B42318]/30 bg-[#FEF3F2]' : 'text-[#1F5E3B] border-[#1F7A4D]/30 bg-[#EEF7F1]')}>
+        <div role={error ? 'alert' : 'status'} className={cn('text-[15px] rounded-xl px-4 py-3', error ? 'text-[#B42318] bg-[#FEF3F2]' : 'text-[#1F5E3B] bg-[#E7F3EC]')}>
           <p>{error ?? notice}</p>
           {short.length > 0 && (
             <ul data-testid="short-list" className="list-disc pl-5 mt-1">
@@ -299,11 +327,11 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
 
       {/* ---- the next step ---- */}
       {legacyAccept && (
-        <div className="space-y-3 border border-clay/40 p-4">
-          <p className="text-sm text-clay">Older order with &quot;Ask for price&quot; items: enter the full final total, then Accept. The customer then pays on their order page.</p>
-          <label className="block text-xs uppercase tracking-widest text-ink/70">
+        <div className={cn(card, 'p-4 space-y-3')}>
+          <p className="text-[15px] text-ink">Older order with &quot;Ask for price&quot; items: enter the full final total, then Accept. The customer then pays on their order page.</p>
+          <label className={fieldLabel}>
             Final total (RM)
-            <input type="text" inputMode="decimal" value={confirmedTotalInput} onChange={(e) => setConfirmedTotalInput(e.target.value)} className="mt-2 w-full bg-white border border-line py-3 px-4 text-base" />
+            <input type="text" inputMode="decimal" value={confirmedTotalInput} onChange={(e) => setConfirmedTotalInput(e.target.value)} className={cn(field, 'mt-1.5')} />
           </label>
           <button
             onClick={() => {
@@ -312,7 +340,7 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
               updateStatus('confirmed', { confirmedTotalSen: sen }, 'Accepted. The customer can now pay.')
             }}
             disabled={busy}
-            className={cn(big, 'bg-ink text-paper')}
+            className={cn(goButton, big)}
           >
             Accept
           </button>
@@ -321,8 +349,8 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
 
       {toConfirm && (
         <section className="space-y-2" aria-label="Confirm">
-          <button onClick={() => updateStatus('confirmed', {}, 'Confirmed. The customer can now pay.')} disabled={busy} className={cn(big, 'bg-[#1F7A4D] hover:bg-[#186640] text-white')} data-testid="confirm-order">
-            ✓ Confirm order
+          <button onClick={() => updateStatus('confirmed', {}, 'Confirmed. The customer can now pay.')} disabled={busy} className={cn(goButton, big)} data-testid="confirm-order">
+            Confirm order
           </button>
           <p className="text-sm text-muted">Check the items are on the shelf first. The customer is then asked to pay {formatRM(total)}. If something is missing, cancel below with the reason.</p>
         </section>
@@ -331,51 +359,53 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
       {pending && !legacyAccept && (!toConfirm || order.receiptPath) && (
         <section className="space-y-3" aria-label="Payment">
           {order.receiptPath ? (
-            <div className="border border-line bg-white p-3 space-y-2" data-testid="receipt-panel">
-              <p className="text-xs uppercase tracking-widest text-ink/60">Payment receipt {order.receiptUploadedAt && `· ${formatCreatedAt(order.receiptUploadedAt)}`}</p>
+            <div className={cn(card, 'p-4 space-y-3')} data-testid="receipt-panel">
+              <h2 className="text-base font-semibold text-ink">
+                Payment receipt {order.receiptUploadedAt && <span className="text-sm font-normal text-muted">{formatCreatedAt(order.receiptUploadedAt)}</span>}
+              </h2>
               {receiptSrc ? (
                 <button type="button" onClick={() => setReceiptOpen(true)} className="block w-full">
                   {/* eslint-disable-next-line @next/next/no-img-element -- private blob */}
-                  <img src={receiptSrc} alt="Customer's payment receipt" className="max-h-72 mx-auto border border-line" data-testid="receipt-img" />
-                  <span className="text-xs underline text-ink">Tap to enlarge</span>
+                  <img src={receiptSrc} alt="Customer's payment receipt" className="max-h-72 mx-auto border border-line rounded-lg" data-testid="receipt-img" />
+                  <span className="text-sm underline underline-offset-4 text-ink">Tap to enlarge</span>
                 </button>
               ) : (
-                <div className="h-40 bg-sand animate-pulse" />
+                <div className="h-40 bg-sand rounded-xl animate-pulse" />
               )}
               <p className="text-sm text-ink">
                 Check that <strong>{formatRM(total)}</strong> reached the shop&apos;s account, then verify.
               </p>
             </div>
           ) : (
-            <p className="text-sm text-muted border border-dashed border-line px-3 py-2">No receipt uploaded yet. Verify only if you have seen the payment (e.g. paid at the counter).</p>
+            <p className="text-[15px] text-muted">No receipt uploaded yet. Verify only if you have seen the payment (e.g. paid at the counter).</p>
           )}
           <button
             onClick={() => updateStatus('paid', {}, 'Payment verified. Now pack the order.')}
             disabled={busy}
-            className={cn(big, order.receiptPath ? 'bg-[#1F7A4D] hover:bg-[#186640] text-white' : 'border border-ink text-ink')}
+            className={cn(order.receiptPath ? goButton : lineButton, big)}
             data-testid="verify-payment"
           >
-            ✓ Verify payment
+            Verify payment
           </button>
         </section>
       )}
 
       {order.status === 'paid' && (
-        <button onClick={() => updateStatus('ready', {}, 'Marked ready. The pickup QR is on the customer’s order page.')} disabled={busy} className={cn(big, 'bg-ink hover:bg-clay text-paper')} data-testid="mark-ready">
+        <button onClick={() => updateStatus('ready', {}, 'Marked ready. The pickup QR is on the customer’s order page.')} disabled={busy} className={cn(goButton, big)} data-testid="mark-ready">
           Mark ready &amp; notify
         </button>
       )}
 
       {order.status === 'ready' && (
         <div className="space-y-4">
-          <button onClick={() => updateStatus('collected', {}, 'Collected. Thank you!')} disabled={busy} className={cn(big, 'bg-[#1F7A4D] hover:bg-[#186640] text-white')} data-testid="mark-collected">
-            ✓ Mark collected
+          <button onClick={() => updateStatus('collected', {}, 'Collected. Thank you!')} disabled={busy} className={cn(goButton, big)} data-testid="mark-collected">
+            Mark collected
           </button>
-          <div className="flex items-center gap-4 border border-line bg-white p-3">
+          <div className={cn(card, 'flex items-center gap-4 p-4')}>
             <PickupQr orderId={order.orderId} size={96} />
             <div className="text-sm space-y-2">
               <p className="text-ink">Bag tag: scan it to open this order.</p>
-              <button onClick={printTag} className="border border-ink px-4 min-h-[40px] text-xs font-semibold uppercase tracking-widest" data-testid="print-tag">
+              <button onClick={printTag} className={lineButton} data-testid="print-tag">
                 Print bag tag
               </button>
             </div>
@@ -383,20 +413,20 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
         </div>
       )}
 
-      {isFinal && <p className="text-sm text-muted">{order.status === 'collected' ? 'Collected.' : `Cancelled — ${order.cancelReason || 'no reason given'}`}</p>}
+      {isFinal && <p className="text-sm text-muted">{order.status === 'collected' ? 'Collected.' : `Cancelled: ${order.cancelReason || 'no reason given'}`}</p>}
       {!order.status && <p className="text-xs text-muted">This order&apos;s status isn&apos;t one the admin recognises, so no actions are offered for it.</p>}
 
       {/* ---- WhatsApp messages ---- */}
-      <section className="pt-4 border-t border-line space-y-2" aria-label="WhatsApp messages">
-        <h2 className="text-xs uppercase tracking-widest text-ink/60">WhatsApp messages</h2>
+      <section className={cn(card, 'p-4 space-y-3')} aria-label="WhatsApp messages">
+        <h2 className="text-base font-semibold text-ink">WhatsApp messages</h2>
         {order.notifications.length === 0 ? (
-          <p className="text-xs text-muted">None sent yet.</p>
+          <p className="text-sm text-muted">None sent yet.</p>
         ) : (
-          <ul className="text-xs space-y-1" data-testid="notifications">
+          <ul className="text-sm space-y-1" data-testid="notifications">
             {order.notifications.map((n, i) => (
               <li key={i} className={n.ok ? 'text-ink/80' : 'text-[#B42318]'}>
                 {n.ok ? (n.mode === 'mock' ? '○' : '✓') : '✕'} {MESSAGE_LABEL[n.key] ?? n.key}
-                {n.ok && n.mode === 'mock' && ' (test mode, not really sent)'} · {formatCreatedAt(new Date(n.at))}
+                {n.ok && n.mode === 'mock' && ' (not really sent: sending is off here)'} · {formatCreatedAt(new Date(n.at))}
                 {!n.ok && n.error && ` · ${n.error}`}
               </li>
             ))}
@@ -407,61 +437,69 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
             href={buildAdminWhatsAppLink(order.customerPhone, manualOrderText(lastMessage, raw, window.location.origin))}
             target="_blank"
             rel="noopener noreferrer"
-            className={cn(big, 'flex items-center justify-center border border-[#1F7A4D] text-[#1F5E3B]')}
+            className={cn(lineButton, big)}
             data-testid="send-manually"
           >
             Send “{MESSAGE_LABEL[lastMessage]}” myself
           </a>
         )}
-        <div className="flex flex-wrap gap-3 text-xs">
+        <div className="flex flex-wrap gap-x-6">
           {lastMessage && order.customerPhone && (
-            <button onClick={() => resend(lastMessage)} disabled={busy} className="underline text-ink disabled:opacity-50" data-testid="resend">
-              Resend “{MESSAGE_LABEL[lastMessage]}”
+            <button onClick={() => resend(lastMessage)} disabled={busy} className={link} data-testid="resend">
+              {lastMessage === 'order_confirmed' && reallySent ? 'Remind to pay' : `Resend “${MESSAGE_LABEL[lastMessage]}”`}
             </button>
           )}
           {order.accessToken && (
-            <button onClick={copyCustomerLink} className="underline text-ink">
+            <button onClick={copyCustomerLink} className={link}>
               Copy customer&apos;s order link
             </button>
           )}
           {order.customerPhone && (
-            <a href={buildAdminWhatsAppLink(order.customerPhone, `Hi ${order.customerName}, about your order ${order.orderId}: `)} target="_blank" rel="noopener noreferrer" className="underline text-ink">
+            <a href={buildAdminWhatsAppLink(order.customerPhone, `Hi ${order.customerName}, about your order ${order.orderId}: `)} target="_blank" rel="noopener noreferrer" className={link}>
               Chat on WhatsApp
             </a>
           )}
         </div>
       </section>
 
-      {order.status && !isFinal && (
-        <div className="pt-4 border-t border-line">
-          {!showCancelForm ? (
-            <button onClick={() => setShowCancelForm(true)} className="text-xs uppercase tracking-widest text-clay hover:text-clay/80 py-2">
-              Cancel order
-            </button>
-          ) : (
-            <div className="space-y-3">
-              <label className="block text-xs uppercase tracking-widest text-ink/70">
-                Reason (the customer sees this)
-                <input type="text" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder="e.g. Butter is out of stock today" className="mt-2 w-full bg-white border border-line py-3 px-4 text-base" />
-              </label>
-              <div className="flex gap-3">
-                <button
-                  onClick={async () => {
-                    if (!cancelReason.trim()) return setError('Enter a reason')
-                    if (await updateStatus('cancelled', { cancelReason: cancelReason.trim() }, 'Cancelled. The reason and a reorder button are on the customer’s order page.')) setShowCancelForm(false)
-                  }}
-                  disabled={busy}
-                  className="flex-1 bg-clay text-paper min-h-[48px] font-medium text-xs uppercase tracking-[0.2em] disabled:opacity-50"
-                >
-                  Cancel &amp; notify
-                </button>
-                <button onClick={() => setShowCancelForm(false)} className="flex-1 border border-line text-ink min-h-[48px] font-medium text-xs uppercase tracking-[0.2em]">
-                  Never mind
-                </button>
-              </div>
-            </div>
+      {order.status && !isFinal && !showCancelForm && (
+        <button onClick={() => setShowCancelForm(true)} className={cn(link, 'text-[#B42318]')}>
+          Cancel order
+        </button>
+      )}
+      {order.status && !isFinal && showCancelForm && (
+        <section className={cn(card, 'p-4 space-y-4')} aria-label="Cancel" data-testid="cancel-form">
+          {items.length > 0 && (
+            <fieldset>
+              <legend className={fieldLabel}>Did something run out? Tick it and the shop stops selling it.</legend>
+              {items.map((i) => (
+                <label key={i.id} className="flex items-center gap-3 min-h-[44px] text-[15px] text-ink">
+                  <input type="checkbox" className="w-5 h-5 accent-[#B42318]" checked={ranOut.includes(i.id)} onChange={() => toggleRanOut(i.id)} />
+                  {i.name}
+                </label>
+              ))}
+            </fieldset>
           )}
-        </div>
+          <label className={fieldLabel}>
+            Reason (the customer sees this)
+            <input type="text" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder="e.g. Butter is out of stock today" className={cn(field, 'mt-1.5')} />
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <button onClick={() => setShowCancelForm(false)} className={lineButton}>
+              Keep order
+            </button>
+            <button
+              onClick={async () => {
+                if (!cancelReason.trim()) return setError('Enter a reason')
+                if (await updateStatus('cancelled', { cancelReason: cancelReason.trim(), ranOut }, 'Cancelled. The reason and a reorder button are on the customer’s order page.')) setShowCancelForm(false)
+              }}
+              disabled={busy}
+              className={dangerButton}
+            >
+              Cancel &amp; notify
+            </button>
+          </div>
+        </section>
       )}
 
       {receiptOpen && receiptSrc && (

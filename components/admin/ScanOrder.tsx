@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { adminFetch, AdminApiError } from '@/lib/admin/api'
 import { orderIdFromScan, pickupCodeFromScan } from '@/lib/admin/scanText'
+import { darkButton, lineButton } from './ui'
 import OrderDetail from './OrderDetail'
 import { notifyAdminChanged } from './AdminShell'
 
@@ -90,7 +91,7 @@ export default function ScanOrder({ onClose }: { onClose: () => void }) {
             {outcome && (
               <div
                 role={outcome.tone === 'warn' ? 'alert' : 'status'}
-                className={`mb-5 p-4 border-2 ${outcome.tone === 'done' ? 'border-[#1F7A4D] bg-[#EEF7F1] text-[#1F5E3B]' : outcome.tone === 'warn' ? 'border-[#B42318] bg-[#FEF3F2] text-[#B42318]' : 'border-line text-muted'}`}
+                className={`mb-5 p-4 rounded-2xl border-2 ${outcome.tone === 'done' ? 'border-[#1F7A4D] bg-[#EEF7F1] text-[#1F5E3B]' : outcome.tone === 'warn' ? 'border-[#B42318] bg-[#FEF3F2] text-[#B42318]' : 'border-line text-muted'}`}
                 data-testid="scan-outcome"
               >
                 <p className="text-lg font-semibold">{outcome.title}</p>
@@ -98,7 +99,7 @@ export default function ScanOrder({ onClose }: { onClose: () => void }) {
               </div>
             )}
             <OrderDetail docId={orderId} embedded />
-            <button onClick={() => { setOrderId(null); setOutcome(null); setManual(''); setError(null) }} className="mt-6 w-full min-h-[48px] border border-ink text-ink text-sm font-semibold">
+            <button onClick={() => { setOrderId(null); setOutcome(null); setManual(''); setError(null) }} className={`${lineButton} mt-6 w-full`}>
               Scan another
             </button>
           </>
@@ -116,8 +117,8 @@ export default function ScanOrder({ onClose }: { onClose: () => void }) {
               }}
               className="flex gap-2"
             >
-              <input value={manual} onChange={(e) => setManual(e.target.value)} placeholder="Or type SBH-0123" className="flex-1 border border-line bg-white px-3 min-h-[48px] text-base" aria-label="Order code" data-testid="scan-manual" />
-              <button type="submit" className="bg-ink text-paper px-5 text-sm font-semibold">Open</button>
+              <input value={manual} onChange={(e) => setManual(e.target.value)} placeholder="Or type SBH-0123" className="flex-1 min-w-0 border border-line rounded-xl bg-white px-4 min-h-[48px] text-base" aria-label="Order code" data-testid="scan-manual" />
+              <button type="submit" className={darkButton}>Open</button>
             </form>
           </div>
         )}

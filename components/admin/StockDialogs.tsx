@@ -5,6 +5,7 @@ import { adminFetch, AdminApiError } from '@/lib/admin/api'
 import { parseRMToSen } from '@/lib/money'
 import { formatQty, parseQtyToMilli } from '@/lib/inventory/units'
 import { notifyAdminChanged } from './AdminShell'
+import { darkButton, field, fieldLabel as label } from './ui'
 
 export interface PickProduct {
   id: string
@@ -21,8 +22,6 @@ export interface PickBatch {
   supplierName: string | null
 }
 
-const field = 'w-full bg-white border border-line rounded-lg py-3 px-4 text-ink text-base focus:outline-none focus:border-ink/50 min-h-[48px]'
-const label = 'block text-xs uppercase tracking-widest text-ink/70 mb-1.5'
 
 export function Dialog({ title, onClose, children, testId }: { title: string; onClose: () => void; children: ReactNode; testId: string }) {
   return (
@@ -139,8 +138,8 @@ export function ReceiveBatchDialog({ products, initialProductId, suppliers = [],
           <label htmlFor="rcv-note" className={label}>Note (optional)</label>
           <input id="rcv-note" className={field} value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
-        {error && <p role="alert" className="text-sm text-clay">{error}</p>}
-        <button onClick={save} disabled={busy} className="w-full bg-ink text-paper rounded-lg min-h-[56px] text-sm font-semibold uppercase tracking-[0.15em] disabled:opacity-50">
+        {error && <p role="alert" className="text-sm text-[#B42318]">{error}</p>}
+        <button onClick={save} disabled={busy} className={`${darkButton} w-full min-h-[56px]`}>
           {busy ? 'Saving…' : 'Receive batch'}
         </button>
       </div>
@@ -245,8 +244,8 @@ export function AdjustDialog({ product, batches, onHandMilli, onClose, onDone }:
             <input id="adj-count" className={field} inputMode="decimal" value={counted} onChange={(e) => setCounted(e.target.value)} autoFocus />
           </div>
         )}
-        {error && <p role="alert" className="text-sm text-clay">{error}</p>}
-        <button onClick={save} disabled={busy} className="w-full bg-ink text-paper rounded-lg min-h-[56px] text-sm font-semibold uppercase tracking-[0.15em] disabled:opacity-50">
+        {error && <p role="alert" className="text-sm text-[#B42318]">{error}</p>}
+        <button onClick={save} disabled={busy} className={`${darkButton} w-full min-h-[56px]`}>
           {busy ? 'Saving…' : mode === 'wastage' ? 'Take off stock' : 'Save count'}
         </button>
       </div>

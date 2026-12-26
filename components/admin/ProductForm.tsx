@@ -11,12 +11,13 @@ import { useAdminSession } from '@/lib/admin/AdminSession'
 import { useAdminProducts } from '@/lib/admin/productsStore'
 import { inventoryStore } from '@/lib/admin/collectionStore'
 import { recordReads } from '@/lib/admin/readMetrics'
-import { newOpId } from '@/lib/admin/stockView'
+import { newOpId } from '@/lib/admin/opId'
 import { readPublicSellUnits, readStockConfig, normalizeSellUnit, type Channel, type SellUnit } from '@/lib/inventory/catalog'
 import { BASE_UNITS, formatQty, milliToString, parseQtyToMilli } from '@/lib/inventory/units'
 import { formatSen } from '@/lib/money'
 import { COLLECTIONS, readCollections } from '@/lib/storefront/collections'
 import PriceKeypad from './PriceKeypad'
+import { darkButton, field as inputCls, fieldLabel as labelCls, goButton, lineButton } from './ui'
 
 // The product editor. Everything is saved through /api/admin/products (one
 // transaction, audited); the browser never writes the product doc. Stock
@@ -45,8 +46,6 @@ const CHANNELS: { key: Channel; label: string }[] = [
 ]
 
 const ADD_NEW = '__add_new__'
-const inputCls = 'w-full bg-white border border-line py-3 px-4 text-ink text-base focus:outline-none focus:border-ink/40'
-const labelCls = 'block text-xs uppercase tracking-widest text-ink/70 mb-2'
 
 function str(v: unknown): string {
   return typeof v === 'string' ? v : ''
@@ -225,8 +224,8 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-8" noValidate>
-      <section className="space-y-5">
+    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+      <section className="bg-white border border-line rounded-2xl p-4 md:p-6 space-y-5">
         <div>
           <label htmlFor="name" className={labelCls}>Name</label>
           <input id="name" type="text" value={name} onChange={(e) => setName(e.target.value)} className={inputCls} />
@@ -253,7 +252,7 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
             <option value={ADD_NEW}>+ Add new category</option>
           </select>
           {addingCat && (
-            <div className="mt-3 border border-line p-3 space-y-3 bg-white" data-testid="new-category">
+            <div className="mt-3 border border-line rounded-xl p-4 space-y-3" data-testid="new-category">
               <div>
                 <label htmlFor="new-cat" className={labelCls}>New category (English)</label>
                 <input id="new-cat" type="text" value={newCatName} onChange={(e) => setNewCatName(e.target.value)} className={inputCls} />
@@ -263,10 +262,10 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
                 <input id="new-cat-zh" type="text" value={newCatZh} onChange={(e) => setNewCatZh(e.target.value)} className={inputCls} />
               </div>
               <div className="flex gap-2">
-                <button type="button" onClick={addCategory} disabled={catBusy || !newCatName.trim()} className="flex-1 bg-ink text-paper py-3 text-xs uppercase tracking-widest disabled:opacity-40">
+                <button type="button" onClick={addCategory} disabled={catBusy || !newCatName.trim()} className={`${darkButton} flex-1`}>
                   {catBusy ? 'Adding…' : 'Add category'}
                 </button>
-                <button type="button" onClick={() => setAddingCat(false)} className="px-4 border border-line text-xs uppercase tracking-widest">
+                <button type="button" onClick={() => setAddingCat(false)} className={lineButton}>
                   Cancel
                 </button>
               </div>
@@ -283,16 +282,16 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
           <label htmlFor="photo" className={labelCls}>Photo</label>
           {imageUrl && !photoFile && (
             // eslint-disable-next-line @next/next/no-img-element -- admin preview of an existing Storage URL
-            <img src={imageUrl} alt="" className="w-24 h-24 object-cover border border-line mb-3" />
+            <img src={imageUrl} alt="" className="w-24 h-24 rounded-xl object-cover border border-line mb-3" />
           )}
           <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)} className="block w-full text-sm text-ink/70" />
         </div>
       </section>
 
-      <section className="space-y-4" aria-labelledby="sizes-title">
+      <section className="bg-white border border-line rounded-2xl p-4 md:p-6 space-y-5" aria-labelledby="sizes-title">
         <div>
-          <h2 id="sizes-title" className="text-sm font-semibold text-ink">Sizes and prices</h2>
-          <p className="text-xs text-muted mt-1">
+          <h2 id="sizes-title" className="text-base font-semibold text-ink">Sizes and prices</h2>
+          <p className="text-[13px] text-muted mt-1">
             How this product is sold. Every size sold online needs a price. Wholesale sizes and their prices are never shown online.
           </p>
         </div>
@@ -304,12 +303,12 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
               <option key={u} value={u}>{u}</option>
             ))}
           </select>
-          {managed && <p className="text-xs text-muted mt-1">Locked while stock is managed (the stock numbers are in {baseUnit}).</p>}
+          {managed && <p className="text-[13px] text-muted mt-1">Locked while stock is managed (the stock numbers are in {baseUnit}).</p>}
         </div>
 
         <ul className="space-y-3" data-testid="sell-units">
           {units.map((u, i) => (
-            <li key={u.key} className="border border-line bg-white p-3 space-y-3" data-testid="sell-unit">
+            <li key={u.key} className="border border-line rounded-xl p-4 space-y-3" data-testid="sell-unit">
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2 sm:col-span-1">
                   <label htmlFor={`u-label-${u.key}`} className={labelCls}>Size name</label>
@@ -336,7 +335,7 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
                     onClick={() => setOpenPrice(openPrice === u.key ? null : u.key)}
                     aria-expanded={openPrice === u.key}
                     data-testid="price-button"
-                    className="flex-1 text-left border border-line py-3 px-4 text-base tabular-nums"
+                    className="flex-1 text-left border border-line rounded-xl min-h-[48px] px-4 text-base tabular-nums"
                   >
                     {u.priceSen === null ? <span className="text-clay">Set price</span> : formatSen(u.priceSen)}
                   </button>
@@ -357,7 +356,7 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
                 {openPrice === u.key && (
                   <div className="mt-3">
                     <PriceKeypad id={`u-price-${u.key}`} label={`Price for ${u.label || 'this size'}`} valueSen={u.priceSen} onChange={(sen) => updateUnit(u.key, { priceSen: sen })} autoFocus />
-                    <button type="button" onClick={() => setOpenPrice(null)} className="mt-2 w-full border border-ink py-2.5 text-xs uppercase tracking-widest">
+                    <button type="button" onClick={() => setOpenPrice(null)} className={`${lineButton} mt-2 w-full`}>
                       Done
                     </button>
                   </div>
@@ -368,25 +367,25 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
                   Remove this size
                 </button>
               )}
-              {i === 0 && units.length > 1 && <p className="text-xs text-muted">The first size is the one old carts and the product card use.</p>}
+              {i === 0 && units.length > 1 && <p className="text-[13px] text-muted">The first size is the one old carts and the product card use.</p>}
             </li>
           ))}
         </ul>
         <button
           type="button"
           onClick={() => setUnits((cur) => [...cur, { key: `k${keySeq++}`, label: '', uses: '1', priceSen: null, channel: 'both' }])}
-          className="w-full border border-dashed border-ink/40 py-3 text-xs uppercase tracking-widest"
+          className="w-full border border-dashed border-ink/40 rounded-xl min-h-[48px] text-[15px] font-semibold"
         >
           + Add a size
         </button>
       </section>
 
-      <section className="space-y-3" aria-labelledby="shop-title">
-        <h2 id="shop-title" className="text-sm font-semibold text-ink">On the shop</h2>
+      <section className="bg-white border border-line rounded-2xl p-4 md:p-6 space-y-5" aria-labelledby="shop-title">
+        <h2 id="shop-title" className="text-base font-semibold text-ink">On the shop</h2>
         <fieldset className="space-y-2" data-testid="collections">
           <legend className={labelCls}>Collections (shown on the home page; empty ones are hidden)</legend>
           {COLLECTIONS.map((c) => (
-            <label key={c.id} className="flex items-center gap-3 text-sm">
+            <label key={c.id} className="flex items-center gap-3 text-[15px] min-h-[32px]">
               <input
                 type="checkbox"
                 checked={collections.includes(c.id)}
@@ -398,7 +397,7 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
             </label>
           ))}
         </fieldset>
-        <label className="flex items-center gap-3 text-sm">
+        <label className="flex items-center gap-3 text-[15px] min-h-[32px]">
           <input type="checkbox" checked={chilled} onChange={(e) => setChilled(e.target.checked)} />
           Chilled (shows the chilled notice from Settings on the product and in the cart)
         </label>
@@ -406,27 +405,27 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
           <label htmlFor="also-need" className={labelCls}>You will also need (optional)</label>
           <textarea id="also-need" rows={2} value={alsoNeed} onChange={(e) => setAlsoNeed(e.target.value)} placeholder="e.g. 3 eggs, 125 g butter, an 8-inch tin" className={`${inputCls} resize-none`} />
         </div>
-        <label className="flex items-center gap-3 text-sm">
+        <label className="flex items-center gap-3 text-[15px] min-h-[32px]">
           <input type="checkbox" checked={isBestSeller} onChange={(e) => setIsBestSeller(e.target.checked)} data-testid="best-seller" />
           ★ Best seller (shown first in the shop and on the home page)
         </label>
         <div>
           <label htmlFor="sort-order" className={labelCls}>Display order (optional)</label>
           <input id="sort-order" type="text" inputMode="numeric" value={sortOrder} onChange={(e) => setSortOrder(e.target.value.replace(/\D/g, ''))} placeholder="e.g. 1 = first" className={inputCls} />
-          <p className="text-xs text-muted mt-1">Lower numbers come first. Empty = after numbered products, A to Z.</p>
+          <p className="text-[13px] text-muted mt-1">Lower numbers come first. Empty = after numbered products, A to Z.</p>
         </div>
       </section>
 
-      <section className="space-y-4" aria-labelledby="web-title">
-        <h2 id="web-title" className="text-sm font-semibold text-ink">On the website (all optional)</h2>
-        <label className="flex items-center gap-3 text-sm">
+      <section className="bg-white border border-line rounded-2xl p-4 md:p-6 space-y-5" aria-labelledby="web-title">
+        <h2 id="web-title" className="text-base font-semibold text-ink">On the website (all optional)</h2>
+        <label className="flex items-center gap-3 text-[15px] min-h-[32px]">
           <input type="checkbox" checked={isSpotlight} onChange={(e) => setIsSpotlight(e.target.checked)} data-testid="spotlight" />
           Signature Pick (large card near the top of the home page; 2–3 products at most)
         </label>
         <div>
           <label htmlFor="tagline" className={labelCls}>One-line description</label>
           <input id="tagline" type="text" maxLength={140} value={tagline} onChange={(e) => setTagline(e.target.value)} placeholder="e.g. Mix, add eggs and butter, bake. A soft, golden butter cake." className={inputCls} />
-          <p className="text-xs text-muted mt-1">Shown on Signature Picks and the product page. Keep it true to the product.</p>
+          <p className="text-[13px] text-muted mt-1">Shown on Signature Picks and the product page. Keep it true to the product.</p>
         </div>
         <div>
           <label htmlFor="weight" className={labelCls}>Pack size</label>
@@ -435,14 +434,14 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
         <div>
           <label htmlFor="slug" className={labelCls}>Web address</label>
           <input id="slug" type="text" maxLength={80} value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))} placeholder="made from the name when empty" className={inputCls} />
-          <p className="text-xs text-muted mt-1">simbakinghouse.com.my/products/{slug || '…'}. Renaming the product keeps this address. If you change it, the old address still works.</p>
+          <p className="text-[13px] text-muted mt-1">simbakinghouse.com.my/products/{slug || '…'}. Renaming the product keeps this address. If you change it, the old address still works.</p>
         </div>
       </section>
 
-      <section className="space-y-4" aria-labelledby="stock-title">
-        <h2 id="stock-title" className="text-sm font-semibold text-ink">Stock</h2>
+      <section className="bg-white border border-line rounded-2xl p-4 md:p-6 space-y-5" aria-labelledby="stock-title">
+        <h2 id="stock-title" className="text-base font-semibold text-ink">Stock</h2>
         {managed ? (
-          <div className="bg-sand rounded px-3 py-3 text-sm space-y-1" data-testid="stock-managed">
+          <div className="bg-sand rounded-xl px-4 py-3 text-sm space-y-1" data-testid="stock-managed">
             <p>Stock is managed here.</p>
             {inv && (
               <p className="text-ink/80">
@@ -450,30 +449,25 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
                 {formatQty(inv.onHandMilli - inv.reservedMilli, baseUnit)}
               </p>
             )}
-            <Link href={`/admin/stock/${id}`} className="text-xs underline">Adjust stock or see history</Link>
+            <Link href="/admin/stock" className="text-sm underline underline-offset-4">See Stock &amp; Batches</Link>
           </div>
         ) : (
           <div className="space-y-3" data-testid="stock-unmanaged">
-            <label className="flex items-center gap-3 text-sm">
+            <label className="flex items-center gap-3 text-[15px] min-h-[32px]">
               <input type="checkbox" checked={inStock} onChange={(e) => setInStock(e.target.checked)} />
               In stock (shown to customers)
             </label>
-            <p className="text-xs text-muted">
-              Stock numbers are not tracked for this product.{' '}
-              {productId ? (
-                <Link href={`/admin/stock/${id}`} className="underline">Switch on stock tracking</Link>
-              ) : (
-                'After saving, you can switch on stock tracking from its Stock page (it needs a count first).'
-              )}
+            <p className="text-[13px] text-muted">
+              Turn this off when it runs out. Once you count it in <Link href="/admin/stock" className="underline underline-offset-4">Stock &amp; Batches</Link>, the count decides instead.
             </p>
           </div>
         )}
         <div>
           <label htmlFor="low-level" className={labelCls}>Running low at ({baseUnit})</label>
           <input id="low-level" type="text" inputMode="decimal" value={lowLevel} onChange={(e) => setLowLevel(e.target.value)} className={inputCls} />
-          <p className="text-xs text-muted mt-1">Customers see &quot;Low stock&quot; at or below this, once stock is managed.</p>
+          <p className="text-[13px] text-muted mt-1">Customers see &quot;Low stock&quot; at or below this, once stock is managed.</p>
         </div>
-        <label className="flex items-center gap-3 text-sm">
+        <label className="flex items-center gap-3 text-[15px] min-h-[32px]">
           <input type="checkbox" checked={trackExpiry} onChange={(e) => setTrackExpiry(e.target.checked)} />
           Track expiry dates (sell the soonest to expire first)
         </label>
@@ -483,12 +477,12 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
         </div>
       </section>
 
-      {error && <p role="alert" className="text-sm text-clay">{error}</p>}
+      {error && <p role="alert" className="text-sm text-[#B42318]">{error}</p>}
 
       <button
         type="submit"
         disabled={saving}
-        className="w-full bg-ink hover:bg-clay disabled:opacity-50 text-paper py-4 font-medium text-xs uppercase tracking-[0.2em] transition-colors"
+        className={`${goButton} w-full min-h-[52px]`}
       >
         {saving ? 'Saving…' : 'Save product'}
       </button>

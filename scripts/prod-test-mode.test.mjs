@@ -1,9 +1,9 @@
-// Production-only switches, in a build made with VERCEL_ENV=production:
-//   EXPECT=on  (ALLOW_PROD_MOCK=true): checkout completes with the on-page code
-//              (PHONE_VERIFICATION=required).
-//   EXPECT=off (no ALLOW_PROD_MOCK): asking for a code fails
-//              closed (503), so no order can be placed.
-// Neither shows a TEST MODE banner. Run: npm run test:prod-mode (does both). Emulators only.
+// How the live site behaves, in a build made with VERCEL_ENV=production:
+//   EXPECT=on  (real sending on, PHONE_VERIFICATION=off): no code step,
+//              the order goes in. (Placing an order sends nothing.)
+//   EXPECT=off (sending not set up): asking for a code fails closed (503),
+//              so no order can be placed.
+// Run: npm run test:prod-mode (does both). Emulators only.
 import { chromium } from 'playwright'
 import fs from 'fs'
 import { BASE_URL, check, assert, summary } from './lib/emu.mjs'
@@ -30,25 +30,22 @@ await check('no TEST MODE bar on the shop or the admin; the header sits at the t
   assert(bar.y <= Math.round(header.height), `toolbar at ${bar.y}`)
 })
 
-await check(ON ? 'checkout works end to end with the on-page code' : 'checkout fails closed: no code can be sent, no order', async () => {
+await check(ON ? 'checkout works without the code step' : 'checkout fails closed: no code can be sent, no order', async () => {
   await page.goto(`${BASE_URL}/products`)
   await page.getByTestId('quick-add').first().click()
   await page.goto(`${BASE_URL}/checkout`)
   await page.fill('#name', 'Prod Mode')
   await page.fill('#phone', '012-345 6789')
-  await page.getByTestId('send-code').click()
   if (ON) {
-    const code = (await page.getByTestId('dev-code').locator('strong').innerText()).trim()
-    await page.getByTestId('otp-input').fill(code)
-    await page.getByTestId('verified').waitFor()
     await page.getByTestId('pickup-slot').first().click()
     await page.getByTestId('consent').check()
     await page.waitForTimeout(3200)
     await page.getByTestId('place-order').click()
     await page.waitForURL(/\/order\/SBH-\d+\?t=/, { timeout: 20000 })
     await page.getByText('Waiting for Sim to confirm').waitFor()
-    await page.screenshot({ path: `${OUT}/order-test-mode.png` })
+    assert((await page.getByTestId('send-code').count()) === 0, 'code step shown')
   } else {
+    await page.getByTestId('send-code').click()
     await page.getByText(/can't send verification codes right now/).waitFor()
     assert(await page.getByTestId('place-order').isDisabled(), 'Place order enabled without verification')
     const res = await fetch(`${BASE_URL}/api/verify/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: '0198765432' }) })

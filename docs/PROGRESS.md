@@ -1,6 +1,6 @@
 # Progress
 
-Updated 25 Dec 2026.
+Updated 26 Dec 2026.
 
 ## The order flow (the rule everything else follows)
 
@@ -11,8 +11,17 @@ Updated 25 Dec 2026.
 5. **Mark ready** puts the pickup QR on the customer's order page.
 6. The shop scans that QR and the order is marked collected by itself.
 
-Customer messages go by WhatsApp when automatic sending is on. Until then
-the admin has a *Send … myself* button with the message typed.
+Steps 2, 4, 5 and a cancel each send the customer a WhatsApp message. If one
+doesn't go out, the admin says so and has a *Send … myself* button.
+
+Not paid? Today shows how long ago the customer was asked, with **Remind to
+pay** (at most once an hour). Every morning about 6 am (`/api/cron/morning`)
+Sim gets one summary alert, and an order that was confirmed but never paid is
+closed one full day after its pickup day, letting go of its stock. Orders not
+confirmed yet, or with a receipt, are never closed by themselves.
+
+Cancelling because something ran out: tick the item, and the shop stops
+selling it (a counted item is named instead, so its count can be corrected).
 
 A customer who leaves the order page gets back to it from the strip under
 the header, or **Your orders** (footer, or the person icon). No account: the
@@ -35,7 +44,7 @@ Courier collection is hidden for now: `COURIER_PICKUP_ON` in
 ## The admin
 
 Opens on **Today** (to confirm, payment to check, to pack, ready), one next
-step per order. Also: **Expiry Dates** (take off the shelf, or put on an
+step per order. Buttons, boxes and fields come from `components/admin/ui.ts`. Also: **Expiry Dates** (take off the shelf, or put on an
 offer that ends by itself), **Sale Events** and **Sales Report** (website
 orders, by the day the payment was confirmed). Expiry only knows what is
 entered with "Add stock with a date".
@@ -45,11 +54,18 @@ entered with "Add stock with a date".
 - [ ] Sim checks the "Goes well with" lists
 - [ ] Brighter photos for flour, colours and flavours (now dark grey)
 
-- [ ] Meta Business Verification for the portfolio that owns the WhatsApp account, then submit `otp_verification` (`WHATSAPP_SETUP.md`)
-- [ ] YCloud settings in Vercel Production, balance topped up, then remove `ALLOW_PROD_MOCK`. **Test mode is still on, and since 25 Dec 2026 no banner says so:** no WhatsApp is really sent and the checkout code shows on the page
+- [ ] Top up the YCloud balance (USD 0.50 on 26 Dec 2026). Test mode is gone: messages are real
 - [ ] **Blocks payment:** Store Settings in the live admin were never saved (checked 26 Dec 2026), so there is no DuitNow QR and customers can't pay. Add the QR, check hours and WhatsApp number, Save
 - [ ] Sim turns on order alerts on each device (iPhone/iPad: Add to Home Screen first)
 - [ ] One full test order on the live site with a real phone
 - [ ] Google Search Console and Business Profile
 - [ ] Photos for products without one; best sellers and chilled items marked
 - [x] Firestore: rules tightened and deployed, stock history index, daily backups, delete protection (`SECURITY.md`)
+
+## Later
+
+- Meta Business Verification, then the WhatsApp code at checkout (`WHATSAPP_SETUP.md`)
+- The DuitNow QR as a picture inside the WhatsApp message (needs a new template)
+- Remember the customer's name and phone on their own phone
+- Accept a PDF receipt
+- The old stock counting behind `/api/admin/stock/*` and `/api/admin/sales*` has no screen any more; remove it once no live product uses it

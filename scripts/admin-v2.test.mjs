@@ -180,12 +180,24 @@ await check('iPad: left sidebar shows every section with live badges; store stat
 await check('iPad Today: what to do, live queue with the new order, sales, expiring batches, low stock; Confirm order → Verify payment holds stock', async () => {
   await ipad.goto(`${BASE_URL}/admin/overview`)
   for (const id of ['todo-confirm', 'todo-payment', 'todo-pack', 'todo-ready', 'stat-revenue', 'stat-expiring', 'stat-low', 'fulfilment-queue', 'expiring-list', 'low-list']) await ipad.getByTestId(id).waitFor()
-  const card = ipad.getByTestId('queue-order').filter({ hasText: 'AP flour 1kg' }).filter({ has: ipad.getByTestId('queue-check-payment') }).first()
+  const card = ipad.getByTestId('queue-order').filter({ hasText: 'AP flour 1kg' }).filter({ has: ipad.getByTestId('queue-confirm') }).first()
   await card.waitFor()
   await ipad.screenshot({ path: `${SHOTS}/dashboard-1180.png`, fullPage: true })
   const orderId = (await card.locator('a').first().innerText()).trim()
-  await card.getByTestId('queue-check-payment').click()
-  await ipad.getByTestId('confirm-order').click()
+  await ipad.getByTestId('no-qr-alert').waitFor() // no DuitNow QR saved in this test
+  await card.getByTestId('queue-confirm').click()
+  await ipad.getByTestId('today-done').filter({ hasText: `${orderId} confirmed.` }).waitFor()
+  assert((await getDoc('orders', orderId)).status === 'confirmed', 'one tap did not confirm')
+  const waiting = ipad.getByTestId('queue-order').filter({ hasText: orderId })
+  await waiting.getByText(/Asked to pay just now/).waitFor()
+  assert(await waiting.getByTestId('queue-remind').isDisabled(), 'reminder offered right after asking')
+  await db().collection('orders').doc(orderId).update({ notifications: [{ key: 'order_confirmed', at: new Date(Date.now() - 5 * 3600_000).toISOString(), ok: true, mode: 'mock' }] })
+  await ipad.reload()
+  await waiting.getByText('Asked to pay 5 h ago').waitFor()
+  await waiting.getByTestId('queue-remind').click()
+  await ipad.getByTestId('today-done').filter({ hasText: 'was reminded to pay' }).waitFor()
+  assert((await getDoc('orders', orderId)).notifications.length === 2, 'no reminder recorded')
+  await ipad.goto(`${BASE_URL}/admin/orders/${orderId}`)
   await ipad.getByTestId('verify-payment').click()
   let o
   for (let i = 0; i < 40; i++) {
@@ -194,6 +206,28 @@ await check('iPad Today: what to do, live queue with the new order, sales, expir
     await sleep(250)
   }
   assert(o.status === 'paid' && o.inv?.state === 'reserved' && o.confirmedTotalSen === o.estimatedTotalSen, JSON.stringify({ s: o.status, inv: o.inv }))
+})
+
+await check('morning job: only a confirmed, never-paid order well past its day is closed, its stock hold let go; others stay', async () => {
+  const url = `${BASE_URL}/api/cron/morning`
+  assert((await fetch(url)).status === 401, 'open to anyone')
+  const place = async () => (await placeOrders([[{ productId: flour, qty: 1 }]]))[0].json.orderId
+  const [old, withReceipt, unconfirmed, yesterday] = [await place(), await place(), await place(), await place()]
+  for (const id of [old, withReceipt, yesterday]) await step(id, 'confirmed')
+  const set = (id, x) => db().collection('orders').doc(id).update(x)
+  await set(old, { collectDate: klDay(-2) })
+  await set(withReceipt, { collectDate: klDay(-2), paymentStatus: 'receipt_uploaded', receiptPath: 'private/receipt_x.png' })
+  await set(unconfirmed, { collectDate: klDay(-2) })
+  await set(yesterday, { collectDate: klDay(-1) })
+  const r = await (await fetch(url, { headers: { Authorization: 'Bearer test-cron-secret' } })).json()
+  assert(JSON.stringify(r.closed) === JSON.stringify([old]), JSON.stringify(r))
+  const o = await getDoc('orders', old)
+  assert(o.status === 'cancelled' && o.cancelReason === 'Not paid by the pickup day' && o.inv.state === 'released', JSON.stringify({ s: o.status, i: o.inv }))
+  for (const [id, want] of [[withReceipt, 'confirmed'], [unconfirmed, 'new'], [yesterday, 'confirmed']]) assert((await getDoc('orders', id)).status === want, `${id} moved`)
+  await ipad.goto(`${BASE_URL}/admin/overview`)
+  await ipad.getByTestId('queue-order').filter({ hasText: unconfirmed }).getByText(/time has passed/).waitFor()
+  await ipad.screenshot({ path: `${SHOTS}/today-late-1180.png`, fullPage: true })
+  for (const id of [withReceipt, unconfirmed, yesterday]) await step(id, 'cancelled', { cancelReason: 'test' })
 })
 
 await check('iPad stock manager: quick filter Expiring, batch pills, + Receive batch through the dialog', async () => {

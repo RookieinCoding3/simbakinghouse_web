@@ -30,6 +30,7 @@ import { loadCachedOrders, saveCachedOrders } from '@/lib/admin/ordersCache'
 import { normalizeOrder, formatRM, GROUP_STATUSES, type AdminOrder, type OrderGroup } from '@/lib/admin/normalizeOrder'
 import { normalizeMyPhone, formatMyPhone } from '@/lib/phone'
 import { readPickupSettings, afternoonOn, klNow, formatClock } from '@/lib/pickup'
+import { darkButton, lineButton } from '@/components/admin/ui'
 
 const PAGE_SIZE = 50
 
@@ -38,7 +39,7 @@ const PAGE_SIZE = 50
 type TabKey = OrderGroup | 'all'
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'pending', label: 'Pending' },
-  { key: 'preparing', label: 'Paid / Preparing' },
+  { key: 'preparing', label: 'To pack' },
   { key: 'ready', label: 'Ready' },
   { key: 'completed', label: 'Completed' },
   { key: 'cancelled', label: 'Cancelled' },
@@ -218,8 +219,8 @@ export default function LiveOrdersPage() {
 
   return (
     <div className={cn(wide && 'grid grid-cols-[minmax(340px,2fr)_3fr] gap-8 items-start')}>
-      <div className={cn(wide && 'min-w-0 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto pr-1')}>
-        <div className="flex items-center justify-between gap-3 mb-4">
+      <div className={cn(wide && 'min-w-0 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto px-1 pt-1')}>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-4">
           <h1 className="font-heading text-ink text-2xl md:text-3xl whitespace-nowrap">Live orders</h1>
           <AfternoonToday />
         </div>
@@ -242,10 +243,10 @@ export default function LiveOrdersPage() {
             }}
             placeholder="Last 4 digits, order code or name"
             aria-label="Search orders"
-            className="flex-1 bg-white border border-line px-3 min-h-[44px] text-base"
+            className="flex-1 min-w-0 bg-white border border-line rounded-xl px-4 min-h-[48px] text-base"
             data-testid="order-search"
           />
-          <button type="submit" className="bg-ink text-paper px-4 text-xs font-semibold uppercase tracking-widest" disabled={searching}>
+          <button type="submit" className={darkButton} disabled={searching}>
             {searching ? '…' : 'Find'}
           </button>
         </form>
@@ -259,7 +260,7 @@ export default function LiveOrdersPage() {
                   role="tab"
                   aria-selected={tab === t.key}
                   onClick={() => selectTab(t.key)}
-                  className={cn('px-4 min-h-[40px] text-sm font-medium rounded-full whitespace-nowrap transition-colors', tab === t.key ? 'bg-ink text-paper' : 'bg-sand text-ink/70 hover:text-ink')}
+                  className={cn('px-4 min-h-[44px] text-sm font-medium rounded-full whitespace-nowrap transition-colors', tab === t.key ? 'bg-ink text-paper' : 'bg-white border border-line text-ink/75 hover:text-ink')}
                   data-testid={`pill-${t.key}`}
                 >
                   {t.label}
@@ -279,7 +280,7 @@ export default function LiveOrdersPage() {
                 setResults(null)
                 setSearch('')
               }}
-              className="underline text-ink"
+              className="underline underline-offset-4 text-ink min-h-[44px]"
             >
               Clear
             </button>
@@ -287,7 +288,7 @@ export default function LiveOrdersPage() {
         )}
 
         {fromCache && !results && (
-          <p className="text-[11px] text-muted mb-2" aria-live="polite">
+          <p className="text-[13px] text-muted mb-2" aria-live="polite">
             Updating…
           </p>
         )}
@@ -295,7 +296,7 @@ export default function LiveOrdersPage() {
         {status === 'error' && !results && (
           <div role="alert" className="py-12 text-center space-y-4">
             <p className="text-sm text-ink">Could not load orders.</p>
-            <button onClick={() => setAttempt((a) => a + 1)} className="bg-ink text-paper text-xs uppercase tracking-widest px-5 py-3">
+            <button onClick={() => setAttempt((a) => a + 1)} className={darkButton}>
               Retry
             </button>
           </div>
@@ -314,8 +315,8 @@ export default function LiveOrdersPage() {
 
         {status === 'ready' && hasMore && (
           <div className="py-6 text-center">
-            {moreError && <p className="text-xs text-clay mb-2">Could not load more. Try again.</p>}
-            <button onClick={loadMore} disabled={loadingMore} className="border border-ink text-ink text-xs uppercase tracking-widest px-6 py-3 disabled:opacity-50">
+            {moreError && <p className="text-sm text-[#B42318] mb-2">Could not load more. Try again.</p>}
+            <button onClick={loadMore} disabled={loadingMore} className={lineButton}>
               {loadingMore ? 'Loading…' : 'Load more'}
             </button>
           </div>
@@ -343,7 +344,7 @@ function OrderCard({ order, active, showStatus, wide, onPick }: { order: AdminOr
         onPick()
       }}
       aria-current={active ? 'true' : undefined}
-      className={cn('block border bg-white p-3.5 transition-colors', active ? 'border-ink ring-1 ring-ink' : 'border-line hover:border-ink/40')}
+      className={cn('block border bg-white rounded-2xl p-4 transition-colors', active ? 'border-ink ring-1 ring-ink' : 'border-line hover:border-ink/40')}
       data-testid="order-card"
     >
       <div className="flex items-start justify-between gap-3">
@@ -364,13 +365,13 @@ function OrderCard({ order, active, showStatus, wide, onPick }: { order: AdminOr
         </div>
         <div className="text-right whitespace-nowrap">
           <p className="text-base font-semibold text-ink">{formatRM(order.confirmedTotal ?? order.estimatedTotal)}</p>
-          <p className="text-xs text-muted" data-testid="card-items">
+          <p className="text-sm text-muted" data-testid="card-items">
             {order.itemCount} item{order.itemCount === 1 ? '' : 's'}
           </p>
         </div>
       </div>
       {order.pickupLabel && (
-        <p className="mt-2 text-xs font-medium text-ink bg-sand/70 px-2 py-1 inline-block" data-testid="card-pickup">
+        <p className="mt-2 text-sm text-ink" data-testid="card-pickup">
           Pickup {order.pickupLabel}
           {order.fulfilment === 'courier_pickup' && ' · courier'}
         </p>
@@ -415,13 +416,13 @@ function AfternoonToday() {
       aria-checked={!!on}
       onClick={toggle}
       disabled={busy || on === null}
-      className="flex items-center gap-2 text-xs font-medium text-ink min-h-[44px] disabled:opacity-50"
+      className="flex items-center gap-2 text-[13px] font-medium text-ink min-h-[44px] disabled:opacity-50"
       data-testid="afternoon-today"
     >
       <span className={cn('relative w-10 h-6 rounded-full transition-colors', on ? 'bg-[#1F7A4D]' : 'bg-line')}>
         <span className={cn('absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all', on ? 'left-[18px]' : 'left-0.5')} />
       </span>
-      <span className="text-left leading-tight">
+      <span className="text-left leading-tight whitespace-nowrap">
         Afternoon pickup
         <br />
         <span className="text-muted">today · {hours}</span>
@@ -434,7 +435,7 @@ function OrderListSkeleton() {
   return (
     <ul className="space-y-2 animate-pulse" aria-busy="true" aria-label="Loading orders">
       {Array.from({ length: 5 }).map((_, i) => (
-        <li key={i} className="h-24 bg-sand/70 rounded" />
+        <li key={i} className="h-24 bg-sand/70 rounded-2xl" />
       ))}
     </ul>
   )

@@ -9,11 +9,3 @@ export function klDateKey(at: Date | number = Date.now()): string {
     typeof at === 'number' ? new Date(at) : at
   )
 }
-
-export function formatKlDateTime(at: Date | number): string {
-  return new Date(at).toLocaleString('en-MY', { timeZone: SHOP_TZ, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
-}
-
-export function formatKlTime(at: Date | number): string {
-  return new Date(at).toLocaleTimeString('en-MY', { timeZone: SHOP_TZ, hour: 'numeric', minute: '2-digit' })
-}

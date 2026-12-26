@@ -1,38 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminDb, getAdminStorage } from '@/lib/firebase/admin'
+import { refuseCron } from '@/lib/server/cronAuth'
 
-// Implements the retention promise in /privacy: orders older than 12
-// months are deleted. TASK.md Phase 5.5 asks for "a scheduled Cloud
-// Function (or a documented manual step)" — this is a Next.js API route
-// instead, so it needs no new infrastructure (no firebase-functions
-// dependency, no separate deploy target), reusing the Admin SDK already
-// in this project. It still needs *something* to call it on a schedule:
-//
-//   - On Vercel: vercel.json in the repo root already schedules this
-//     daily via Vercel Cron. Nothing further to do once deployed there.
-//   - Anywhere else: call this URL on a schedule via any external cron
-//     service (e.g. cron-job.org, GitHub Actions on a schedule, a
-//     server crontab hitting curl), or run it by hand occasionally —
-//     that's the "documented manual step" the spec allows as the
-//     alternative to a Cloud Function.
-//
-// Either way, set CRON_SECRET and call with
-// `Authorization: Bearer <CRON_SECRET>` — without it this is a public
-// endpoint that deletes data, which must never be reachable by anyone
-// who merely guesses the URL.
+// Keeps the promise in /privacy: orders older than 12 months are deleted,
+// with their payment receipts. Called once a day by Vercel (vercel.json).
 export const runtime = 'nodejs'
 
 const RETENTION_DAYS = 365
 const BATCH_SIZE = 400 // Firestore batch writes cap at 500; leaves headroom
 
 export async function GET(request: NextRequest) {
-  const secret = process.env.CRON_SECRET
-  if (!secret) {
-    return NextResponse.json({ error: 'CRON_SECRET is not configured' }, { status: 500 })
-  }
-  if (request.headers.get('authorization') !== `Bearer ${secret}`) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const refused = refuseCron(request)
+  if (refused) return refused
 
   try {
     const db = getAdminDb()

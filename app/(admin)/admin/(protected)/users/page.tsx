@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAdminSession } from '@/lib/admin/AdminSession'
 import { adminFetch, AdminApiError } from '@/lib/admin/api'
 import { cn } from '@/lib/utils/cn'
+import { dangerButton, darkButton, field, fieldLabel, lineButton } from '@/components/admin/ui'
 
 interface AdminUser {
   uid: string
@@ -78,7 +79,7 @@ export default function UsersPage() {
       </div>
 
       {message && (
-        <p role={message.kind === 'error' ? 'alert' : 'status'} className={cn('text-sm rounded px-3 py-2', message.kind === 'error' ? 'bg-clay/10 text-clay' : 'bg-sand text-ink')}>
+        <p role={message.kind === 'error' ? 'alert' : 'status'} className={cn('text-[15px] rounded-xl px-4 py-3', message.kind === 'error' ? 'bg-[#FEF3F2] text-[#B42318]' : 'bg-[#E7F3EC] text-[#1F5E3B]')}>
           {message.text}
         </p>
       )}
@@ -86,7 +87,7 @@ export default function UsersPage() {
       {loadError && (
         <div role="alert" className="space-y-3">
           <p className="text-sm text-ink">{loadError}</p>
-          <button onClick={load} className="bg-ink text-paper text-xs uppercase tracking-widest px-5 py-3">
+          <button onClick={load} className={darkButton}>
             Retry
           </button>
         </div>
@@ -101,9 +102,9 @@ export default function UsersPage() {
       )}
 
       {users && (
-        <ul className="divide-y divide-line border-y border-line" data-testid="user-list">
+        <ul className="bg-white border border-line rounded-2xl divide-y divide-line" data-testid="user-list">
           {users.map((u) => (
-            <li key={u.uid} className="py-4 space-y-3" data-uid={u.uid}>
+            <li key={u.uid} className="p-4 space-y-3" data-uid={u.uid}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-ink truncate">
@@ -114,7 +115,7 @@ export default function UsersPage() {
                     {u.roleIsImplicit && ' · role not set (treated as owner)'}
                   </p>
                 </div>
-                <span className={cn('text-[10px] uppercase tracking-wide px-2 py-1 rounded whitespace-nowrap', u.role === 'admin' ? 'bg-ink text-paper' : 'bg-sand text-ink')}>
+                <span className={cn('rounded-full px-2.5 py-0.5 text-[13px] font-semibold capitalize whitespace-nowrap', u.role === 'admin' ? 'bg-ink text-paper' : 'bg-sand text-ink')}>
                   {u.role}
                 </span>
               </div>
@@ -128,7 +129,7 @@ export default function UsersPage() {
                       `${u.email} is now ${u.role === 'admin' ? 'an owner' : 'an admin'}.`
                     )
                   }
-                  className="border border-line text-xs px-3 py-2.5 disabled:opacity-50"
+                  className={cn(lineButton, 'min-h-[44px] px-4 text-sm')}
                 >
                   Make {u.role === 'admin' ? 'owner' : 'admin'}
                 </button>
@@ -138,16 +139,16 @@ export default function UsersPage() {
                       <button
                         disabled={!!busy}
                         onClick={() => run(`remove-${u.uid}`, () => adminFetch(`/api/admin/users/${u.uid}`, { method: 'DELETE' }), `${u.email} was removed.`)}
-                        className="bg-clay text-paper text-xs px-3 py-2.5 disabled:opacity-50"
+                        className={cn(dangerButton, 'min-h-[44px] px-4 text-sm')}
                       >
                         Yes, remove {u.email}
                       </button>
-                      <button onClick={() => setConfirmRemove(null)} className="text-xs px-3 py-2.5 text-muted">
+                      <button onClick={() => setConfirmRemove(null)} className="text-sm px-3 min-h-[44px] text-muted">
                         Keep
                       </button>
                     </>
                   ) : (
-                    <button onClick={() => setConfirmRemove(u.uid)} className="text-xs px-3 py-2.5 text-clay">
+                    <button onClick={() => setConfirmRemove(u.uid)} className="text-sm px-3 min-h-[44px] text-[#B42318]">
                       Remove
                     </button>
                   ))}
@@ -158,16 +159,16 @@ export default function UsersPage() {
       )}
 
       <form
-        className="space-y-3 border border-line rounded p-4"
+        className="space-y-3 bg-white border border-line rounded-2xl p-4 md:p-6"
         onSubmit={(e) => {
           e.preventDefault()
           const target = email.trim()
           void run('add', () => adminFetch('/api/admin/users', { method: 'POST', body: JSON.stringify({ email: target, role: newRole }) }), `${target} was added as ${newRole === 'admin' ? 'an admin' : 'an owner'}.`, () => setEmail(''))
         }}
       >
-        <h2 className="text-sm font-semibold text-ink">Add a user</h2>
+        <h2 className="text-base font-semibold text-ink">Add a user</h2>
         <p className="text-xs text-muted">They need a Firebase account first: signing in once at /admin/login with Google is enough.</p>
-        <label htmlFor="add-email" className="block text-xs uppercase tracking-widest text-ink/70">
+        <label htmlFor="add-email" className={fieldLabel}>
           Email
         </label>
         <input
@@ -176,18 +177,18 @@ export default function UsersPage() {
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="w-full bg-white border border-line py-3 px-4 text-base focus:outline-none focus:border-ink/40"
+          className={field}
         />
-        <fieldset className="flex gap-4 text-sm">
+        <fieldset className="flex gap-6 text-[15px]">
           <legend className="sr-only">Role</legend>
           {(['owner', 'admin'] as const).map((r) => (
-            <label key={r} className="flex items-center gap-2">
+            <label key={r} className="flex items-center gap-2 min-h-[44px]">
               <input type="radio" name="add-role" id={`add-role-${r}`} checked={newRole === r} onChange={() => setNewRole(r)} />
               {r === 'owner' ? 'Owner' : 'Admin'}
             </label>
           ))}
         </fieldset>
-        <button type="submit" disabled={!!busy} className="bg-ink text-paper text-xs uppercase tracking-widest px-5 py-3 disabled:opacity-50">
+        <button type="submit" disabled={!!busy} className={darkButton}>
           {busy === 'add' ? 'Adding…' : 'Add user'}
         </button>
       </form>

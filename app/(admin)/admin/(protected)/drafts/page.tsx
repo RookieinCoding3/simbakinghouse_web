@@ -6,6 +6,7 @@ import { useAdminSession } from '@/lib/admin/AdminSession'
 import { adminFetch, AdminApiError } from '@/lib/admin/api'
 import { PageSkeleton } from '@/components/admin/AdminShell'
 import { parseRMToSen, senToRMString } from '@/lib/money'
+import { darkButton, field as input, fieldLabel as label } from '@/components/admin/ui'
 
 // "Complete details" for products quick-added on the shop iPad (status
 // 'draft'): the same queue as the iPad's screen, for a normal browser.
@@ -34,8 +35,6 @@ interface Bulk {
 }
 
 const UNITS = ['pack', 'bag', 'kg', 'pc', 'box']
-const input = 'w-full bg-white border border-line py-3 px-4 text-ink text-sm focus:outline-none focus:border-ink/40'
-const label = 'block text-xs uppercase tracking-widest text-ink/70 mb-2'
 
 export default function DraftsPage() {
   const { user } = useAdminSession()
@@ -55,7 +54,7 @@ export default function DraftsPage() {
     if (user) load()
   }, [user, load])
 
-  if (error) return <p className="text-sm text-clay">{error}</p>
+  if (error) return <p className="text-sm text-[#B42318]">{error}</p>
   if (!data) return <PageSkeleton />
   const drafts = data.drafts
   const selected = drafts.find((d) => d.id === selectedId) ?? drafts[0]
@@ -69,7 +68,7 @@ export default function DraftsPage() {
             {drafts.length} waiting
           </span>
         </div>
-        <Link href="/admin/products" className="text-xs uppercase tracking-widest text-clay">
+        <Link href="/admin/products" className="text-sm underline underline-offset-4 text-ink min-h-[44px] inline-flex items-center">
           Products
         </Link>
       </div>
@@ -83,7 +82,7 @@ export default function DraftsPage() {
         </p>
       ) : (
         <div className="grid md:grid-cols-[280px_1fr] gap-6">
-          <ul className="border border-line divide-y divide-line bg-white max-h-[70vh] overflow-y-auto" aria-label="Drafts">
+          <ul className="border border-line rounded-2xl divide-y divide-line bg-white max-h-[70vh] overflow-y-auto" aria-label="Drafts">
             {drafts.map((d) => (
               <li key={d.id}>
                 <button
@@ -92,9 +91,9 @@ export default function DraftsPage() {
                 >
                   {d.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element -- Storage download URL
-                    <img src={d.imageUrl} alt="" className="w-12 h-12 object-cover" />
+                    <img src={d.imageUrl} alt="" className="w-12 h-12 rounded-lg object-cover" />
                   ) : (
-                    <span className="w-12 h-12 bg-sand inline-block" />
+                    <span className="w-12 h-12 rounded-lg bg-sand inline-block" />
                   )}
                   <span className="min-w-0">
                     <span className="block text-sm text-ink font-medium truncate">{d.code}</span>
@@ -127,8 +126,8 @@ function ProblemFlags({ noPrice, noQty }: { noPrice: boolean; noQty: boolean }) 
   if (!noPrice && !noQty) return null
   return (
     <span className="flex flex-wrap gap-1 mt-1" data-testid="draft-flags">
-      {noPrice && <span className="text-[11px] uppercase tracking-wider bg-red-100 text-red-700 px-2 py-0.5">No price</span>}
-      {noQty && <span className="text-[11px] uppercase tracking-wider bg-red-100 text-red-700 px-2 py-0.5">Quantity 0</span>}
+      {noPrice && <span className="rounded-full text-[13px] font-semibold bg-[#FEF3F2] text-[#B42318] px-2.5 py-0.5">No price</span>}
+      {noQty && <span className="rounded-full text-[13px] font-semibold bg-[#FEF3F2] text-[#B42318] px-2.5 py-0.5">Quantity 0</span>}
     </span>
   )
 }
@@ -181,13 +180,13 @@ function DraftForm({ draft, categories, bulks, onSaved }: { draft: Draft; catego
   }
 
   return (
-    <div className="space-y-4 max-w-2xl" data-testid="draft-form">
+    <div className="space-y-4 max-w-2xl bg-white border border-line rounded-2xl p-4 md:p-6" data-testid="draft-form">
       <div className="flex gap-4 items-start">
         {draft.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- Storage download URL
-          <img src={draft.imageUrl} alt={`Photo of ${draft.code}`} className="w-40 h-40 object-cover border border-line" />
+          <img src={draft.imageUrl} alt={`Photo of ${draft.code}`} className="w-40 h-40 rounded-2xl object-cover border border-line" />
         ) : (
-          <div className="w-40 h-40 bg-sand flex items-center justify-center text-xs text-muted text-center px-2">Photo not uploaded yet</div>
+          <div className="w-40 h-40 rounded-2xl bg-sand flex items-center justify-center text-xs text-muted text-center px-2">Photo not uploaded yet</div>
         )}
         <div className="flex-1 space-y-3">
           <p className="text-sm text-ink font-medium">Code {draft.code}</p>
@@ -259,17 +258,17 @@ function DraftForm({ draft, categories, bulks, onSaved }: { draft: Draft; catego
         </div>
       )}
       {(noPrice || noQty) && (
-        <div className="bg-red-50 border border-red-200 p-4 text-sm text-red-800 space-y-1" data-testid="draft-problems">
+        <div className="bg-[#FEF3F2] rounded-2xl p-4 text-sm text-[#B42318] space-y-1" data-testid="draft-problems">
           <ProblemFlags noPrice={noPrice} noQty={noQty} />
           {noPrice && <p>Enter the sell price before completing.</p>}
           {noQty && <p>Quantity is 0. Count it on the iPad (Complete details) first; it can&apos;t be completed here until then.</p>}
         </div>
       )}
-      {message && <p className="text-sm text-clay">{message}</p>}
+      {message && <p className="text-sm text-[#B42318]">{message}</p>}
       <button
         onClick={save}
         disabled={saving || noPrice || noQty}
-        className="bg-ink hover:bg-clay text-paper py-3 px-8 text-xs uppercase tracking-[0.2em] disabled:opacity-50"
+        className={darkButton}
       >
         {saving ? 'Saving…' : 'Save and next'}
       </button>

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth'
 import { auth, adminSignIn } from '@/lib/firebase/auth'
 import { useAdminSession } from '@/lib/admin/AdminSession'
+import { darkButton, field, fieldLabel } from '@/components/admin/ui'
 
 function safeNext(): string {
   try {
@@ -95,7 +96,7 @@ export default function AdminLoginPage() {
         </div>
 
         {session.rejected && (
-          <div role="alert" className="border border-clay/40 bg-clay/5 rounded p-4 space-y-2">
+          <div role="alert" className="bg-[#FEF3F2] rounded-2xl p-4 space-y-2">
             <p className="text-sm text-ink font-medium">This account is not an admin.</p>
             {session.rejected.email && <p className="text-xs text-muted">{session.rejected.email}</p>}
             <p className="text-xs text-muted">Ask the owner to add this ID:</p>
@@ -118,7 +119,7 @@ export default function AdminLoginPage() {
               </p>
             </div>
             <div>
-              <label htmlFor="setup-email" className="block text-xs uppercase tracking-widest text-ink/70 mb-2">
+              <label htmlFor="setup-email" className={fieldLabel}>
                 Your admin email
               </label>
               <input
@@ -128,10 +129,10 @@ export default function AdminLoginPage() {
                 onChange={(e) => setSetupEmail(e.target.value)}
                 required
                 autoComplete="username"
-                className="w-full bg-white border border-line py-3 px-4 text-base focus:outline-none focus:border-ink/40"
+                className={field}
               />
             </div>
-            {error && <p className="text-xs text-clay">{error}</p>}
+            {error && <p role="alert" className="text-sm text-[#B42318]">{error}</p>}
             {setupMessage && (
               <p role="status" className="text-sm text-ink bg-sand rounded px-3 py-2" data-testid="setup-message">
                 {setupMessage}
@@ -140,7 +141,7 @@ export default function AdminLoginPage() {
             <button
               type="submit"
               disabled={busy}
-              className="w-full bg-ink hover:bg-clay disabled:opacity-50 text-paper py-4 font-medium text-xs uppercase tracking-[0.2em] transition-colors"
+              className={`${darkButton} w-full min-h-[52px]`}
             >
               {busy ? 'Sending…' : 'Email me a link'}
             </button>
@@ -150,7 +151,7 @@ export default function AdminLoginPage() {
                 setMode('signin')
                 setError(null)
               }}
-              className="w-full text-xs text-muted hover:text-ink py-2"
+              className="w-full text-sm text-muted hover:text-ink min-h-[44px]"
             >
               &larr; Back to sign in
             </button>
@@ -165,13 +166,13 @@ export default function AdminLoginPage() {
               type="button"
               onClick={handleGoogle}
               disabled={busy}
-              className="w-full flex items-center justify-center gap-3 bg-white border border-line hover:border-ink/40 py-3.5 text-sm font-medium disabled:opacity-50"
+              className="w-full flex items-center justify-center gap-3 bg-white border border-ink/25 rounded-xl hover:border-ink min-h-[52px] text-[15px] font-semibold disabled:opacity-50"
             >
               <GoogleMark />
               Sign in with Google
             </button>
 
-            <div className="flex items-center gap-3 text-[11px] uppercase tracking-widest text-muted">
+            <div className="flex items-center gap-3 text-sm text-muted">
               <span className="flex-1 h-px bg-line" />
               or
               <span className="flex-1 h-px bg-line" />
@@ -179,7 +180,7 @@ export default function AdminLoginPage() {
 
             <form onSubmit={handleEmail} className="space-y-4">
               <div>
-                <label htmlFor="email" className="block text-xs uppercase tracking-widest text-ink/70 mb-2">
+                <label htmlFor="email" className={fieldLabel}>
                   Email
                 </label>
                 <input
@@ -189,11 +190,11 @@ export default function AdminLoginPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   required
                   autoComplete="username"
-                  className="w-full bg-white border border-line py-3 px-4 text-base focus:outline-none focus:border-ink/40"
+                  className={field}
                 />
               </div>
               <div>
-                <label htmlFor="password" className="block text-xs uppercase tracking-widest text-ink/70 mb-2">
+                <label htmlFor="password" className={fieldLabel}>
                   Password
                 </label>
                 <input
@@ -203,14 +204,14 @@ export default function AdminLoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   autoComplete="current-password"
-                  className="w-full bg-white border border-line py-3 px-4 text-base focus:outline-none focus:border-ink/40"
+                  className={field}
                 />
               </div>
-              {error && <p className="text-xs text-clay">{error}</p>}
+              {error && <p role="alert" className="text-sm text-[#B42318]">{error}</p>}
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full bg-ink hover:bg-clay disabled:opacity-50 text-paper py-4 font-medium text-xs uppercase tracking-[0.2em] transition-colors"
+                className={`${darkButton} w-full min-h-[52px]`}
               >
                 {busy ? 'Signing in…' : 'Sign in'}
               </button>
@@ -222,7 +223,7 @@ export default function AdminLoginPage() {
                 setSetupEmail(email)
                 setError(null)
               }}
-              className="w-full text-xs text-muted hover:text-ink py-2"
+              className="w-full text-sm text-muted hover:text-ink min-h-[44px]"
             >
               Only used Google before? Set a password
             </button>
@@ -230,7 +231,7 @@ export default function AdminLoginPage() {
         )}
 
         <p className="text-center">
-          <Link href="/" prefetch={false} className="text-xs text-muted hover:text-ink">
+          <Link href="/" prefetch={false} className="text-sm text-muted hover:text-ink inline-flex min-h-[44px] items-center">
             &larr; Back to the shop
           </Link>
         </p>

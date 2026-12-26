@@ -15,20 +15,14 @@ header). Code: `lib/whatsapp.ts` (templates + sending),
   delivery failure (customer not on WhatsApp, template paused…) shows in the
   YCloud console under *WhatsApp → Messages*, not in the admin.
 
-Until `WHATSAPP_MODE=ycloud` is set the site runs in **mock mode**:
-messages are only printed to the server log. That is fine on previews and
-locally, but **on the live site (Vercel Production) checkout fails
-closed**: a verification code is always required there, and mock mode
-can't send one, so customers see "We can't send verification codes right
-now" and no order is placed.
+**Live site:** sends for real (`WHATSAPP_MODE=ycloud`) and takes orders
+**without** the checkout code (`PHONE_VERIFICATION=off`), because Meta has not
+approved the code message yet. Sim's *Confirm order*, the rate limits and the
+bot checks still stand between a wrong number and any packing.
 
-To test the whole flow on the live domain before WhatsApp works (no real
-customers yet), set **`ALLOW_PROD_MOCK=true`** in Vercel Production and
-redeploy: mock mode then works there (messages only logged, the checkout
-code shown on the page — add `PHONE_VERIFICATION=required` to click
-through the code step, otherwise it is skipped). Nothing on the shop
-shows that this is on, so don't forget it. **Delete `ALLOW_PROD_MOCK` and redeploy as soon as YCloud sending
-works.**
+Previews and local runs use **mock mode** by default: messages are only
+printed to the server log. Mock mode never works on the live site: if real
+sending is not set up there, checkout stays closed.
 
 ---
 
@@ -169,21 +163,26 @@ error) and has *Resend*. When `otp_verification` is approved, remove
 `PHONE_VERIFICATION` (unset = code required with `ycloud`) and check the
 code step too.
 
-## 5. Go live (Vercel Production)
-
-Only when Business Verification is done and **all five** templates are
-`APPROVED`:
+## 5. Live settings (Vercel Production)
 
 ```
 WHATSAPP_MODE=ycloud
 YCLOUD_API_KEY=<the key>
 YCLOUD_FROM_NUMBER=+60128664836
 WHATSAPP_TEMPLATE_LANG=en
+PHONE_VERIFICATION=off      # delete once otp_verification is APPROVED
 ```
 
-Delete `ALLOW_PROD_MOCK` (and `PHONE_VERIFICATION` / `WHATSAPP_MOCK_SHOW_CODE`
-if set — Production ignores them anyway). Redeploy, check the TEST MODE
-banner is gone, and place one real order through every step.
+A change only counts after a redeploy.
+
+### Later (not needed to take orders)
+
+1. **Checkout code:** finish Meta Business Verification (section 2), submit
+   the templates again, and when `otp_verification` is `APPROVED` delete
+   `PHONE_VERIFICATION` and redeploy.
+2. **DuitNow QR as a picture inside the message:** needs a new Utility
+   template with an image header, approved by Meta. Today the message has the
+   order, the total and a link to the page with the QR.
 
 ## 6. Settings reference (Vercel → Environment Variables)
 
@@ -194,9 +193,8 @@ banner is gone, and place one real order through every step.
 | `YCLOUD_FROM_NUMBER` | `+60128664836` — the connected sender number, E.164 |
 | `WHATSAPP_TEMPLATE_LANG` | `en` (the templates' language) |
 | `YCLOUD_WABA_ID` | `2506893919750922` — only for `scripts/ycloud-templates.ts`; not needed in Vercel |
-| `PHONE_VERIFICATION` | Previews / local only. Unset = ask for a code exactly when `ycloud` is on; `required` / `off` to force. **Ignored on Production, where a code is always required.** |
+| `PHONE_VERIFICATION` | Unset = ask for a code when `ycloud` is on; `required` / `off` to force. On Production `off` counts only together with `WHATSAPP_MODE=ycloud`; anything else asks for the code. |
 | `PUBLIC_SITE_URL` | Optional; links in messages. Production uses the real domain automatically. |
-| `ALLOW_PROD_MOCK` | **Temporary.** `true` = test mode on Production (mock WhatsApp, no banner). Delete once YCloud sending works. |
 
 ## 7. When a message fails
 

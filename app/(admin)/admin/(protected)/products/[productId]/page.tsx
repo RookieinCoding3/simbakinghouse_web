@@ -8,6 +8,7 @@ import { db } from '@/lib/firebase/config'
 import { useAdminSession } from '@/lib/admin/AdminSession'
 import { recordReads } from '@/lib/admin/readMetrics'
 import { PageSkeleton } from '@/components/admin/AdminShell'
+import { darkButton } from '@/components/admin/ui'
 
 const ProductForm = dynamic(() => import('@/components/admin/ProductForm'), { loading: () => <PageSkeleton /> })
 
@@ -41,7 +42,7 @@ export default function EditProductPage() {
     return (
       <div role="alert" className="py-12 text-center space-y-4">
         <p className="text-sm text-ink">Could not load this product.</p>
-        <button onClick={() => setAttempt((a) => a + 1)} className="bg-ink text-paper text-xs uppercase tracking-widest px-5 py-3">
+        <button onClick={() => setAttempt((a) => a + 1)} className={darkButton}>
           Retry
         </button>
       </div>

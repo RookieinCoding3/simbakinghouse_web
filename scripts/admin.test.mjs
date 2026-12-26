@@ -14,7 +14,7 @@ await db().collection('products').doc('tin').set({ name: 'Cake tin 8in', price: 
 // Live Orders pills: Pending = new / confirmed / awaiting payment.
 const EXPECT = {
   Pending: ['SBH-0101', 'SBH-0102'],
-  'Paid / Preparing': ['SBH-0103'],
+  'To pack': ['SBH-0103'],
   Ready: ['SBH-0104'],
   Completed: ['SBH-0105', 'OLD-03', 'OLD-09'],
   Cancelled: ['SBH-0106', 'OLD-01', 'OLD-02', 'OLD-04', 'OLD-08', 'OLD-10'],

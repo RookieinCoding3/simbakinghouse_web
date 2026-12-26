@@ -57,25 +57,11 @@ site works identically without it, just without this extra layer.
 ## 4. Order retention cleanup (Phase 5.5)
 
 `/privacy` promises orders are deleted 12 months after they're placed.
-`app/api/cron/cleanup-orders` implements the deletion; something still has
-to call it on a schedule.
+`app/api/cron/cleanup-orders` does it, called daily by Vercel (`vercel.json`).
+Both scheduled routes answer only to `Authorization: Bearer $CRON_SECRET`
+(`lib/server/cronAuth.ts`).
 
-1. Set a `CRON_SECRET` environment variable (any long random string) in
-   the deployment.
-2. **On Vercel**: `vercel.json` already schedules this route daily at
-   03:00. Vercel automatically sends `Authorization: Bearer $CRON_SECRET`
-   for cron invocations once that env var is set — nothing else to do.
-3. **Anywhere else**: point any external scheduler (a GitHub Actions cron
-   workflow, cron-job.org, a server crontab running `curl`) at
-   `https://<your-domain>/api/cron/cleanup-orders` with header
-   `Authorization: Bearer <CRON_SECRET>`, on whatever schedule you like
-   (daily is plenty). Running it by hand occasionally also satisfies the
-   spec's "or a documented manual step" alternative — it doesn't have to
-   be automated to start with.
-
-Without step 1 the route always returns 500 and deletes nothing — the
-retention promise in `/privacy` is not actually being kept until this is
-wired up.
+Without `CRON_SECRET` in Vercel they return 500 and do nothing.
 
 ## 5. Backups (on since 25 Dec 2026)
 

@@ -9,6 +9,7 @@ const sim = await createAdmin('sim@sbh.test', 'owner')
 const api = apiAs(sim.email)
 
 await db().collection('products').doc('legacy').set({ name: 'Bread flour 1kg', price: 6.5, category: 'Flour', inStock: true, stockCount: 10 })
+await db().collection('products').doc('ranout').set({ name: 'Cake board', price: 3, category: 'Tools', inStock: true })
 await db().collection('products').doc('ask').set({ name: 'Custom cake topper', category: 'Decorations', inStock: true })
 const rice = await createProduct(api, {
   name: 'Rice flour', category: 'Flour', baseUnit: 'kg', lowStockThresholdMilli: 1000, trackExpiry: false, barcodes: [],
@@ -89,10 +90,32 @@ await check('paid managed order: Cancel releases the hold', async () => {
   await page.getByRole('button', { name: 'Cancel order' }).click()
   await page.getByLabel(/Reason/).fill('Customer changed mind')
   await tap('Cancel & notify')
-  await page.getByText(/Cancelled — Customer changed mind/).waitFor()
+  await page.getByText(/Cancelled: Customer changed mind/).waitFor()
   await page.getByTestId('stock-state').filter({ hasText: 'released' }).waitFor()
   const i = await getDoc('inventory', rice)
   assert(i.reservedMilli === 0 && i.onHandMilli === 8000, JSON.stringify(i))
+})
+
+await check('cancel: ticking what ran out writes the reason and takes it off the shop; a counted product is named instead', async () => {
+  const [r] = await placeOrders([[{ productId: 'ranout', qty: 1 }, { productId: rice, sellUnitId: 'kg1', qty: 1 }]])
+  assert(r.status === 201, r.json.error)
+  await openOrder(r.json.orderId)
+  await page.getByRole('button', { name: 'Cancel order' }).click()
+  await page.getByLabel('Cake board').check()
+  assert((await page.getByLabel(/Reason/).inputValue()) === 'Cake board is out of stock', 'reason not written')
+  await page.getByLabel('Rice flour').check()
+  assert((await page.getByLabel(/Reason/).inputValue()) === 'Cake board and Rice flour are out of stock', 'reason not updated')
+  await tap('Cancel & notify')
+  await page.getByText(/Cancelled: Cake board and Rice flour are out of stock/).waitFor()
+  await page.getByText(/Rice flour still shows stock in the shop/).waitFor()
+  assert((await getDoc('products', 'ranout')).inStock === false, 'still sold')
+  assert((await getDoc('products', rice)).inStock !== false, 'counted product switched off')
+  const [again] = await placeOrders([[{ productId: 'ranout', qty: 1 }]])
+  assert(again.status === 409, `sold-out product ordered: ${again.status}`)
+  // Only products of that order can be switched off this way.
+  const [other] = await placeOrders([[{ productId: 'legacy', qty: 1 }]])
+  await api('POST', `/api/admin/orders/${other.json.orderId}/transition`, { to: 'cancelled', cancelReason: 'x', ranOut: ['ask'] })
+  assert((await getDoc('products', 'ask')).inStock === true, 'a product outside the order was switched off')
 })
 
 await check('short stock: Confirm order shows the server message and the short list; the order stays new', async () => {

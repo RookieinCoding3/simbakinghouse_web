@@ -54,10 +54,6 @@ export function availableMilli(s: ItemState) {
   return s.onHandMilli - s.reservedMilli
 }
 
-export function cloneState(s: ItemState): ItemState {
-  return { ...s, batches: s.batches.map((b) => ({ ...b })) }
-}
-
 /** First-expiry-first-out: soonest expiry first, then "no expiry set",
  *  oldest received first within each. */
 export function fefoOrder(batches: Batch[]): Batch[] {

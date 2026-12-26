@@ -137,7 +137,3 @@ export function useAdminProducts(enabled: boolean): StoreState {
   }, [enabled])
   return snapshot
 }
-
-export function getCachedProduct(id: string): AdminProduct | undefined {
-  return state.products?.find((p) => p.id === id)
-}

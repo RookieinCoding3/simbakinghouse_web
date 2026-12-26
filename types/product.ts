@@ -68,11 +68,6 @@ export interface PublicSellUnit {
   channel: 'online' | 'wholesale' | 'both'
 }
 
-export type BadgeType =
-  | 'beginner-friendly'
-  | 'sourdough-essential'
-  | 'sims-choice'
-
 export interface Category {
   id: string
   name: string
