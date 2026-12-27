@@ -279,6 +279,28 @@ await check('SEO: /location 308 → /visit; sitemap lists products and categorie
   assert((await fetch(`${BASE_URL}/category/no-such-aisle`)).status === 404, 'unknown category not 404')
 })
 
+await check('wrong links: our own page with a way back, and a real 404 for Google (also for a product that is gone)', async () => {
+  for (const path of ['/no-such-page', '/a/b/c', '/products/no-such-product', '/bake/no-such-bake', '/admin/no-such-page']) {
+    const r = await fetch(`${BASE_URL}${path}`)
+    const html = await r.text()
+    assert(r.status === 404 && html.includes('find this page') && /name="robots" content="noindex/.test(html), `${path}: ${r.status}`)
+  }
+  assert((await fetch(`${BASE_URL}/products`)).status === 200, 'shop page')
+  for (const width of [375, 1440]) {
+    const page = await newPage(width)
+    await page.goto(`${BASE_URL}/no-such-page`)
+    await page.getByRole('heading', { name: "We can't find this page." }).waitFor()
+    assert(/^Page not found/.test(await page.title()), await page.title())
+    await noSidewaysScroll(page)
+    await sleep(800)
+    await page.screenshot({ path: `${SHOTS}/404-${width}.png` })
+    await page.getByRole('link', { name: 'Go to the shop' }).click()
+    await page.waitForURL(/\/products$/)
+    await page.getByTestId('product-card').first().waitFor()
+    await page.context().close()
+  }
+})
+
 await check('SEO: product page has Product + Offer (MYR) + breadcrumbs; /visit has Store with the map pin and FAQPage matching the page', async () => {
   const jsonLd = (html) => [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].flatMap((m) => JSON.parse(m[1])['@graph'] ?? [])
   const shop = await (await fetch(`${BASE_URL}/products`)).text()
