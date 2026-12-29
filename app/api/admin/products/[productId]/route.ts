@@ -4,6 +4,7 @@ import { requireAdmin } from '@/lib/server/adminAuth'
 import { parseProductInput } from '@/lib/server/productInput'
 import { saveProduct } from '@/lib/server/saveProduct'
 import { readJson, handleRouteError } from '@/lib/server/http'
+import { refreshShop } from '@/lib/server/refreshShop'
 
 export const runtime = 'nodejs'
 
@@ -15,6 +16,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   try {
     const input = parseProductInput(await readJson(request))
     await getAdminDb().runTransaction((tx) => saveProduct(tx, auth.caller, productId, input, 'update'))
+    refreshShop()
     return NextResponse.json({ ok: true, id: productId })
   } catch (error) {
     return handleRouteError('admin/products/update', error, 'Could not save. Check your connection and try again.')

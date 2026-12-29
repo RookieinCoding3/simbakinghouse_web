@@ -76,6 +76,7 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
   const [ranOut, setRanOut] = useState<string[]>([])
   const [showCancelForm, setShowCancelForm] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [doing, setDoing] = useState<OrderStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [short, setShort] = useState<ShortItem[]>([])
@@ -143,12 +144,16 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
   // Every status change goes through the server, which moves stock in the
   // same transaction and sends the customer's WhatsApp message after it.
   const updateStatus = async (to: OrderStatus, extra: Record<string, unknown> = {}, done?: string) => {
+    const from = order.status
     setBusy(true)
+    setDoing(to)
     setError(null)
     setNotice(null)
     setShort([])
     try {
       const r = await adminFetch<StepResult>(`/api/admin/orders/${encodeURIComponent(docId)}/transition`, { method: 'POST', body: JSON.stringify({ to, ...extra }) })
+      // Saved: show the next step now, even if the live update is still on its way.
+      setOrder((cur) => (cur && cur.status === from ? { ...cur, status: to, ...(to === 'paid' && { paymentStatus: 'verified' as const }) } : cur))
       notifyAdminChanged()
       const notes = [done]
       if (r.message?.ok && r.message.mode !== 'mock') notes.push('WhatsApp sent.')
@@ -164,6 +169,7 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
       return false
     } finally {
       setBusy(false)
+      setDoing(null)
     }
   }
 
@@ -342,7 +348,7 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
             disabled={busy}
             className={cn(goButton, big)}
           >
-            Accept
+            {doing === 'confirmed' ? 'Accepting…' : 'Accept'}
           </button>
         </div>
       )}
@@ -350,7 +356,7 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
       {toConfirm && (
         <section className="space-y-2" aria-label="Confirm">
           <button onClick={() => updateStatus('confirmed', {}, 'Confirmed. The customer can now pay.')} disabled={busy} className={cn(goButton, big)} data-testid="confirm-order">
-            Confirm order
+            {doing === 'confirmed' ? 'Confirming…' : 'Confirm order'}
           </button>
           <p className="text-sm text-muted">Check the items are on the shelf first. The customer is then asked to pay {formatRM(total)}. If something is missing, cancel below with the reason.</p>
         </section>
@@ -385,21 +391,21 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
             className={cn(order.receiptPath ? goButton : lineButton, big)}
             data-testid="verify-payment"
           >
-            Verify payment
+            {doing === 'paid' ? 'Verifying…' : 'Verify payment'}
           </button>
         </section>
       )}
 
       {order.status === 'paid' && (
         <button onClick={() => updateStatus('ready', {}, 'Marked ready. The pickup QR is on the customer’s order page.')} disabled={busy} className={cn(goButton, big)} data-testid="mark-ready">
-          Mark ready &amp; notify
+          {doing === 'ready' ? 'Telling the customer…' : <>Mark ready &amp; notify</>}
         </button>
       )}
 
       {order.status === 'ready' && (
         <div className="space-y-4">
           <button onClick={() => updateStatus('collected', {}, 'Collected. Thank you!')} disabled={busy} className={cn(goButton, big)} data-testid="mark-collected">
-            Mark collected
+            {doing === 'collected' ? 'Saving…' : 'Mark collected'}
           </button>
           <div className={cn(card, 'flex items-center gap-4 p-4')}>
             <PickupQr orderId={order.orderId} size={96} />
@@ -496,7 +502,7 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
               disabled={busy}
               className={dangerButton}
             >
-              Cancel &amp; notify
+              {doing === 'cancelled' ? 'Cancelling…' : <>Cancel &amp; notify</>}
             </button>
           </div>
         </section>

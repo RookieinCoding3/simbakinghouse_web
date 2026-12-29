@@ -6,6 +6,7 @@ import { writeAudit } from '@/lib/server/audit'
 import { StockSession, opAlreadyDone, claimOp, SHOP_ID } from '@/lib/server/stock'
 import { count } from '@/lib/inventory/engine'
 import { readJson, handleRouteError, isOpId, isMilli } from '@/lib/server/http'
+import { refreshShop } from '@/lib/server/refreshShop'
 
 export const runtime = 'nodejs'
 
@@ -65,6 +66,7 @@ export async function POST(request: NextRequest) {
       writeAudit(tx, auth.caller, { action: 'stock.countSession', entityType: 'stock', entityId: opId, before: null, after: { applied, drafts, changes } })
       return { duplicate: false, applied, drafts }
     })
+    refreshShop()
     return NextResponse.json({ ok: true, ...result })
   } catch (error) {
     return handleRouteError('admin/stock/count', error)

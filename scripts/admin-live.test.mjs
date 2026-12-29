@@ -210,6 +210,38 @@ await check('new order and new receipt alerts appear without a refresh', async (
   await ipad.getByTestId('order-alerts').getByText(/Receipt uploaded for SBH-0102/).waitFor({ timeout: 10000 })
 })
 
+await check('Today: two orders confirmed one after another; each shows it is working and moves on by itself', async () => {
+  const t = new Date().toISOString()
+  for (const id of ['SBH-0111', 'SBH-0112']) await d.collection('orders').doc(id).set(order(id, { customerName: `Quick ${id}`, customerPhone: '60175550000', phoneLast4: '0000', createdAt: t, updatedAt: t }))
+  const page = await ipad.context().newPage()
+  await page.goto(`${BASE_URL}/admin/overview`)
+  const card = (id) => page.getByTestId('queue-order').filter({ hasText: id })
+  await card('SBH-0112').first().waitFor({ timeout: 15000 })
+  await page.route('**/transition', async (r) => { await new Promise((f) => setTimeout(f, 700)); await r.continue() })
+  // The full reload is held back: the cards must move without it.
+  await page.route('**/api/admin/dashboard', () => {})
+  await card('SBH-0111').getByTestId('queue-confirm').click()
+  await card('SBH-0112').getByTestId('queue-confirm').click()
+  assert((await page.getByText('Confirming…').count()) === 2, 'both should be working')
+  await card('SBH-0111').getByTestId('queue-remind').waitFor({ timeout: 10000 })
+  await card('SBH-0112').getByTestId('queue-remind').waitFor({ timeout: 10000 })
+  await page.close()
+  for (const id of ['SBH-0111', 'SBH-0112']) await d.collection('orders').doc(id).delete()
+})
+
+await check('Verify payment says it is working, then shows the next step', async () => {
+  const t = new Date().toISOString()
+  await d.collection('orders').doc('SBH-0113').set(order('SBH-0113', { status: 'confirmed', confirmedTotal: 25.9, confirmedTotalSen: 2590, customerName: 'Quick pay', customerPhone: '60175550000', phoneLast4: '0000', createdAt: t, updatedAt: t }))
+  const page = await ipad.context().newPage()
+  await page.goto(`${BASE_URL}/admin/orders/SBH-0113`)
+  await page.route('**/transition', async (r) => { await new Promise((f) => setTimeout(f, 700)); await r.continue() })
+  await page.getByTestId('verify-payment').click()
+  await page.getByText('Verifying…').waitFor({ timeout: 500 })
+  await page.getByTestId('mark-ready').waitFor({ timeout: 10000 })
+  await page.close()
+  await d.collection('orders').doc('SBH-0113').delete()
+})
+
 await check('"Afternoon pickup today" switch turns today\'s afternoon on and off', async () => {
   await ipad.getByTestId('afternoon-today').click()
   await waitForDoc('settings', 'shop', (s) => (s.pickup?.afternoonDates ?? []).includes(kl(0)))
@@ -223,6 +255,56 @@ await check('Products: best-seller star', async () => {
   await row.getByTestId('best-toggle').click()
   await waitForDoc('products', 'co-butter', (p) => p.isBestSeller === true && p.featured === true)
   await ipad.screenshot({ path: `${OUT}/05-ipad-products.png` })
+})
+
+const shopHtml = async () => (await fetch(`${BASE_URL}/products`)).text()
+
+await check('several products can be switched one after another, without waiting', async () => {
+  const star = (name) => ipad.locator('li', { hasText: name }).getByTestId('best-toggle')
+  const flourWas = (await d.collection('products').doc('co-flour').get()).get('isBestSeller') === true
+  const pressed = (name, on) => ipad.locator('li', { hasText: name }).locator(`[data-testid="best-toggle"][aria-pressed="${on}"]`).waitFor({ timeout: 1000 })
+  await star('Butter block').click()
+  await star('Bread flour 1kg').click()
+  await pressed('Butter block', false)
+  await pressed('Bread flour 1kg', !flourWas)
+  await waitForDoc('products', 'co-butter', (p) => p.isBestSeller === false)
+  await waitForDoc('products', 'co-flour', (p) => p.isBestSeller === !flourWas)
+  await star('Bread flour 1kg').click()
+  await waitForDoc('products', 'co-flour', (p) => p.isBestSeller === flourWas)
+})
+
+await check('saving a product shows in the shop straight away, not 5 minutes later', async () => {
+  assert(!(await shopHtml()).includes('Butter block fresh'), 'new name already there')
+  await ipad.locator('li', { hasText: 'Butter block' }).getByRole('link').first().click()
+  await ipad.getByLabel('Name', { exact: true }).fill('Butter block fresh')
+  await ipad.getByRole('button', { name: 'Save product' }).click()
+  await ipad.waitForURL('**/admin/products')
+  assert((await shopHtml()).includes('Butter block fresh'), 'shop still shows the old product')
+  await d.collection('products').doc('co-butter').update({ name: 'Butter block' })
+})
+
+await check('the switches in the product list also refresh the shop; strangers cannot ask for it', async () => {
+  const answered = ipad.waitForResponse('**/api/admin/shop/refresh')
+  await ipad.locator('li', { hasText: 'Butter block' }).getByRole('button', { name: 'In stock' }).click()
+  assert((await answered).status() === 200, 'refresh failed')
+  assert(!(await shopHtml()).includes('Butter block fresh'), 'shop was not refreshed')
+  await ipad.locator('li', { hasText: 'Butter block' }).getByRole('button', { name: 'Out of stock' }).click()
+  await waitForDoc('products', 'co-butter', (p) => p.inStock === true)
+  assert((await fetch(`${BASE_URL}/api/admin/shop/refresh`, { method: 'POST' })).status === 401, 'open to anyone')
+})
+
+await check('Products opens at once when the admin is opened again, even while the database is slow', async () => {
+  const again = await ipad.context().newPage()
+  let hold = true
+  await again.route(/documents:runQuery|Listen\/channel/, async (r) => {
+    while (hold) await new Promise((f) => setTimeout(f, 100))
+    await r.continue().catch(() => {})
+  })
+  await again.goto(`${BASE_URL}/admin/products`)
+  await again.getByText('Butter block').first().waitFor({ timeout: 8000 })
+  await again.getByText('Refreshing…').waitFor()
+  hold = false
+  await again.close()
 })
 
 await check('product price is required for online sizes', async () => {

@@ -1,6 +1,6 @@
 # Progress
 
-Updated 26 Dec 2026.
+Updated 29 Dec 2026.
 
 ## The order flow (the rule everything else follows)
 
@@ -22,6 +22,18 @@ confirmed yet, or with a receipt, are never closed by themselves.
 
 Cancelling because something ran out: tick the item, and the shop stops
 selling it (a counted item is named instead, so its count can be corrected).
+
+## Speed (29 Dec 2026, after the owner's first days of use)
+
+- The server runs in Singapore (`regions` in `vercel.json`), beside the
+  database. It was in the USA, so every tap crossed the world several times.
+- Saving in the admin refreshes the shop at once (`lib/server/refreshShop.ts`);
+  before, a change could take 5 minutes to show. New save routes must call it.
+- The product list is kept on the device and uses small photos (`lib/admin/thumb.ts`).
+- Order buttons say what they are doing, several orders can be handled at the
+  same time, and each moves on as soon as it is saved.
+
+## Finding an order again
 
 A customer who leaves the order page gets back to it from the strip under
 the header, or **Your orders** (footer, or the person icon). No account: the

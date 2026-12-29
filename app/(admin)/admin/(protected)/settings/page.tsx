@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { ref, getDownloadURL } from 'firebase/storage'
+import { refreshShopSoon } from '@/lib/admin/refreshShop'
 import { fetchShopSettings, saveShopSettings } from '@/lib/firebase/settings'
 import { uploadDuitNowQr, storage } from '@/lib/firebase/storage'
 import { normalizeMyPhone } from '@/lib/phone'
@@ -108,6 +109,7 @@ export default function StoreSettingsPage() {
         setQrFile(null)
       }
       setSaved(true)
+      refreshShopSoon()
     } catch {
       setError('Could not save. Check your connection and try again.')
     } finally {

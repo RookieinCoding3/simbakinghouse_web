@@ -10,8 +10,9 @@ import { readStockConfig, readPublicSellUnits, type StockConfig, type SellUnit, 
 // The admin root layout never unmounts while Sim moves between tabs, so
 // this module-level store lives exactly as long as the session: the first
 // visit reads every product once, after that only changed docs are read.
-// A sessionStorage snapshot paints the list instantly on reload
-// (stale-while-revalidate) while the live listener catches up.
+// A localStorage snapshot (public product fields only, wiped on sign-out)
+// paints the list instantly whenever the admin is opened again, while the
+// live listener catches up.
 
 export interface AdminProduct {
   id: string
@@ -37,7 +38,7 @@ interface StoreState {
   stale: boolean
 }
 
-const CACHE_KEY = 'sbh-admin-products-v3'
+const CACHE_KEY = 'sbh-admin-products-v4'
 
 let state: StoreState = { products: null, status: 'idle', stale: false }
 const listeners = new Set<() => void>()
@@ -70,7 +71,7 @@ function normalize(id: string, data: Record<string, unknown>): AdminProduct {
 
 function hydrateFromCache() {
   try {
-    const raw = sessionStorage.getItem(CACHE_KEY)
+    const raw = localStorage.getItem(CACHE_KEY)
     if (!raw) return
     const products = JSON.parse(raw) as AdminProduct[]
     if (Array.isArray(products)) emit({ products, stale: true })
@@ -80,7 +81,7 @@ function hydrateFromCache() {
 function persist(products: AdminProduct[]) {
   try {
     // `raw` can hold Firestore Timestamps etc. — only cache the display fields.
-    sessionStorage.setItem(CACHE_KEY, JSON.stringify(products.map(({ raw: _raw, ...rest }) => ({ ...rest, raw: {} }))))
+    localStorage.setItem(CACHE_KEY, JSON.stringify(products.map(({ raw: _raw, ...rest }) => ({ ...rest, raw: {} }))))
   } catch {}
 }
 
@@ -110,7 +111,7 @@ export function resetProductsStore() {
   unsubscribe?.()
   unsubscribe = null
   try {
-    sessionStorage.removeItem(CACHE_KEY)
+    localStorage.removeItem(CACHE_KEY)
   } catch {}
   state = { products: null, status: 'idle', stale: false }
   listeners.forEach((l) => l())

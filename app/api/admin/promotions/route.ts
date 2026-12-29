@@ -4,6 +4,7 @@ import { requireAdmin } from '@/lib/server/adminAuth'
 import { writeAudit } from '@/lib/server/audit'
 import { Refused, handleRouteError, readJson } from '@/lib/server/http'
 import { parsePromo, parsePromotions, PromoError } from '@/lib/promotions/validate'
+import { refreshShop } from '@/lib/server/refreshShop'
 
 export const runtime = 'nodejs'
 
@@ -48,6 +49,7 @@ export async function POST(request: NextRequest) {
       writeAudit(tx, auth.caller, { action: 'promotions.add', entityType: 'settings', entityId: 'promotions', before: { count: kept.length }, after: { id: promo.id, name: promo.name } })
       return next
     })
+    refreshShop()
     return NextResponse.json({ ok: true, promos })
   } catch (error) {
     return handleRouteError('admin/promotions/post', error, 'Could not save. Check your connection and try again.')
@@ -78,6 +80,7 @@ export async function PUT(request: NextRequest) {
         after: { count: parsed.promos.length, live: parsed.promos.filter((p) => p.active).map((p) => p.name) },
       })
     })
+    refreshShop()
     return NextResponse.json({ ok: true, promos: parsed.promos })
   } catch (error) {
     return handleRouteError('admin/promotions/put', error, 'Could not save. Check your connection and try again.')

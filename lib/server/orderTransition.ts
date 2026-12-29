@@ -3,6 +3,7 @@ import { getAdminDb } from '@/lib/firebase/admin'
 import type { AdminCaller } from '@/lib/server/adminAuth'
 import { withContentionRetry } from '@/lib/server/contention'
 import { writeAudit } from '@/lib/server/audit'
+import { refreshShop } from '@/lib/server/refreshShop'
 import { StockSession } from '@/lib/server/stock'
 import { reserve, release, deduct } from '@/lib/inventory/engine'
 import { MILLI, formatQty } from '@/lib/inventory/units'
@@ -274,6 +275,7 @@ export async function transitionOrder({ orderId, to, caller, baseUrl, confirmedT
     })
     return { unchanged: false, recount }
   }))
+  if (!result.unchanged && to === 'cancelled' && ranOut.length) refreshShop()
   const message = MESSAGE_FOR[to]
   if (result.unchanged || !message) return { ...result, message: null }
   const sending = notifyOrder(orderId, message, baseUrl)

@@ -1,5 +1,6 @@
 'use client'
 
+import { thumb } from '@/lib/admin/thumb'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useAdminSession } from '@/lib/admin/AdminSession'
@@ -91,7 +92,7 @@ export default function DraftsPage() {
                 >
                   {d.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element -- Storage download URL
-                    <img src={d.imageUrl} alt="" className="w-12 h-12 rounded-lg object-cover" />
+                    <img src={thumb(d.imageUrl)} alt="" className="w-12 h-12 rounded-lg object-cover" />
                   ) : (
                     <span className="w-12 h-12 rounded-lg bg-sand inline-block" />
                   )}

@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { db } from '@/lib/firebase/config'
 import { useAdminSession } from '@/lib/admin/AdminSession'
+import { useAdminProducts } from '@/lib/admin/productsStore'
 import { recordReads } from '@/lib/admin/readMetrics'
 import { PageSkeleton } from '@/components/admin/AdminShell'
 import { darkButton } from '@/components/admin/ui'
@@ -15,9 +16,18 @@ const ProductForm = dynamic(() => import('@/components/admin/ProductForm'), { lo
 export default function EditProductPage() {
   const params = useParams<{ productId: string }>()
   const { user } = useAdminSession()
+  // Coming from the list, the product is already here: open it at once.
+  const { products, status, stale } = useAdminProducts(!!user)
+  const listed = status === 'ready' && !stale ? products?.find((p) => p.id === params.productId) : undefined
   const [product, setProduct] = useState<{ id: string; data: Record<string, unknown> } | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    if (!listed) return
+    setProduct((cur) => cur ?? { id: listed.id, data: listed.raw })
+    setState((s) => (s === 'loading' ? 'ready' : s))
+  }, [listed])
 
   useEffect(() => {
     if (!user) return

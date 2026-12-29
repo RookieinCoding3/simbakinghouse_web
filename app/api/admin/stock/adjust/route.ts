@@ -5,6 +5,7 @@ import { writeAudit } from '@/lib/server/audit'
 import { StockSession, opAlreadyDone, claimOp } from '@/lib/server/stock'
 import { add, deduct, count } from '@/lib/inventory/engine'
 import { Refused, readJson, handleRouteError, isOpId, isMilli, isIsoDate } from '@/lib/server/http'
+import { refreshShop } from '@/lib/server/refreshShop'
 
 export const runtime = 'nodejs'
 
@@ -66,6 +67,7 @@ export async function POST(request: NextRequest) {
       })
       return { duplicate: false, onHandMilli: it.state.onHandMilli, reservedMilli: it.state.reservedMilli, stockStatus: status }
     })
+    refreshShop()
     return NextResponse.json({ ok: true, ...result })
   } catch (error) {
     return handleRouteError('admin/stock/adjust', error)

@@ -12,6 +12,7 @@ import { useAdminProducts } from '@/lib/admin/productsStore'
 import { EXPIRY_ON } from '@/lib/admin/expiry'
 import { inventoryStore } from '@/lib/admin/collectionStore'
 import { recordReads } from '@/lib/admin/readMetrics'
+import { thumb } from '@/lib/admin/thumb'
 import { newOpId } from '@/lib/admin/opId'
 import { readPublicSellUnits, readStockConfig, normalizeSellUnit, type Channel, type SellUnit } from '@/lib/inventory/catalog'
 import { BASE_UNITS, formatQty, milliToString, parseQtyToMilli } from '@/lib/inventory/units'
@@ -287,7 +288,7 @@ export default function ProductForm({ productId, initial }: ProductFormProps) {
           <label htmlFor="photo" className={labelCls}>Photo</label>
           {imageUrl && !photoFile && (
             // eslint-disable-next-line @next/next/no-img-element -- admin preview of an existing Storage URL
-            <img src={imageUrl} alt="" className="w-24 h-24 rounded-xl object-cover border border-line mb-3" />
+            <img src={thumb(imageUrl, 256)} alt="" className="w-24 h-24 rounded-xl object-cover border border-line mb-3" />
           )}
           <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)} className="block w-full text-sm text-ink/70" />
         </div>

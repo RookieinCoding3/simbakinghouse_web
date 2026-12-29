@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useAdminSession } from '@/lib/admin/AdminSession'
 import { adminFetch, AdminApiError } from '@/lib/admin/api'
@@ -64,17 +64,22 @@ export default function AdminDashboard() {
   const [error, setError] = useState<string | null>(null)
   const [receiveFor, setReceiveFor] = useState<string | null | undefined>(undefined) // undefined = closed, null = choose product
   const [only, setOnly] = useState<Todo | null>(null)
-  const [busy, setBusy] = useState<string | null>(null)
+  const [busy, setBusy] = useState<string[]>([])
   const [actionError, setActionError] = useState<string | null>(null)
   const [done, setDone] = useState<{ text: string; docId?: string } | null>(null)
 
+  const asked = useRef(0)
+
   const load = useCallback(() => {
+    const n = ++asked.current
     adminFetch<Dashboard>('/api/admin/dashboard')
       .then((d) => {
+        // Asked before the last change: a newer answer is coming.
+        if (n !== asked.current) return
         setData(d)
         setError(null)
       })
-      .catch((e) => setError(e instanceof AdminApiError ? e.message : 'Could not load the dashboard.'))
+      .catch((e) => n === asked.current && setError(e instanceof AdminApiError ? e.message : 'Could not load the dashboard.'))
   }, [])
 
   useEffect(() => {
@@ -89,7 +94,7 @@ export default function AdminDashboard() {
   }, [user, load])
 
   const act = async (o: QueueOrder, run: () => Promise<{ text: string; docId?: string }>) => {
-    setBusy(o.docId)
+    setBusy((b) => [...b, o.docId])
     setActionError(null)
     setDone(null)
     try {
@@ -98,13 +103,15 @@ export default function AdminDashboard() {
     } catch (e) {
       setActionError(`${o.orderId}: ${e instanceof AdminApiError ? e.message : 'could not update. Try again.'}`)
     } finally {
-      setBusy(null)
+      setBusy((b) => b.filter((id) => id !== o.docId))
     }
   }
 
   const step = (o: QueueOrder, to: string) =>
     act(o, async () => {
       const r = await adminFetch<{ message: { ok: boolean; mode: string } | null }>(`/api/admin/orders/${encodeURIComponent(o.docId)}/transition`, { method: 'POST', body: JSON.stringify({ to }) })
+      // Saved: move the card to its next list now; the full reload follows.
+      setData((d) => d && { ...d, queue: d.queue.flatMap((q) => (q.docId !== o.docId ? [q] : to === 'collected' ? [] : [{ ...q, status: to, ...(r.message && to === 'confirmed' && { askedToPay: { at: new Date().toISOString(), ok: r.message.ok } }) }])) })
       const what = `${o.orderId} ${to === 'confirmed' ? 'confirmed' : to === 'ready' ? 'is ready' : 'collected'}.`
       if (!r.message) return { text: what }
       if (r.message.ok && r.message.mode !== 'mock') return { text: `${what} WhatsApp sent to ${o.customerName}.` }
@@ -206,7 +213,7 @@ export default function AdminDashboard() {
               </div>
               {byTodo(t.key).length === 0 && <p className="text-[15px] text-muted bg-white border border-line rounded-2xl p-5">{t.empty}</p>}
               {byTodo(t.key).map((o) => (
-                <QueueCard key={o.docId} order={o} todo={t.key} busy={busy === o.docId} onStep={step} onRemind={remind} />
+                <QueueCard key={o.docId} order={o} todo={t.key} busy={busy.includes(o.docId)} onStep={step} onRemind={remind} />
               ))}
             </section>
           ))}

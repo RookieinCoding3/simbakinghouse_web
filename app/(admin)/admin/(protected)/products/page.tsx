@@ -7,6 +7,8 @@ import { db } from '@/lib/firebase/config'
 import { cn } from '@/lib/utils/cn'
 import { useAdminSession } from '@/lib/admin/AdminSession'
 import { useAdminProducts, retryProducts, type AdminProduct } from '@/lib/admin/productsStore'
+import { refreshShopSoon } from '@/lib/admin/refreshShop'
+import { thumb } from '@/lib/admin/thumb'
 import { formatSen } from '@/lib/money'
 import { darkButton, field, lineButton } from '@/components/admin/ui'
 
@@ -24,7 +26,7 @@ export default function AdminProductsPage() {
   const { user } = useAdminSession()
   const { products, status, stale } = useAdminProducts(!!user)
   const [search, setSearch] = useState('')
-  const [togglingId, setTogglingId] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [bestOnly, setBestOnly] = useState(false)
 
   const filtered = useMemo(() => {
@@ -35,28 +37,20 @@ export default function AdminProductsPage() {
     return list.filter((p) => p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q))
   }, [products, search, bestOnly])
 
+  // The live list shows a tap at once and takes it back if saving fails, so
+  // several products can be switched one after another without waiting.
+  const save = async (product: AdminProduct, change: Record<string, boolean>) => {
+    setError(null)
+    try {
+      await updateDoc(doc(db, 'products', product.id), change)
+      refreshShopSoon()
+    } catch {
+      setError(`${product.name} was not saved. Check your connection and try again.`)
+    }
+  }
   // `featured` is the older name for the same flag: kept in step.
-  const toggleBest = async (id: string, isBest: boolean) => {
-    setTogglingId(id)
-    try {
-      await updateDoc(doc(db, 'products', id), { isBestSeller: !isBest, featured: !isBest })
-    } catch {
-      // The live listener keeps the list in sync with reality either way.
-    } finally {
-      setTogglingId(null)
-    }
-  }
-
-  const toggleStock = async (id: string, inStock: boolean) => {
-    setTogglingId(id)
-    try {
-      await updateDoc(doc(db, 'products', id), { inStock: !inStock })
-    } catch {
-      // The live listener keeps the list in sync with reality either way.
-    } finally {
-      setTogglingId(null)
-    }
-  }
+  const toggleBest = (p: AdminProduct) => save(p, { isBestSeller: !p.isBestSeller, featured: !p.isBestSeller })
+  const toggleStock = (p: AdminProduct) => save(p, { inStock: !p.inStock })
 
   return (
     <div>
@@ -104,14 +98,17 @@ export default function AdminProductsPage() {
 
       {products && (
         <>
+          {error && <p role="alert" className="text-[15px] text-[#B42318] bg-[#FEF3F2] rounded-xl px-4 py-3 mb-3">{error}</p>}
           {stale && <p className="text-[11px] text-muted mb-2">Refreshing…</p>}
           {filtered.length === 0 && <p className="text-sm text-muted py-6">No products match.</p>}
           <ul className="bg-white border border-line rounded-2xl divide-y divide-line">
             {filtered.map((product) => (
               <li key={product.id} className="flex items-center gap-2 sm:gap-3 p-3 sm:px-4">
-                {/* eslint-disable-next-line @next/next/no-img-element -- small admin thumbnail, loaded straight from Storage, not via Vercel */}
+                {/* eslint-disable-next-line @next/next/no-img-element -- already a small cached copy */}
                 <img
-                  src={product.imageUrl}
+                  src={thumb(product.imageUrl)}
+                  width={48}
+                  height={48}
                   alt=""
                   loading="lazy"
                   decoding="async"
@@ -126,8 +123,8 @@ export default function AdminProductsPage() {
                   </p>
                 </Link>
                 <button
-                  onClick={() => toggleBest(product.id, product.isBestSeller)}
-                  disabled={togglingId === product.id || stale}
+                  onClick={() => toggleBest(product)}
+                  disabled={stale}
                   aria-pressed={product.isBestSeller}
                   aria-label={product.isBestSeller ? `${product.name}: best seller (tap to remove)` : `Mark ${product.name} as a best seller`}
                   title="Best seller"
@@ -151,8 +148,8 @@ export default function AdminProductsPage() {
                   </Link>
                 ) : (
                   <button
-                    onClick={() => toggleStock(product.id, product.inStock)}
-                    disabled={togglingId === product.id || stale}
+                    onClick={() => toggleStock(product)}
+                    disabled={stale}
                     className={cn(
                       'rounded-xl min-h-[44px] w-[104px] text-sm font-semibold flex-shrink-0 transition-colors disabled:opacity-50',
                       product.inStock ? 'bg-[#E7F3EC] text-[#1F5E3B]' : 'bg-[#FEF3F2] text-[#B42318]'

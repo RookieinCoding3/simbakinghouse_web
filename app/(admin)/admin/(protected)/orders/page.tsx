@@ -26,6 +26,7 @@ import { cn } from '@/lib/utils/cn'
 import { useAdminSession } from '@/lib/admin/AdminSession'
 import { recordReads } from '@/lib/admin/readMetrics'
 import { testFault } from '@/lib/admin/testHooks'
+import { refreshShopSoon } from '@/lib/admin/refreshShop'
 import { loadCachedOrders, saveCachedOrders } from '@/lib/admin/ordersCache'
 import { normalizeOrder, formatRM, GROUP_STATUSES, type AdminOrder, type OrderGroup } from '@/lib/admin/normalizeOrder'
 import { normalizeMyPhone, formatMyPhone } from '@/lib/phone'
@@ -405,6 +406,7 @@ function AfternoonToday() {
     setBusy(true)
     try {
       await setDoc(doc(db, 'settings', 'shop'), { pickup: { afternoonDates: on ? arrayRemove(today) : arrayUnion(today) } }, { merge: true })
+      refreshShopSoon()
     } finally {
       setBusy(false)
     }

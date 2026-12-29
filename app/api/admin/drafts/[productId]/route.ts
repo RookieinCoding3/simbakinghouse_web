@@ -5,6 +5,7 @@ import { requireAdmin } from '@/lib/server/adminAuth'
 import { writeAudit } from '@/lib/server/audit'
 import { draftProblems, parseDraftCompletion } from '@/lib/server/draftInput'
 import { Refused, handleRouteError, readJson } from '@/lib/server/http'
+import { refreshShop } from '@/lib/server/refreshShop'
 
 export const runtime = 'nodejs'
 
@@ -62,6 +63,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         after: { ...after, ...(input.costSen !== null && { costPerUnitSen: input.costSen }) },
       })
     })
+    refreshShop()
     return NextResponse.json({ ok: true, id: productId })
   } catch (error) {
     return handleRouteError('admin/drafts/complete', error, 'Could not save. Check your connection and try again.')

@@ -1,5 +1,6 @@
 'use client'
 
+import { thumb } from '@/lib/admin/thumb'
 import { useMemo, useState } from 'react'
 import type { AdminProduct } from '@/lib/admin/productsStore'
 import { GOES_WITH_MAX } from '@/lib/storefront/goesWith'
@@ -33,7 +34,7 @@ export default function GoesWellWith({ products, value, onChange }: { products: 
             return (
               <li key={id} className="flex items-center gap-3 py-2">
                 {/* eslint-disable-next-line @next/next/no-img-element -- product thumbnails (Storage or placeholder) */}
-                <img src={p?.imageUrl || '/images/placeholder-product.jpg'} alt="" className="w-11 h-11 rounded-lg object-cover border border-line shrink-0" />
+                <img src={thumb(p?.imageUrl || '/images/placeholder-product.jpg')} alt="" className="w-11 h-11 rounded-lg object-cover border border-line shrink-0" />
                 <span className="flex-1 min-w-0 text-[15px] text-ink">
                   {p?.name ?? 'Product no longer in the list'}
                   {p && p.sellUnits.length > 1 && <span className="block text-[13px] text-muted">Has several sizes: shown on the product page, not in the bag.</span>}
@@ -76,7 +77,7 @@ export default function GoesWellWith({ products, value, onChange }: { products: 
                     className="w-full flex items-center gap-3 px-3 py-2 min-h-[52px] text-left text-[15px] text-ink hover:bg-sand"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element -- product thumbnails (Storage or placeholder) */}
-                    <img src={p.imageUrl} alt="" className="w-9 h-9 rounded-lg object-cover border border-line shrink-0" />
+                    <img src={thumb(p.imageUrl)} alt="" className="w-9 h-9 rounded-lg object-cover border border-line shrink-0" />
                     <span className="flex-1 min-w-0">{p.name}</span>
                     <span className="text-sm font-semibold">Add</span>
                   </button>
