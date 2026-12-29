@@ -40,6 +40,29 @@ selling it (a counted item is named instead, so its count can be corrected).
   `liveQuery` / `liveDoc` from there, not `onSnapshot`.
 - iPad: an order stays open after its step instead of jumping to the next one.
 
+## Twice, or all at once (29 Dec 2026)
+
+Checked by `npm run test:busy` and the last check in `scripts/rate-limit.test.mts`.
+
+- **Same order sent twice** (double tap, lost answer, reload): one order. The
+  checkout page sends a code with each attempt (`lib/cart/orderRequest.ts`);
+  the server keeps it in `orderRequests` and answers with the order it already
+  made (`lib/server/orderRequest.ts`).
+- **A crowd:** 60 new orders a minute for the whole shop (`GLOBAL_MAX`). The
+  rest are told at once to try again in a minute; their bag stays. Order
+  numbers are given out in groups (`lib/server/orderNumber.ts`): don't put a
+  shared document back into each order's own transaction.
+- **An order that fails** (sold out, too busy) doesn't use up the customer's
+  3 tries an hour.
+- **Last piece, two customers:** both may order; only one can be confirmed,
+  for products with a counted stock. For the others Sim's shelf check decides.
+- **Receipt while Sim verifies or cancels:** her step stays.
+- **Paid twice:** money goes straight to the shop's bank, so the website can't
+  see it. The QR hides after a receipt; the order page in the admin says when
+  a customer sent more than one receipt. Refund by hand.
+- **Bag:** the same in every tab. Signed in, the newer bag is used; only a
+  guest's bag is joined on sign-in.
+
 ## Finding an order again
 
 A customer who leaves the order page gets back to it from the strip under

@@ -386,6 +386,11 @@ export default function OrderDetail({ docId, embedded = false, onStep }: { docId
               ) : (
                 <div className="h-40 bg-sand rounded-xl animate-pulse" />
               )}
+              {order.receiptUploads > 1 && (
+                <p className="text-sm text-[#93370D] bg-[#FFF6E5] rounded-xl px-4 py-3" data-testid="receipt-again">
+                  The customer sent {order.receiptUploads} receipts. Only the last is shown. Check they didn&apos;t pay twice.
+                </p>
+              )}
               <p className="text-sm text-ink">
                 Check that <strong>{formatRM(total)}</strong> reached the shop&apos;s account, then verify.
               </p>

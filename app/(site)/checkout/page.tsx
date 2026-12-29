@@ -13,6 +13,7 @@ import { fetchShopSettings, DEFAULT_SETTINGS } from '@/lib/firebase/settings'
 import { availableDays, calendarDays, klNow, type PickupDay } from '@/lib/pickup'
 import PickupPicker from '@/components/checkout/PickupPicker'
 import { getAppCheckToken } from '@/lib/firebase/appCheck'
+import { forgetOrderRequest, orderRequestId } from '@/lib/cart/orderRequest'
 import { saveOrderToken, orderPath } from '@/lib/orderLinks'
 import { takeReorderNotice, type ReorderNotice } from '@/lib/cart/reorder'
 import { NO_REFUNDS_TEXT } from '@/lib/site'
@@ -211,6 +212,22 @@ export default function CheckoutPage() {
     }
     setSubmitting(true)
     try {
+      const lines = items.map((item) => ({
+        productId: item.productId,
+        ...(item.sellUnitId && { sellUnitId: item.sellUnitId }),
+        name: item.name,
+        qty: item.qty,
+      }))
+      const details = {
+        customerName: name.trim(),
+        customerPhone: normalizedPhone,
+        fulfilment,
+        ...(fulfilment === 'courier_pickup' && { courierNote: courierNote.trim() }),
+        collectDate: chosenSlot.date,
+        collectTime: chosenSlot.start,
+        notes,
+        items: lines,
+      }
       const appCheckToken = await getAppCheckToken()
       const idToken = user ? await user.getIdToken() : null
       const res = await fetch('/api/orders', {
@@ -221,19 +238,8 @@ export default function CheckoutPage() {
           ...(idToken && { Authorization: `Bearer ${idToken}` }),
         },
         body: JSON.stringify({
-          customerName: name.trim(),
-          customerPhone: normalizedPhone,
-          fulfilment,
-          ...(fulfilment === 'courier_pickup' && { courierNote: courierNote.trim() }),
-          collectDate: chosenSlot.date,
-          collectTime: chosenSlot.start,
-          notes,
-          items: items.map((item) => ({
-            productId: item.productId,
-            ...(item.sellUnitId && { sellUnitId: item.sellUnitId }),
-            name: item.name,
-            qty: item.qty,
-          })),
+          ...details,
+          requestId: orderRequestId(details),
           company: honeypot,
           formIssuedAt: formToken?.issuedAt ?? null,
           formToken: formToken?.token ?? null,
@@ -248,10 +254,11 @@ export default function CheckoutPage() {
       }
       const { orderId, accessToken } = json as { orderId: string; accessToken: string }
       saveOrderToken(orderId, accessToken)
+      forgetOrderRequest()
       clear()
       router.push(orderPath(orderId, accessToken, 'new=1'))
     } catch {
-      setError('Something went wrong, please try again')
+      setError('No answer from the shop. Check your connection, then press Place order again. It won’t order twice.')
       setSubmitting(false)
     }
   }

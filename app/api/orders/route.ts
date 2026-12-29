@@ -11,8 +11,10 @@ import { verifyFirebaseIdToken } from '@/lib/firebase/verifyIdToken'
 import { isHoneypotTripped, isSubmittedTooFast } from '@/lib/botDefense'
 import { verifyCheckoutToken } from '@/lib/checkoutToken'
 import { getClientIp, hashIp } from '@/lib/clientIp'
-import { checkAndRecordOrderAttempt, refundOrderAttempt, RateLimitExceeded, formatRetryAfter, type AttemptReceipt } from '@/lib/orderRateLimit'
-import { withContentionRetry, Busy } from '@/lib/server/contention'
+import { checkAndRecordOrderAttempt, refundOrderAttempt, RateLimitExceeded, formatRetryAfter } from '@/lib/orderRateLimit'
+import { refuseIfCrowded, takeOrderNumber } from '@/lib/server/orderNumber'
+import { isAlreadyExists, orderAlreadyMade, requestRef } from '@/lib/server/orderRequest'
+import { Busy } from '@/lib/server/contention'
 import type { Order, OrderItem } from '@/types/order'
 import { isPhoneVerified } from '@/lib/server/phoneVerification'
 import { phoneVerificationRequired } from '@/lib/whatsapp'
@@ -49,6 +51,8 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    refuseIfCrowded()
+
     const [settings, orderTypes] = await Promise.all([readShopSettingsAdmin(), fetchOrderTypes()])
     const validated = validateOrderInput(body, settings.pickup, orderTypes)
     if (!validated.ok) {
@@ -69,34 +73,26 @@ export async function POST(request: NextRequest) {
     const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null
     const userId = await verifyFirebaseIdToken(bearerToken)
 
+    // Sent before and already made (the answer got lost, or pressed twice)?
+    const sentRef = requestRef(b.requestId, data.customerPhone)
+    const made = await orderAlreadyMade(sentRef)
+    if (made) return NextResponse.json(made)
+
     const ipHash = hashIp(getClientIp(request))
-    let receipt: AttemptReceipt
-    try {
-      receipt = await checkAndRecordOrderAttempt({ phone: data.customerPhone, ipHash })
-    } catch (error) {
-      if (error instanceof RateLimitExceeded) {
-        return NextResponse.json(
-          { error: `Too many orders — please try again in ${formatRetryAfter(error.retryAfterMs)}` },
-          { status: 429 }
-        )
-      }
-      throw error
-    }
+    const receipt = await checkAndRecordOrderAttempt({ phone: data.customerPhone, ipHash })
 
     const db = getAdminDb()
-    const counterRef = db.collection('counters').doc('orders')
-    const nowIso = new Date().toISOString()
     const productIds = [...new Set(data.items.map((i) => i.productId))]
 
-    // The order number counter is one shared doc: retried on a lost race
-    // (nothing committed). If it still can't be written, give back the
-    // rate-limit slot this attempt used, then answer Busy (503).
-    const placeOrder = () => withContentionRetry(() => db.runTransaction(async (transaction) => {
-      // Firestore transactions require all reads before any writes.
-      const [counterSnap, ...productSnaps] = await transaction.getAll(
-        counterRef,
-        ...productIds.map((id) => db.collection('products').doc(id))
-      )
+    // Only reading and checking here: nothing is held until Sim confirms, so
+    // customers don't need to wait for each other.
+    const placeOrder = async () => {
+      const nowIso = new Date().toISOString()
+      const [productSnaps, catalogSnaps, promoSnap] = await Promise.all([
+        db.getAll(...productIds.map((id) => db.collection('products').doc(id))),
+        db.getAll(...productIds.map((id) => db.collection('publicCatalog').doc(id))),
+        db.collection('settings').doc('promotions').get(),
+      ])
       // The only prices an order is ever written with: read here from the
       // product docs, by sell unit — never from the client's request.
       const lines = resolveLines(data.items, new Map(productIds.map((id, i) => [id, productSnaps[i]])), null, 'online')
@@ -105,7 +101,6 @@ export async function POST(request: NextRequest) {
       // minutes old, or the item was already in the bag). Same rule as
       // productAvailability: the SBH Inventory iPad's catalogue decides,
       // else Sim's own In stock / Out of stock switch. No numbers.
-      const catalogSnaps = await transaction.getAll(...productIds.map((id) => db.collection('publicCatalog').doc(id)))
       for (const [i, id] of productIds.entries()) {
         const availability = catalogSnaps[i].data()?.availability
         const line = lines.find((l) => l.productId === id)
@@ -121,7 +116,7 @@ export async function POST(request: NextRequest) {
       // ordered exactly as before.
       const need = neededPerProduct(lines.filter((l) => l.managed))
       if (need.size > 0) {
-        const invSnaps = await transaction.getAll(...[...need.keys()].map((id) => db.collection('inventory').doc(id)))
+        const invSnaps = await db.getAll(...[...need.keys()].map((id) => db.collection('inventory').doc(id)))
         for (const [i, id] of [...need.keys()].entries()) {
           const inv = invSnaps[i].data() ?? {}
           const available = (Number(inv.onHandMilli) || 0) - (Number(inv.reservedMilli) || 0)
@@ -147,7 +142,6 @@ export async function POST(request: NextRequest) {
       // Lines priced "on request" are kept in the order but left out of the total.
       const listTotalSen = lines.reduce((sum, l) => sum + (l.lineTotalSen ?? 0), 0)
       // Sale events, priced HERE (the cart only shows the same calculation).
-      const promoSnap = await transaction.get(db.collection('settings').doc('promotions'))
       const klToday = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10)
       const promo = applyPromos(
         lines.map((l) => ({ key: `${l.productId}::${l.unit.id}`, productId: l.productId, qty: l.qty, unitPriceSen: l.unitPriceSen })),
@@ -156,8 +150,8 @@ export async function POST(request: NextRequest) {
       )
       const totalSen = listTotalSen - promo.totalDiscountSen
 
-      const next = (counterSnap.exists ? (counterSnap.data()?.seq ?? 0) : 0) + 1
-      const id = `SBH-${String(next).padStart(4, '0')}`
+      // The last thing that can refuse the order, so numbers aren't wasted.
+      const id = `SBH-${String(await takeOrderNumber()).padStart(4, '0')}`
       const accessToken = newAccessToken()
       const order: Order = {
         orderId: id,
@@ -187,17 +181,22 @@ export async function POST(request: NextRequest) {
         statusHistory: [{ status: 'new', at: nowIso }],
       }
 
-      transaction.set(counterRef, { seq: next }, { merge: true })
-      transaction.set(db.collection('orders').doc(id), order)
+      // Both or neither; `create` refuses to write over anything.
+      const batch = db.batch()
+      batch.create(db.collection('orders').doc(id), order)
+      if (sentRef) batch.create(sentRef, { orderId: id, at: nowIso })
+      await batch.commit()
       return { orderId: id, total: totalSen / 100, accessToken }
-    }))
+    }
     let placed: Awaited<ReturnType<typeof placeOrder>>
     try {
       placed = await placeOrder()
     } catch (error) {
-      if (error instanceof Busy) {
-        await refundOrderAttempt(receipt).catch((e) => console.error('[orders] could not refund rate-limit slot:', e))
-      }
+      // No order came of it (sold out, too busy, the same request won): that
+      // must not use up one of the customer's few tries.
+      await refundOrderAttempt(receipt).catch((e) => console.error('[orders] could not refund rate-limit slot:', e))
+      const twin = isAlreadyExists(error) ? await orderAlreadyMade(sentRef) : null
+      if (twin) return NextResponse.json(twin)
       throw error
     }
     const { orderId, total, accessToken } = placed
@@ -208,11 +207,13 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ orderId, total, accessToken }, { status: 201 })
   } catch (error) {
-    if (error instanceof Busy) {
-      // A burst of orders at the same moment, not the customer's fault: the
-      // same wording as the rate limit, never a generic error.
+    if (error instanceof RateLimitExceeded && error.scope !== 'global') {
+      return NextResponse.json({ error: `Too many orders — please try again in ${formatRetryAfter(error.retryAfterMs)}` }, { status: 429 })
+    }
+    if (error instanceof Busy || error instanceof RateLimitExceeded) {
+      // Many customers at the same moment, not this one's fault.
       return NextResponse.json(
-        { error: `Too many orders — please try again in ${formatRetryAfter(60_000)}` },
+        { error: 'Many people are ordering right now. Your bag is saved. Please try again in about 1 minute.' },
         { status: 503, headers: { 'Retry-After': '60' } }
       )
     }

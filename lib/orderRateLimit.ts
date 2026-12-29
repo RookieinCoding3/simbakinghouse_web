@@ -40,7 +40,7 @@ export class RateLimitExceeded extends Error {
 }
 
 /**
- * Atomically checks every limit (phone hour/day, IP hour/day, global burst)
+ * Atomically checks every limit (phone hour/day, IP hour/day)
  * and, only if all of them still have room, records this attempt against
  * all of them — one Firestore transaction, so a request can't be counted
  * against some keys but not others, and two concurrent requests can't both
@@ -57,34 +57,29 @@ export class RateLimitExceeded extends Error {
 export interface AttemptReceipt {
   phone: string
   ipHash: string
-  starts: { phoneHour: number; phoneDay: number; ipHour: number; ipDay: number; global: number }
+  starts: { phoneHour: number; phoneDay: number; ipHour: number; ipDay: number }
 }
 
 export async function checkAndRecordOrderAttempt(opts: { phone: string; ipHash: string }): Promise<AttemptReceipt> {
   const db = getAdminDb()
   const phoneRef = db.collection('rateLimits').doc(`phone_${opts.phone}`)
   const ipRef = db.collection('rateLimits').doc(`ip_${opts.ipHash}`)
-  const globalRef = db.collection('rateLimits').doc('global')
 
-  // Every order touches the same "global" counter, so a burst of orders can
-  // make these transactions lose races: retried (it never committed), and
-  // after a few tries the caller gets Busy and answers "try again shortly".
+  // Only this customer's own counters: different customers never wait for
+  // each other here (the shop-wide limit is in lib/server/orderNumber.ts).
   return withContentionRetry(() => db.runTransaction(async (tx): Promise<AttemptReceipt> => {
     const now = Date.now()
-    const [phoneSnap, ipSnap, globalSnap] = await Promise.all([
+    const [phoneSnap, ipSnap] = await Promise.all([
       tx.get(phoneRef),
       tx.get(ipRef),
-      tx.get(globalRef),
     ])
     const phoneData = (phoneSnap.data() as { hour?: WindowState; day?: WindowState }) || {}
     const ipData = (ipSnap.data() as { hour?: WindowState; day?: WindowState }) || {}
-    const globalData = (globalSnap.data() as { window?: WindowState }) || {}
 
     const phoneHour = freshOrCurrent(phoneData.hour, now, HOUR_MS)
     const phoneDay = freshOrCurrent(phoneData.day, now, DAY_MS)
     const ipHour = freshOrCurrent(ipData.hour, now, HOUR_MS)
     const ipDay = freshOrCurrent(ipData.day, now, DAY_MS)
-    const global = freshOrCurrent(globalData.window, now, GLOBAL_WINDOW_MS)
 
     if (phoneHour.count + 1 > PHONE_LIMITS.hour) {
       throw new RateLimitExceeded('phone', phoneHour.windowStart + HOUR_MS - now)
@@ -98,9 +93,6 @@ export async function checkAndRecordOrderAttempt(opts: { phone: string; ipHash: 
     if (ipDay.count + 1 > IP_LIMITS.day) {
       throw new RateLimitExceeded('ip', ipDay.windowStart + DAY_MS - now)
     }
-    if (global.count + 1 > GLOBAL_MAX) {
-      throw new RateLimitExceeded('global', global.windowStart + GLOBAL_WINDOW_MS - now)
-    }
 
     tx.set(phoneRef, {
       hour: { count: phoneHour.count + 1, windowStart: phoneHour.windowStart },
@@ -110,13 +102,10 @@ export async function checkAndRecordOrderAttempt(opts: { phone: string; ipHash: 
       hour: { count: ipHour.count + 1, windowStart: ipHour.windowStart },
       day: { count: ipDay.count + 1, windowStart: ipDay.windowStart },
     })
-    tx.set(globalRef, {
-      window: { count: global.count + 1, windowStart: global.windowStart },
-    })
     return {
       phone: opts.phone,
       ipHash: opts.ipHash,
-      starts: { phoneHour: phoneHour.windowStart, phoneDay: phoneDay.windowStart, ipHour: ipHour.windowStart, ipDay: ipDay.windowStart, global: global.windowStart },
+      starts: { phoneHour: phoneHour.windowStart, phoneDay: phoneDay.windowStart, ipHour: ipHour.windowStart, ipDay: ipDay.windowStart },
     }
   }))
 }
@@ -132,17 +121,14 @@ export async function refundOrderAttempt(receipt: AttemptReceipt): Promise<void>
   const db = getAdminDb()
   const phoneRef = db.collection('rateLimits').doc(`phone_${receipt.phone}`)
   const ipRef = db.collection('rateLimits').doc(`ip_${receipt.ipHash}`)
-  const globalRef = db.collection('rateLimits').doc('global')
   const dec = (w: WindowState | undefined, start: number) =>
     w && w.windowStart === start && w.count > 0 ? { count: w.count - 1, windowStart: w.windowStart } : w
   await withContentionRetry(() => db.runTransaction(async (tx) => {
-    const [p, i, g] = await Promise.all([tx.get(phoneRef), tx.get(ipRef), tx.get(globalRef)])
+    const [p, i] = await Promise.all([tx.get(phoneRef), tx.get(ipRef)])
     const pd = (p.data() as { hour?: WindowState; day?: WindowState }) || {}
     const id = (i.data() as { hour?: WindowState; day?: WindowState }) || {}
-    const gd = (g.data() as { window?: WindowState }) || {}
     if (p.exists) tx.set(phoneRef, { hour: dec(pd.hour, receipt.starts.phoneHour), day: dec(pd.day, receipt.starts.phoneDay) })
     if (i.exists) tx.set(ipRef, { hour: dec(id.hour, receipt.starts.ipHour), day: dec(id.day, receipt.starts.ipDay) })
-    if (g.exists) tx.set(globalRef, { window: dec(gd.window, receipt.starts.global) })
   }))
 }
 

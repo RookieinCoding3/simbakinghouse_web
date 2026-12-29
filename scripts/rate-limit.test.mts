@@ -3,9 +3,20 @@
 // written. Run inside scripts/test-env.sh (refuses to run otherwise).
 import { checkAndRecordOrderAttempt, refundOrderAttempt, RateLimitExceeded } from '../lib/orderRateLimit'
 import { getAdminDb } from '../lib/firebase/admin'
+import { takeOrderNumber } from '../lib/server/orderNumber'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { fileURLToPath } from 'node:url'
 
 if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.startsWith('demo-')) {
   throw new Error('Refusing to run outside the emulator')
+}
+
+// Started by the last check below, as one of several servers.
+if (process.argv[2] === 'numbers') {
+  const got = await Promise.allSettled(Array.from({ length: 25 }, () => takeOrderNumber()))
+  console.log(JSON.stringify(got.map((g) => (g.status === 'fulfilled' ? g.value : (g.reason as Error).constructor.name))))
+  process.exit(0)
 }
 
 let passed = 0
@@ -17,7 +28,7 @@ async function check(name: string, run: () => Promise<void>) {
     passed++
   } catch (e) {
     console.log(`FAIL  ${name}`)
-    console.log(`      ${String((e as Error).message).split('\n')[0]}`)
+    console.log(`      ${String((e as Error).message).slice(0, 600)}`)
     failed++
   }
 }
@@ -27,12 +38,11 @@ function assert(cond: unknown, msg: string) {
 
 const db = getAdminDb()
 const counts = async (phone: string, ipHash: string) => {
-  const [p, i, g] = await Promise.all([
+  const [p, i] = await Promise.all([
     db.collection('rateLimits').doc(`phone_${phone}`).get(),
     db.collection('rateLimits').doc(`ip_${ipHash}`).get(),
-    db.collection('rateLimits').doc('global').get(),
   ])
-  return { phoneHour: p.data()?.hour?.count, phoneDay: p.data()?.day?.count, ipHour: i.data()?.hour?.count, ipDay: i.data()?.day?.count, global: g.data()?.window?.count }
+  return { phoneHour: p.data()?.hour?.count, phoneDay: p.data()?.day?.count, ipHour: i.data()?.hour?.count, ipDay: i.data()?.day?.count }
 }
 
 await check('refunding one attempt gives back exactly one slot on every counter it used', async () => {
@@ -45,7 +55,6 @@ await check('refunding one attempt gives back exactly one slot on every counter 
   const after = await counts(a.phone, a.ipHash)
   assert(before.phoneHour === 3 && after.phoneHour === 2 && after.phoneDay === 2, JSON.stringify({ before, after }))
   assert(after.ipHour === before.ipHour! - 1 && after.ipDay === before.ipDay! - 1, JSON.stringify({ before, after }))
-  assert(after.global === before.global! - 1, JSON.stringify({ before, after }))
 })
 
 await check('after a refund the customer can order again (the slot really is free)', async () => {
@@ -89,6 +98,18 @@ await check('30 simultaneous attempts for one phone: exactly 3 recorded, the res
   assert(outcomes.every((o) => o === 'recorded' || o === 'limited' || o === 'busy'), `raw errors: ${outcomes.filter((o) => o.startsWith('ERROR'))}`)
   const c = await counts(a.phone, a.ipHash)
   assert(c.phoneHour === 3 && c.ipHour === 3, `counters ${JSON.stringify(c)} (double-counted or leaked)`)
+})
+
+await check('8 servers giving out order numbers at the same moment: never the same number twice, 60 a minute in all', async () => {
+  await db.collection('counters').doc('orders').set({ seq: 100 })
+  const me = fileURLToPath(import.meta.url)
+  const runs = await Promise.all(Array.from({ length: 8 }, () => promisify(execFile)(process.execPath, ['--import', 'tsx', me, 'numbers'])))
+  const all = runs.flatMap((r) => JSON.parse(r.stdout.trim().split('\n').at(-1)!) as (number | string)[])
+  const numbers = all.filter((x): x is number => typeof x === 'number').sort((a, b) => a - b)
+  assert(all.length === 200 && all.every((x) => typeof x === 'number' || x === 'RateLimitExceeded' || x === 'Busy'), JSON.stringify(all.filter((x) => typeof x === 'string')))
+  assert(new Set(numbers).size === numbers.length, 'a number was given twice')
+  assert(numbers.length <= 60 && numbers.length >= 25, `${numbers.length} given`)
+  console.log(`      ${numbers.length} numbers given, ${all.filter((x) => x === 'Busy').length} busy`)
 })
 
 console.log(`\n${passed} passed, ${failed} failed`)

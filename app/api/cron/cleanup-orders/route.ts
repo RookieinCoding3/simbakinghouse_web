@@ -48,6 +48,15 @@ export async function GET(request: NextRequest) {
       if (snap.size < BATCH_SIZE) break
     }
 
+    // Codes that stop a repeated order (lib/server/orderRequest.ts) are only
+    // needed for a day.
+    const old = await db.collection('orderRequests').where('at', '<', new Date(Date.now() - 7 * 86400_000).toISOString()).limit(BATCH_SIZE).get()
+    if (!old.empty) {
+      const batch = db.batch()
+      old.docs.forEach((doc) => batch.delete(doc.ref))
+      await batch.commit()
+    }
+
     return NextResponse.json({ deleted: totalDeleted, cutoff: cutoffIso })
   } catch (error) {
     console.error('[cron/cleanup-orders] failed:', error)

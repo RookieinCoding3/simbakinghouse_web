@@ -45,6 +45,8 @@ export interface AdminOrder {
   paymentStatus: PaymentStatus
   receiptPath: string | null
   receiptUploadedAt: Date | null
+  /** How many times the customer sent a receipt (only the last is kept). */
+  receiptUploads: number
   /** For the customer's order link (null on older orders). */
   accessToken: string | null
   notifications: { key: string; at: string; ok: boolean; mode: string; error?: string }[]
@@ -171,6 +173,7 @@ export function normalizeOrder(docId: string, raw: unknown): AdminOrder {
           : 'unpaid',
     receiptPath: str(d.receiptPath) || null,
     receiptUploadedAt: toDate(d.receiptUploadedAt),
+    receiptUploads: toNumber(d.receiptUploads) ?? 0,
     accessToken: str(d.accessToken) || null,
     notifications: Array.isArray(d.notifications)
       ? d.notifications

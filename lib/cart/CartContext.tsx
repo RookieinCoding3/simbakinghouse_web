@@ -17,15 +17,31 @@ import type { Product, PublicSellUnit } from '@/types/product'
 import { onlineUnits, productAvailability } from '@/lib/productView'
 
 const STORAGE_KEY = 'sbh_cart_v1'
+/** Whose bag this browser last held, and when it was last changed here. */
+const OWNER_KEY = 'sbh_cart_owner_v1'
 const MAX_QTY_PER_ITEM = 99
 const CART_SYNC_DEBOUNCE_MS = 800
+
+function readOwner(): { uid: string | null; at: number } {
+  try {
+    const o = JSON.parse(localStorage.getItem(OWNER_KEY) ?? 'null')
+    if (o && typeof o.at === 'number') return { uid: typeof o.uid === 'string' ? o.uid : null, at: o.at }
+  } catch {}
+  return { uid: null, at: 0 }
+}
+function saveOwner(uid: string | null, at: number) {
+  try {
+    localStorage.setItem(OWNER_KEY, JSON.stringify({ uid, at }))
+  } catch {}
+}
 
 function mergeCartItems(local: CartItem[], remote: CartItem[]): CartItem[] {
   const merged = [...local]
   for (const remoteItem of remote) {
     const existing = merged.find((item) => cartLineKey(item) === cartLineKey(remoteItem))
     if (existing) {
-      existing.qty = Math.min(MAX_QTY_PER_ITEM, existing.qty + remoteItem.qty)
+      // The larger one, never the sum: both are usually the same bag.
+      existing.qty = Math.max(existing.qty, remoteItem.qty)
     } else {
       merged.push(remoteItem)
     }
@@ -103,20 +119,36 @@ export function CartProvider({ children }: { children: ReactNode }) {
       return
     }
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
+      const text = JSON.stringify(items)
+      // Already saved: this change came from another tab.
+      if (localStorage.getItem(STORAGE_KEY) !== text) localStorage.setItem(STORAGE_KEY, text)
     } catch {
       // Storage full/unavailable — the cart still works for this session,
       // it just won't survive a refresh.
     }
   }, [items])
 
+  // The shop open in two tabs is one bag: ordering in one empties the other.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== STORAGE_KEY) return
+      try {
+        // What is saved now, not e.newValue: an older event must not win.
+        setItems(readCartItems(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')))
+      } catch {}
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
   // Signed-in cart sync. Two parts:
-  // 1. On sign-in, merge whatever's saved in carts/{uid} with whatever's
-  //    currently in local state (guest browsing before login isn't lost).
+  // 1. On sign-in, a guest's bag is joined with the one saved in carts/{uid}.
+  //    On later page loads it is already this customer's bag: the newer of
+  //    the two is used as it is (joining again would bring back removed items).
   // 2. While signed in, debounce-write local changes back to Firestore.
   // Signing out does NOT clear the local cart — it just stops syncing, so
   // browsing continues to work as a guest cart, same as before login.
-  const { user } = useAuth()
+  const { user, loading } = useAuth()
   const mergedForUid = useRef<string | null>(null)
 
   useEffect(() => {
@@ -132,9 +164,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
         const remoteItems = snap.exists() && isCartItemArray(snap.data().items) ? readCartItems(snap.data().items) : []
         if (cancelled) return
         mergedForUid.current = user.uid
-        if (remoteItems.length > 0) {
-          setItems((prev) => mergeCartItems(prev, remoteItems))
-        }
+        const remoteAt = Number(snap.data()?.updatedAt) || 0
+        const mine = readOwner()
+        if (mine.uid !== user.uid) setItems((prev) => mergeCartItems(prev, remoteItems))
+        else if (remoteAt > mine.at) setItems(remoteItems)
+        else setItems((prev) => [...prev]) // newer here: saved by the effect below
+        saveOwner(user.uid, Math.max(remoteAt, mine.at))
       } catch {
         // Offline or a transient read failure — keep whatever's local;
         // the write effect below will still try to sync it once online.
@@ -159,6 +194,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer)
   }, [items, user])
 
+  /** A change made by the customer in this browser. While the sign-in is still
+   *  being restored, the bag belongs to whoever it belonged to before. */
+  const change = (next: CartItem[] | ((prev: CartItem[]) => CartItem[])) => {
+    saveOwner(user ? user.uid : loading ? readOwner().uid : null, Date.now())
+    setItems(next)
+  }
+
   const addItem = (product: Product, qty = 1, chosen?: PublicSellUnit, opts?: { openDrawer?: boolean }) => {
     if (!productAvailability(product).sellable) return
     const units = onlineUnits(product)
@@ -167,7 +209,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     // Products with a single size keep the exact cart shape they always had.
     const sized = units.length > 1 ? { sellUnitId: unit.id, sellUnitLabel: unit.label } : {}
     const key = cartLineKey({ productId: product.id, ...sized })
-    setItems((prev) => {
+    change((prev) => {
       const existing = prev.find((item) => cartLineKey(item) === key)
       if (existing) {
         return prev.map((item) =>
@@ -194,7 +236,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     items.filter((i) => i.productId === productId && (sellUnitId === undefined || (i.sellUnitId ?? '') === sellUnitId)).reduce((n, i) => n + i.qty, 0)
 
   const removeItem = (lineKey: string) => {
-    setItems((prev) => prev.filter((item) => cartLineKey(item) !== lineKey))
+    change((prev) => prev.filter((item) => cartLineKey(item) !== lineKey))
   }
 
   const setQty = (lineKey: string, qty: number) => {
@@ -202,12 +244,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
       removeItem(lineKey)
       return
     }
-    setItems((prev) =>
+    change((prev) =>
       prev.map((item) => (cartLineKey(item) === lineKey ? { ...item, qty: Math.min(MAX_QTY_PER_ITEM, qty) } : item))
     )
   }
 
-  const clear = () => setItems([])
+  const clear = () => change([])
   const openDrawer = () => setIsDrawerOpen(true)
   const closeDrawer = () => setIsDrawerOpen(false)
 

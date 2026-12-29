@@ -226,7 +226,7 @@ await check('20 rapid orders from the SAME phone: exactly 3 succeed, the rest ar
   assert(ok === 3, `expected exactly 3 orders to succeed (phone limit is 3/hour), got ${ok}`)
   assert(blocked + busy === 17, `expected the remaining 17 to be 429 (or 503 busy), got 429 x${blocked}, 503 x${busy}`)
   assert(
-    results.every((r) => r.status === 201 || ((r.status === 429 || r.status === 503) && /Too many orders/.test(r.json.error || ''))),
+    results.every((r) => r.status === 201 || ((r.status === 429 || r.status === 503) && /Too many orders|Many people are ordering/.test(r.json.error || ''))),
     'every blocked response should carry a clear retry message'
   )
 })
@@ -275,7 +275,7 @@ await check('40 simultaneous orders from one phone: no 500s, 503s carry Retry-Af
   console.log(`      statuses: ${JSON.stringify(tally)}`)
   assert(results.every((r) => [201, 429, 503].includes(r.status)), `unexpected: ${JSON.stringify(results.filter((r) => ![201, 429, 503].includes(r.status)))}`)
   for (const r of results.filter((x) => x.status === 503)) {
-    assert(r.retryAfter === '60' && /Too many orders — please try again in about 1 minute/.test(r.json.error), `503 without Retry-After/wording: ${JSON.stringify(r)}`)
+    assert(r.retryAfter === '60' && /Many people are ordering right now.*about 1 minute/.test(r.json.error), `503 without Retry-After/wording: ${JSON.stringify(r)}`)
   }
   assert(tally[201] === 3, `expected exactly 3 orders accepted, got ${tally[201]}`)
   const orders = await db().collection('orders').where('customerPhone', '==', phone).get()

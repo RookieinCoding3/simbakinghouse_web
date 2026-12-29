@@ -332,7 +332,7 @@ function PayBlock({ order, token, onChanged }: { order: PublicOrderView; token: 
 
       {hasReceipt ? (
         <div className="space-y-3" data-testid="receipt-uploaded">
-          <p className="text-sm text-ink/80">Thanks! We&apos;ll check your payment and message you on WhatsApp once it&apos;s verified.</p>
+          <p className="text-sm text-ink/80">Thanks! We&apos;ll check your payment. No need to pay again. We message you on WhatsApp when your order is ready.</p>
           {order.receiptUrl && (
             // eslint-disable-next-line @next/next/no-img-element -- private image from our own route
             <img src={order.receiptUrl} alt="Your payment receipt" className="max-h-64 border border-line mx-auto" />
