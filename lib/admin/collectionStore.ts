@@ -1,8 +1,9 @@
 'use client'
 
 import { useEffect, useSyncExternalStore } from 'react'
-import { collection, onSnapshot, query, where, type Query, type Unsubscribe } from 'firebase/firestore'
+import { collection, query, where, type Query, type Unsubscribe } from 'firebase/firestore'
 import { db } from '@/lib/firebase/config'
+import { liveQuery } from './live'
 import { recordReads } from './readMetrics'
 
 // One live listener per collection for the whole admin session, shared by
@@ -30,7 +31,7 @@ export function createCollectionStore<T>(
   const start = () => {
     if (unsubscribe) return
     emit({ ...state, status: state.docs ? 'ready' : 'loading' })
-    unsubscribe = onSnapshot(
+    unsubscribe = liveQuery(
       source(),
       (snap) => {
         recordReads(snap.docChanges().length)

@@ -33,6 +33,13 @@ selling it (a counted item is named instead, so its count can be corrected).
 - Order buttons say what they are doing, several orders can be handled at the
   same time, and each moves on as soon as it is saved.
 
+- A sleeping phone or iPad loses its live connection without noticing. The
+  admin now makes a new one when it is shown again, when someone pulls down
+  (Home Screen app only; not on pages with a form), and when a saved step
+  doesn't come back by itself (`lib/admin/live.ts`). New live screens must use
+  `liveQuery` / `liveDoc` from there, not `onSnapshot`.
+- iPad: an order stays open after its step instead of jumping to the next one.
+
 ## Finding an order again
 
 A customer who leaves the order page gets back to it from the strip under

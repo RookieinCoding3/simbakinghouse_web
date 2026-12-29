@@ -12,6 +12,8 @@ import { useOrderAlerts } from '@/lib/admin/orderAlerts'
 import { PUSH_HELP } from '@/lib/admin/devicePush'
 import { AdminIcon, type AdminIconName } from './icons'
 import ScanOrder from './ScanOrder'
+import PullToRefresh from './PullToRefresh'
+import { watchForReturn } from '@/lib/admin/live'
 import { EXPIRY_ON } from '@/lib/admin/expiry'
 import { darkButton } from './ui'
 
@@ -65,6 +67,8 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   }, [session.phase, pathname, router])
 
   useEffect(() => setMenuOpen(false), [pathname])
+
+  useEffect(() => (session.user ? watchForReturn() : undefined), [session.user])
 
   const loadBadges = useCallback(() => {
     adminFetch<Badges>('/api/admin/badges').then(setBadges).catch(() => {})
@@ -247,6 +251,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
         </div>
       </nav>
 
+      <PullToRefresh />
       {scanning && <ScanOrder onClose={() => setScanning(false)} />}
       {alerts.alerts.length > 0 && (
         <div className="fixed z-[75] top-16 md:top-4 right-3 left-3 md:left-auto md:w-96 space-y-2" aria-live="assertive" data-testid="order-alerts">

@@ -73,7 +73,10 @@ export default function StockPage() {
       .catch((e) => setError(e instanceof AdminApiError ? e.message : 'Could not load stock.'))
   }, [])
   useEffect(() => {
-    if (user) load()
+    if (!user) return
+    load()
+    window.addEventListener('sbh-admin-changed', load)
+    return () => window.removeEventListener('sbh-admin-changed', load)
   }, [user, load])
 
   const soon = today ? addDays(today, 14) : ''

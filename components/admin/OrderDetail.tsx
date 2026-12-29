@@ -1,14 +1,15 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import QRCode from 'qrcode'
-import { doc, onSnapshot } from 'firebase/firestore'
+import { doc } from 'firebase/firestore'
 import { db } from '@/lib/firebase/config'
 import { auth } from '@/lib/firebase/auth'
 import { buildAdminWhatsAppLink } from '@/lib/waLinks'
 import { manualOrderText, type OrderMessage } from '@/lib/orderMessages'
 import { useAdminSession } from '@/lib/admin/AdminSession'
+import { liveDoc, noteMoved, reconnect } from '@/lib/admin/live'
 import { recordReads } from '@/lib/admin/readMetrics'
 import { adminFetch, AdminApiError } from '@/lib/admin/api'
 import { parseRMToSen } from '@/lib/money'
@@ -65,7 +66,7 @@ function ranOutReason(names: string[]): string {
 
 /** One order: details and the next step. Used full-page (phones), in the
  *  Live Orders split view (iPad / desktop) and in the QR scanner. */
-export default function OrderDetail({ docId, embedded = false }: { docId: string; embedded?: boolean }) {
+export default function OrderDetail({ docId, embedded = false, onStep }: { docId: string; embedded?: boolean; onStep?: () => void }) {
   const { user } = useAdminSession()
   const [order, setOrder] = useState<AdminOrder | null>(null)
   const [raw, setRaw] = useState<Record<string, unknown>>({})
@@ -76,6 +77,7 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
   const [ranOut, setRanOut] = useState<string[]>([])
   const [showCancelForm, setShowCancelForm] = useState(false)
   const [busy, setBusy] = useState(false)
+  const liveStatus = useRef<OrderStatus | null>(null)
   const [doing, setDoing] = useState<OrderStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -86,13 +88,15 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
   useEffect(() => {
     if (!user) return
     setLoadState('loading')
-    return onSnapshot(
+    return liveDoc(
       doc(db, 'orders', docId),
       (snap) => {
         recordReads(1)
         if (!snap.exists()) return setLoadState('missing')
         setRaw({ orderId: snap.id, ...snap.data() })
-        setOrder(normalizeOrder(snap.id, snap.data()))
+        const live = normalizeOrder(snap.id, snap.data())
+        liveStatus.current = live.status
+        setOrder(live)
         setLoadState('ready')
       },
       () => setLoadState('error'),
@@ -145,6 +149,7 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
   // same transaction and sends the customer's WhatsApp message after it.
   const updateStatus = async (to: OrderStatus, extra: Record<string, unknown> = {}, done?: string) => {
     const from = order.status
+    onStep?.()
     setBusy(true)
     setDoing(to)
     setError(null)
@@ -154,6 +159,9 @@ export default function OrderDetail({ docId, embedded = false }: { docId: string
       const r = await adminFetch<StepResult>(`/api/admin/orders/${encodeURIComponent(docId)}/transition`, { method: 'POST', body: JSON.stringify({ to, ...extra }) })
       // Saved: show the next step now, even if the live update is still on its way.
       setOrder((cur) => (cur && cur.status === from ? { ...cur, status: to, ...(to === 'paid' && { paymentStatus: 'verified' as const }) } : cur))
+      noteMoved(docId, from, to)
+      // Not heard back from the live connection: it has gone quiet, get a new one.
+      setTimeout(() => liveStatus.current === from && reconnect(), 2500)
       notifyAdminChanged()
       const notes = [done]
       if (r.message?.ok && r.message.mode !== 'mock') notes.push('WhatsApp sent.')

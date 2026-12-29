@@ -1,8 +1,9 @@
 'use client'
 
 import { useEffect, useSyncExternalStore } from 'react'
-import { collection, onSnapshot, type Unsubscribe } from 'firebase/firestore'
+import { collection, type Unsubscribe } from 'firebase/firestore'
 import { db } from '@/lib/firebase/config'
+import { liveQuery } from './live'
 import { recordReads } from './readMetrics'
 import { readStockConfig, readPublicSellUnits, type StockConfig, type SellUnit, type StockStatus } from '@/lib/inventory/catalog'
 
@@ -89,7 +90,7 @@ function start() {
   if (unsubscribe) return
   if (!state.products) hydrateFromCache()
   emit({ status: 'loading' })
-  unsubscribe = onSnapshot(
+  unsubscribe = liveQuery(
     collection(db, 'products'),
     (snap) => {
       recordReads(snap.docChanges().length)

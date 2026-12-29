@@ -37,6 +37,12 @@ export default function ReportsPage() {
     }
   }, [user, length, attempt])
 
+  useEffect(() => {
+    const again = () => setAttempt((a) => a + 1)
+    window.addEventListener('sbh-admin-changed', again)
+    return () => window.removeEventListener('sbh-admin-changed', again)
+  }, [])
+
   if (!data && !error) return <PageSkeleton />
   const r = data?.report
   const loading = !!data && data.length !== length && !error

@@ -242,6 +242,81 @@ await check('Verify payment says it is working, then shows the next step', async
   await d.collection('orders').doc('SBH-0113').delete()
 })
 
+await check('iPad: after Verify payment the same order stays open with its next step, and leaves the Pending list', async () => {
+  const t = new Date().toISOString()
+  await d.collection('orders').doc('SBH-0114').set(order('SBH-0114', { status: 'confirmed', confirmedTotal: 25.9, confirmedTotalSen: 2590, customerName: 'Stay here', customerPhone: '60175550000', phoneLast4: '0000', createdAt: t, updatedAt: t }))
+  const page = await ipad.context().newPage()
+  await page.goto(`${BASE_URL}/admin/orders`)
+  await page.getByTestId('pill-pending').click()
+  await page.locator('[data-order-id="SBH-0114"]').click()
+  const detail = page.getByTestId('order-split-detail')
+  await detail.getByTestId('detail-code').filter({ hasText: 'SBH-0114' }).waitFor()
+  await detail.getByTestId('verify-payment').click()
+  await detail.getByTestId('mark-ready').waitFor({ timeout: 10000 })
+  await detail.getByText('Payment verified').first().waitFor()
+  assert((await detail.getByTestId('detail-code').innerText()).trim() === 'SBH-0114', 'jumped to another order')
+  await page.locator('[data-order-id="SBH-0114"]').waitFor({ state: 'detached', timeout: 5000 })
+  await page.screenshot({ path: `${OUT}/09b-ipad-after-verify.png` })
+  await page.close()
+})
+
+// A phone that slept: requests are taken but never answered, as on iOS.
+async function deadPhone(url) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
+  await ctx.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
+  const page = await ctx.newPage()
+  page.on('pageerror', (e) => errors.push(`${page.url()}: ${e.message}`))
+  await loginAdmin(page, owner.email)
+  await page.goto(`${BASE_URL}${url}`)
+  await page.getByTestId('pill-all').click()
+  await page.locator('[data-order-id="SBH-0114"]').waitFor({ timeout: 10000 })
+  await page.waitForTimeout(500)
+  let dead = true
+  await ctx.route(/Listen\/channel/, (r) => (dead ? undefined : r.continue()))
+  await page.reload()
+  await page.getByText('Updating…').waitFor({ timeout: 10000 })
+  await d.collection('orders').doc('SBH-0114').update({ status: 'ready', updatedAt: new Date().toISOString() })
+  await page.waitForTimeout(1500)
+  assert(await page.getByText('Updating…').isVisible(), 'connection was not dead: this test proves nothing')
+  dead = false
+  return { ctx, page }
+}
+const isReady = (page) => page.locator('[data-order-id="SBH-0114"]').getByText(/^Ready/).waitFor({ timeout: 6000 })
+async function pull(page, to = 420) {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 200 }] })
+  for (let y = 220; y <= to; y += 20) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y }] })
+  if (page.url().endsWith('/orders')) await page.screenshot({ path: `${OUT}/10-phone-pull.png` })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+}
+
+await check('phone app with a dead connection: pull down brings the new status, without closing the app', async () => {
+  const { ctx, page } = await deadPhone('/admin/orders')
+  await pull(page, 260)
+  assert(await page.getByText('Updating…').isVisible(), 'a small pull should do nothing')
+  await pull(page)
+  await isReady(page)
+  await page.getByText('Up to date').waitFor({ timeout: 5000 })
+  // Never on a page with a form being filled in.
+  await page.goto(`${BASE_URL}/admin/settings`)
+  await page.getByRole('heading', { name: 'Store settings' }).waitFor()
+  await pull(page)
+  assert(!(await page.getByText(/Refreshing|Up to date/).count()), 'refreshed on a form page')
+  await ctx.close()
+})
+
+await check('phone app with a dead connection: coming back to it brings the new status by itself', async () => {
+  await d.collection('orders').doc('SBH-0114').update({ status: 'paid' })
+  const { ctx, page } = await deadPhone('/admin/orders')
+  const show = (v) => page.evaluate((s) => { Object.defineProperty(document, 'visibilityState', { value: s, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) }, v)
+  await show('hidden')
+  await page.waitForTimeout(3200)
+  await show('visible')
+  await isReady(page)
+  await ctx.close()
+  await d.collection('orders').doc('SBH-0114').delete()
+})
+
 await check('"Afternoon pickup today" switch turns today\'s afternoon on and off', async () => {
   await ipad.getByTestId('afternoon-today').click()
   await waitForDoc('settings', 'shop', (s) => (s.pickup?.afternoonDates ?? []).includes(kl(0)))

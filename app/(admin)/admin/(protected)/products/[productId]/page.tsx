@@ -3,10 +3,11 @@
 import { useEffect, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useParams } from 'next/navigation'
-import { doc, onSnapshot } from 'firebase/firestore'
+import { doc } from 'firebase/firestore'
 import { db } from '@/lib/firebase/config'
 import { useAdminSession } from '@/lib/admin/AdminSession'
 import { useAdminProducts } from '@/lib/admin/productsStore'
+import { liveDoc } from '@/lib/admin/live'
 import { recordReads } from '@/lib/admin/readMetrics'
 import { PageSkeleton } from '@/components/admin/AdminShell'
 import { darkButton } from '@/components/admin/ui'
@@ -31,7 +32,7 @@ export default function EditProductPage() {
 
   useEffect(() => {
     if (!user) return
-    return onSnapshot(
+    return liveDoc(
       doc(db, 'products', params.productId),
       (snap) => {
         recordReads(1)

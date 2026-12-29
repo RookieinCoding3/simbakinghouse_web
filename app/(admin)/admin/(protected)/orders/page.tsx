@@ -12,7 +12,6 @@ import {
   getDoc,
   getDocs,
   limit,
-  onSnapshot,
   orderBy,
   query,
   setDoc,
@@ -26,6 +25,7 @@ import { cn } from '@/lib/utils/cn'
 import { useAdminSession } from '@/lib/admin/AdminSession'
 import { recordReads } from '@/lib/admin/readMetrics'
 import { testFault } from '@/lib/admin/testHooks'
+import { liveDoc, liveQuery, withMoves } from '@/lib/admin/live'
 import { refreshShopSoon } from '@/lib/admin/refreshShop'
 import { loadCachedOrders, saveCachedOrders } from '@/lib/admin/ordersCache'
 import { normalizeOrder, formatRM, GROUP_STATUSES, type AdminOrder, type OrderGroup } from '@/lib/admin/normalizeOrder'
@@ -75,6 +75,7 @@ export default function LiveOrdersPage() {
   const [loadingMore, setLoadingMore] = useState(false)
   const [moreError, setMoreError] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [moved, setMoved] = useState(0)
   const [selected, setSelected] = useState<string | null>(null)
   const [wide, setWide] = useState(false)
   const [search, setSearch] = useState('')
@@ -91,8 +92,15 @@ export default function LiveOrdersPage() {
 
   useEffect(() => setTab(readInitialTab()), [])
 
+  useEffect(() => {
+    const on = () => setMoved((n) => n + 1)
+    window.addEventListener('sbh-admin-changed', on)
+    return () => window.removeEventListener('sbh-admin-changed', on)
+  }, [])
+
   const selectTab = (t: TabKey) => {
     setTab(t)
+    setSelected(null)
     setResults(null)
     try {
       sessionStorage.setItem(TAB_KEY, t)
@@ -123,7 +131,7 @@ export default function LiveOrdersPage() {
       return
     }
     const q = query(collection(db, 'orders'), ...constraintsFor(tab), limit(PAGE_SIZE))
-    return onSnapshot(
+    return liveQuery(
       q,
       (snap) => {
         recordReads(snap.docChanges().length)
@@ -162,8 +170,12 @@ export default function LiveOrdersPage() {
 
   const orders = useMemo(() => {
     const seen = new Set<string>()
-    return [...livePage.orders, ...(more?.orders ?? [])].filter((o) => (seen.has(o.docId) ? false : (seen.add(o.docId), true)))
-  }, [livePage.orders, more])
+    return withMoves([...livePage.orders, ...(more?.orders ?? [])])
+      .filter((o) => (seen.has(o.docId) ? false : (seen.add(o.docId), true)))
+      .filter((o) => tab === 'all' || (!!o.status && GROUP_STATUSES[tab].includes(o.status)))
+    // `moved`: worked out again when an order is moved from this device.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [livePage.orders, more, tab, moved])
 
   /**
    * Search: last 4 phone digits → every order with them, in every status
@@ -216,7 +228,9 @@ export default function LiveOrdersPage() {
   const shown = results ? results.orders : orders
   const hasMore = !results && !fromCache && (more ? more.full : livePage.full)
   if (testFault('render-orders')) throw new Error('test fault: orders render')
-  const current = wide ? (shown.find((o) => o.docId === selected) ?? shown[0] ?? null) : null
+  // The order being worked on stays open after it moves to another list, so
+  // Sim sees its new status and its next step.
+  const current = wide ? (selected ?? shown[0]?.docId ?? null) : null
 
   return (
     <div className={cn(wide && 'grid grid-cols-[minmax(340px,2fr)_3fr] gap-8 items-start')}>
@@ -229,6 +243,7 @@ export default function LiveOrdersPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault()
+            setSelected(null)
             runSearch(search)
           }}
           className="flex gap-2 mb-3"
@@ -278,6 +293,7 @@ export default function LiveOrdersPage() {
             </p>
             <button
               onClick={() => {
+                setSelected(null)
                 setResults(null)
                 setSearch('')
               }}
@@ -308,7 +324,7 @@ export default function LiveOrdersPage() {
           <ul className="space-y-2" data-testid="order-list">
             {shown.map((order) => (
               <li key={order.docId}>
-                <OrderCard order={order} active={current?.docId === order.docId} showStatus={!!results || tab === 'all'} wide={wide} onPick={() => setSelected(order.docId)} />
+                <OrderCard order={order} active={current === order.docId} showStatus={!!results || tab === 'all'} wide={wide} onPick={() => setSelected(order.docId)} />
               </li>
             ))}
           </ul>
@@ -325,7 +341,7 @@ export default function LiveOrdersPage() {
       </div>
       {wide && (
         <section aria-label="Selected order" className="min-w-0 border-l border-line pl-8" data-testid="order-split-detail">
-          {current ? <OrderDetail key={current.docId} docId={current.docId} embedded /> : <p className="text-sm text-muted py-8">Choose an order.</p>}
+          {current ? <OrderDetail key={current} docId={current} embedded onStep={() => setSelected(current)} /> : <p className="text-sm text-muted py-8">Choose an order.</p>}
         </section>
       )}
     </div>
@@ -389,7 +405,7 @@ function AfternoonToday() {
   const today = klNow(Date.now()).date
   useEffect(
     () =>
-      onSnapshot(
+      liveDoc(
         doc(db, 'settings', 'shop'),
         (snap) => {
           const d = snap.data() ?? {}
