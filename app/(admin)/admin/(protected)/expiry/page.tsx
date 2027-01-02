@@ -10,6 +10,7 @@ import { formatQty } from '@/lib/inventory/units'
 import { formatSen } from '@/lib/money'
 import { badgeFor, promoUnitPrice } from '@/lib/promotions/engine'
 import type { SaleEventPromo } from '@/lib/promotions/types'
+import { thumb } from '@/lib/admin/thumb'
 import { cn } from '@/lib/utils/cn'
 import { PageSkeleton, notifyAdminChanged } from '@/components/admin/AdminShell'
 import { Dialog, ReceiveBatchDialog } from '@/components/admin/StockDialogs'
@@ -167,8 +168,8 @@ function ExpiryRow({ item, today, group, promos, onOffer, onRemove }: { item: Ex
   return (
     <li className="p-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4" data-testid="expiry-row" data-product={item.productId}>
       <div className="flex items-center gap-3 flex-1 min-w-0">
-        {/* eslint-disable-next-line @next/next/no-img-element -- product thumbnails (Storage or placeholder) */}
-        <img src={item.imageUrl || '/images/placeholder-product.jpg'} alt="" className="w-12 h-12 rounded-lg object-cover border border-line flex-shrink-0" />
+        {/* eslint-disable-next-line @next/next/no-img-element -- already a small cached copy */}
+        <img src={thumb(item.imageUrl || '/images/placeholder-product.jpg')} width={48} height={48} loading="lazy" decoding="async" alt="" className="w-12 h-12 rounded-lg object-cover border border-line flex-shrink-0" />
         <div className="min-w-0">
           <p className="text-[15px] font-semibold text-ink">{item.name}</p>
           <p className="text-sm text-muted">

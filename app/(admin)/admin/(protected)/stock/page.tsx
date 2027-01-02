@@ -6,6 +6,7 @@ import { adminFetch, AdminApiError } from '@/lib/admin/api'
 import { EXPIRY_ON } from '@/lib/admin/expiry'
 import { formatQty } from '@/lib/inventory/units'
 import { formatSen } from '@/lib/money'
+import { thumb } from '@/lib/admin/thumb'
 import { cn } from '@/lib/utils/cn'
 import { PageSkeleton } from '@/components/admin/AdminShell'
 import { AdjustDialog, ReceiveBatchDialog } from '@/components/admin/StockDialogs'
@@ -162,8 +163,8 @@ export default function StockPage() {
           return (
             <li key={r.id} className="bg-white border border-line rounded-2xl p-4 grid gap-3 md:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,2.4fr)_minmax(0,1.3fr)_auto] md:items-center" data-testid="stock-row" data-product={r.id}>
               <div className="flex items-center gap-3 min-w-0">
-                {/* eslint-disable-next-line @next/next/no-img-element -- product thumbnails (Storage or placeholder) */}
-                <img src={r.imageUrl || '/images/placeholder-product.jpg'} alt="" className="w-12 h-12 rounded-lg object-cover border border-line flex-shrink-0" />
+                {/* eslint-disable-next-line @next/next/no-img-element -- already a small cached copy */}
+                <img src={thumb(r.imageUrl || '/images/placeholder-product.jpg')} width={48} height={48} loading="lazy" decoding="async" alt="" className="w-12 h-12 rounded-lg object-cover border border-line flex-shrink-0" />
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-ink truncate">{r.name}</p>
                   <p className="text-xs text-muted truncate">{[r.category, r.code, r.chilled && 'chilled', `counted in ${r.unit}`].filter(Boolean).join(', ')}</p>
