@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils/cn'
 import { PageSkeleton, notifyAdminChanged } from '@/components/admin/AdminShell'
 import { BADGE_COLORS, type BadgeColor, type PromoType, type SaleEventPromo } from '@/lib/promotions/types'
 import { isLive, promoUnitPrice } from '@/lib/promotions/engine'
+import { checkProfit, type ProfitLevel, type ProfitSize } from '@/lib/promotions/profit'
 import { EXPIRY_ON, daysLeftText, daysUntil, plusDays, shortDay } from '@/lib/admin/expiry'
 
 interface P {
@@ -70,16 +71,18 @@ export default function PromosPage() {
   const { user } = useAdminSession()
   const [promos, setPromos] = useState<SaleEventPromo[] | null>(null)
   const [products, setProducts] = useState<P[]>([])
+  const [sizes, setSizes] = useState<ProfitSize[]>([])
   const [editing, setEditing] = useState<SaleEventPromo | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
 
   const load = useCallback(() => {
-    adminFetch<{ promos: SaleEventPromo[]; products: P[] }>('/api/admin/promotions')
+    adminFetch<{ promos: SaleEventPromo[]; products: P[]; sizes: ProfitSize[] }>('/api/admin/promotions')
       .then((d) => {
         setPromos(d.promos)
         setProducts(d.products)
+        setSizes(d.sizes)
       })
       .catch((e) => setError(e instanceof AdminApiError ? e.message : 'Could not load sale events.'))
   }, [])
@@ -113,6 +116,7 @@ export default function PromosPage() {
       <PromoEditor
         promo={editing}
         products={products}
+        sizes={sizes}
         saving={saving}
         error={error}
         onCancel={() => {
@@ -252,9 +256,40 @@ function ProductPicker({ products, value, onChange, testId, percent }: { percent
   )
 }
 
-function PromoEditor({ promo, products, saving, error, onCancel, onSave }: {
+const PROFIT_LOOK: Record<ProfitLevel, { title: string; box: string; text: string }> = {
+  ok: { title: 'This offer still makes money', box: 'bg-white border-line', text: 'text-[#1F5E3B]' },
+  thin: { title: 'This gives away more than a third of the profit', box: 'bg-white border-[#B54708]', text: 'text-[#B54708]' },
+  loss: { title: 'This loses money', box: 'bg-white border-[#B42318]', text: 'text-[#B42318]' },
+}
+
+/** Warns while editing; never stops Sim from saving (clearing old stock can be worth a loss). */
+function ProfitPanel({ promo, sizes }: { promo: SaleEventPromo; sizes: ProfitSize[] }) {
+  const check = checkProfit(promo, sizes)
+  const chosen = promo.badgeConfig?.discountPercent ? promo.badgeConfig.productIds : promo.mixMatchConfig?.eligibleProductIds
+  if (!check) {
+    const wanted = promo.thresholdConfig ? sizes.length > 0 && sizes.every((s) => s.costSen === null) : !!chosen?.length && sizes.some((s) => chosen.includes(s.productId)) && !sizes.some((s) => chosen.includes(s.productId) && s.costSen !== null)
+    return wanted ? <p className="text-sm text-muted bg-white border border-line rounded-2xl p-4" data-testid="profit-check">Profit not checked: no cost entered for these products. Add the cost when you receive stock.</p> : null
+  }
+  const look = PROFIT_LOOK[check.level]
+  const more = check.missingCost.length
+  return (
+    <div role="status" className={cn('border rounded-2xl p-4 space-y-1', look.box)} data-testid="profit-check" data-level={check.level}>
+      <p className={cn('text-[15px] font-semibold', look.text)}>{look.title}</p>
+      <p className="text-sm text-ink">{promo.thresholdConfig ? check.subject : `Lowest case: ${check.subject}`}</p>
+      <p className="text-sm text-ink tabular-nums">
+        Profit {formatSen(check.normalSen)} → <strong>{formatSen(check.afterSen)}</strong>
+        {check.normalSen > 0 && check.givenAway > 0 && ` (${Math.round(check.givenAway * 100)}% given away)`}
+      </p>
+      {more > 0 && <p className="text-sm text-muted">Not checked, no cost entered: {check.missingCost.slice(0, 3).join(', ')}{more > 3 ? ` +${more - 3}` : ''}</p>}
+      <p className="text-sm text-muted">Other sales running at the same time are not counted.</p>
+    </div>
+  )
+}
+
+function PromoEditor({ promo, products, sizes, saving, error, onCancel, onSave }: {
   promo: SaleEventPromo
   products: P[]
+  sizes: ProfitSize[]
   saving: boolean
   error: string | null
   onCancel: () => void
@@ -288,6 +323,12 @@ function PromoEditor({ promo, products, saving, error, onCancel, onSave }: {
   }
 
   const t = TEMPLATES.find((x) => x.type === p.type)!
+  // The amounts are still text while typing: read them as they stand.
+  const draft: SaleEventPromo = {
+    ...p,
+    ...(p.mixMatchConfig && { mixMatchConfig: { ...p.mixMatchConfig, bundlePriceSen: parseRMToSen(money.bundle) ?? 0 } }),
+    ...(p.thresholdConfig && { thresholdConfig: { ...p.thresholdConfig, minSpendSen: parseRMToSen(money.min) ?? 0, discountSen: parseRMToSen(money.off) ?? 0 } }),
+  }
   return (
     <div className="space-y-5 max-w-2xl" data-testid="promo-editor">
       <button onClick={onCancel} className="text-sm underline underline-offset-4 text-ink min-h-[44px]">Back to sale events</button>
@@ -406,6 +447,8 @@ function PromoEditor({ promo, products, saving, error, onCancel, onSave }: {
           </div>
         </div>
       )}
+
+      <ProfitPanel promo={draft} sizes={sizes} />
 
       <label className="flex items-center gap-3 text-sm min-h-[44px]">
         <input type="checkbox" checked={p.active} onChange={(e) => setP({ ...p, active: e.target.checked })} />

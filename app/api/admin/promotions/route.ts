@@ -5,6 +5,8 @@ import { writeAudit } from '@/lib/server/audit'
 import { Refused, handleRouteError, readJson } from '@/lib/server/http'
 import { parsePromo, parsePromotions, PromoError } from '@/lib/promotions/validate'
 import { refreshShop } from '@/lib/server/refreshShop'
+import { isOnline, readPublicSellUnits } from '@/lib/inventory/catalog'
+import { MILLI } from '@/lib/inventory/units'
 
 export const runtime = 'nodejs'
 
@@ -14,13 +16,28 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) return auth.response
   try {
     const db = getAdminDb()
-    const [doc, products] = await Promise.all([db.collection('settings').doc('promotions').get(), db.collection('products').get()])
+    const [doc, products, costs] = await Promise.all([db.collection('settings').doc('promotions').get(), db.collection('products').get(), db.collection('productCosts').get()])
+    const live = products.docs.filter((d) => d.get('isDeleted') !== true && d.get('status') !== 'archived' && d.get('status') !== 'draft')
+    // Latest cost of one base unit; a size costs its share of it.
+    const costOf = new Map(costs.docs.map((d) => [d.id, d.get('costPerUnitSen')]))
     return NextResponse.json({
       promos: parsePromotions(doc.exists ? doc.data() : undefined).promos,
-      products: products.docs
-        .filter((d) => d.get('isDeleted') !== true && d.get('status') !== 'archived' && d.get('status') !== 'draft')
+      products: live
         .map((d) => ({ id: d.id, name: String(d.get('name') ?? ''), category: String(d.get('category') ?? ''), price: typeof d.get('price') === 'number' ? d.get('price') : null }))
         .sort((a, b) => a.name.localeCompare(b.name)),
+      // For the profit check in the editor (admins only, like this route).
+      sizes: live.flatMap((d) => {
+        const cost = costOf.get(d.id)
+        return readPublicSellUnits(d.data())
+          .filter((u) => isOnline(u) && u.priceSen !== null)
+          .map((u) => ({
+            productId: d.id,
+            name: String(d.get('name') ?? ''),
+            label: u.label,
+            priceSen: u.priceSen,
+            costSen: typeof cost === 'number' && cost > 0 ? Math.round((cost * u.factorMilli) / MILLI) : null,
+          }))
+      }),
     })
   } catch (error) {
     return handleRouteError('admin/promotions/get', error)
